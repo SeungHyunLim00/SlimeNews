@@ -21,7 +21,9 @@ import com.example.myapplication.ui.map.GooMapView;
 import com.example.myapplication.ui.map.MapEdge;
 import com.example.myapplication.ui.map.MapNodeSpec;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,24 +75,17 @@ public class MapTab {
         });
         debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
 
-        map.setOnNodeClickListener(navigator::openArticle);
+        map.setOnNodeClickListener(id -> {
+            if (map.isEditMode()) editTitles(id);
+            else navigator.openArticle(id);
+        });
         map.setOnNodeLongClickListener(navigator::confirmRemoveBubble); // 길게 누르면 삭제
 
-        // 수정 모드: 버블이 멈추고, 겹쳐 놓으면 묶고(저장) 묶은 버블에게서 떼어 놓으면 푼다
+        // 수정 모드: 버블이 멈추고, 겹쳐 놓으면 묶고(저장) 묶은 버블에게서 떼어 놓으면 푼다. 탭하면 제목 편집
         editButton = root.findViewById(R.id.map_edit);
         editButton.setOnClickListener(v -> setEditMode(!map.isEditMode()));
-        map.setOnNodeDropListener((dragged, target) -> {
-            vm.linkBubbles(dragged, target);
-            Snackbar.make(root, "두 버블을 묶었어요", Snackbar.LENGTH_LONG)
-                    .setAction("실행취소", v -> vm.unlinkPair(dragged, target))
-                    .show();
-        });
-        map.setOnNodeDetachListener((dragged, partner) -> {
-            vm.unlinkPair(dragged, partner);
-            Snackbar.make(root, "묶음을 풀었어요", Snackbar.LENGTH_LONG)
-                    .setAction("실행취소", v -> vm.linkBubbles(dragged, partner))
-                    .show();
-        });
+        map.setOnNodeDropListener(vm::linkBubbles);
+        map.setOnNodeDetachListener(vm::unlinkPair);
         // FPS 는 0.5초마다 바뀌므로 이 작은 표시만 따로 갱신한다
         map.setOnHudChangeListener((fps, userAdjusted) -> {
             if (debuggable) {
@@ -152,6 +147,59 @@ public class MapTab {
             legend.removeAllViews();
             for (Category c : categories) legend.addView(Ui.categoryTag(root.getContext(), c));
         }
+    }
+
+    /** 수정 모드에서 버블을 탭하면: 기사 제목과 버블 제목을 직접 고친다 */
+    private void editTitles(String articleId) {
+        Article article = vm.article(articleId);
+        if (article == null) return;
+        Context c = root.getContext();
+        String currentLabel = vm.getInsights().mapLabels().get(articleId);
+        if (currentLabel == null) currentLabel = article.shortTitle();
+
+        android.widget.LinearLayout box = new android.widget.LinearLayout(c);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Ui.dp(c, 20);
+        box.setPadding(pad, Ui.dp(c, 8), pad, 0);
+        TextInputEditText titleInput = field(box, "기사 제목", article.title(), 0);
+        TextInputEditText labelInput = field(box, "버블 제목", currentLabel.replace('\n', ' '),
+                com.example.myapplication.ai.KeywordEngine.LABEL_MAX);
+
+        new MaterialAlertDialogBuilder(c)
+                .setTitle("제목 편집")
+                .setView(box)
+                .setNegativeButton("취소", null)
+                .setPositiveButton("저장", (d, w) -> {
+                    String title = text(titleInput);
+                    String label = text(labelInput);
+                    if (!title.isEmpty() && !title.equals(article.title())) vm.updateTitle(articleId, title);
+                    if (!label.isEmpty()) vm.setMapLabel(articleId, label);
+                })
+                .show();
+    }
+
+    private static TextInputEditText field(android.widget.LinearLayout box, String hint, String value, int maxLength) {
+        Context c = box.getContext();
+        TextInputLayout layout = new TextInputLayout(c);
+        layout.setHint(hint);
+        TextInputEditText input = new TextInputEditText(layout.getContext());
+        input.setText(value);
+        if (maxLength > 0) {
+            layout.setCounterEnabled(true);
+            layout.setCounterMaxLength(maxLength);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
+            input.setSingleLine(true);
+        }
+        layout.addView(input);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(c, 8);
+        box.addView(layout, lp);
+        return input;
+    }
+
+    private static String text(TextInputEditText input) {
+        return input.getText() == null ? "" : input.getText().toString().trim();
     }
 
     /** 수정 ↔ 일반 보기 전환 */

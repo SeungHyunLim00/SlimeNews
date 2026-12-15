@@ -25,6 +25,9 @@ public final class NewsFeeds {
             new FeedConfig(SBS + "03", Category.SOCIETY, "SBS"),
             new FeedConfig(SBS + "07", Category.WORLD, "SBS"),
             new FeedConfig(SBS + "08", Category.CULTURE, "SBS"),
+            // 과학·테크 전용 피드 (2026-12 확인: 매일 갱신). '전체 기사' 피드보다 앞에 두어야 과학·테크로 분류된다
+            new FeedConfig("https://rss.donga.com/science.xml", Category.TECH, "동아일보"),
+            new FeedConfig("https://www.khan.co.kr/rss/rssdata/science_news.xml", Category.TECH, "경향신문"),
             // 오피니언(사설·칼럼) 전용 피드. '전체 기사' 피드보다 앞에 두어야 같은 글이 '오피니언'으로 분류된다
             // (2026-12 확인: 세계일보 오피니언 피드는 10월 이후 갱신이 없어 제외)
             new FeedConfig("https://www.chosun.com/arc/outboundfeeds/rss/category/opinion/?outputType=xml",

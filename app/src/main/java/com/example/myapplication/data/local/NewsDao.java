@@ -72,6 +72,10 @@ public abstract class NewsDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public abstract void insertMapLabel(MapLabelEntity label);
 
+    /** 사용자가 직접 고친 버블 제목 (덮어쓴다) */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public abstract void upsertMapLabel(MapLabelEntity label);
+
     @Query("DELETE FROM map_labels WHERE articleId = :articleId")
     public abstract void deleteMapLabel(String articleId);
 

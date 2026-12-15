@@ -323,7 +323,7 @@ public class NewsViewModel extends AndroidViewModel {
             List<Highlight> mine = byArticle.get(a.id());
             if (mine == null && a.pinnedAt() == 0L) continue;
             wanted.add(a.id());
-            String signature = (mine == null ? "title" : ids(mine)) + indexState;
+            String signature = (mine == null ? "title" : ids(mine)) + indexState + a.title().hashCode();
             ArticleSemantics current = semantics.get(a.id());
             if (current != null && current.signature().equals(signature)) continue;
             if (!semanticPending.add(a.id() + signature)) continue;
@@ -443,6 +443,11 @@ public class NewsViewModel extends AndroidViewModel {
     }
 
     /** 공유로 가져온 글의 진짜 제목 (페이지가 열리면 원문 화면이 알려준다) */
+    /** 수정 모드에서 사용자가 직접 고친 버블 제목 */
+    public void setMapLabel(String articleId, String label) {
+        dbExecutor.execute(() -> repository.setMapLabel(articleId, label));
+    }
+
     public void updateTitle(String articleId, String title) {
         dbExecutor.execute(() -> repository.updateTitle(articleId, title));
     }

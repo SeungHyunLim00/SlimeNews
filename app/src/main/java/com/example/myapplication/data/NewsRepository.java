@@ -201,6 +201,11 @@ public class NewsRepository {
         dao.deleteUserLink(e.a, e.b);
     }
 
+    /** 사용자가 직접 고친 버블 제목 */
+    public void setMapLabel(String articleId, String label) {
+        dao.upsertMapLabel(MapLabelEntity.of(articleId, label));
+    }
+
     /** 버블 제목을 정한다 (이미 정해져 있으면 바꾸지 않는다) */
     public void saveMapLabel(String articleId, String label) {
         dao.insertMapLabel(MapLabelEntity.of(articleId, label));

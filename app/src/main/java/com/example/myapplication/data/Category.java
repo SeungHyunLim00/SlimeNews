@@ -11,6 +11,8 @@ public enum Category {
     SOCIETY("사회", 0xFFFF8A4C),
     WORLD("국제", 0xFFE5609C),
     CULTURE("문화·라이프", 0xFF3FA3E6),
+    /** 과학·IT·의학 */
+    TECH("과학·테크", 0xFF6C7BFF),
     /** 사설·칼럼·기고 */
     OPINION("오피니언", 0xFFB07A4F),
 
@@ -18,7 +20,6 @@ public enum Category {
     GENERAL("종합", 0xFF8E8A9A),
 
     // 데모(가상) 기사용
-    TECH("테크", 0xFF6C7BFF),
     CLIMATE("기후·에너지", 0xFF45BC68);
 
     public final String label;
@@ -51,6 +52,8 @@ public enum Category {
     private static final List<Hint> URL_HINTS = Arrays.asList(
             new Hint(OPINION, "opinion", "column", "editorial", "sasul"),
             new Hint(POLITICS, "politics"),
+            // 경제 섹션 아래의 IT 기사(/economy/tech_it/...)도 과학·테크로 보도록 경제보다 먼저 본다
+            new Hint(TECH, "science", "tech", "it_", "digital"),
             new Hint(ECONOMY, "economy", "business", "money", "finance"),
             new Hint(WORLD, "international", "inter", "world"),
             new Hint(SOCIETY, "national", "society", "local"),
@@ -59,6 +62,7 @@ public enum Category {
     private static final List<Hint> TAG_HINTS = Arrays.asList(
             new Hint(OPINION, "사설", "칼럼", "오피니언", "시론", "기고"),
             new Hint(POLITICS, "정치"),
+            new Hint(TECH, "과학", "IT", "테크", "디지털", "의학", "인공지능", "우주"),
             new Hint(ECONOMY, "경제", "산업", "금융", "부동산", "증권"),
             new Hint(WORLD, "국제", "세계", "미국", "중남미", "유럽", "러시아", "아시아", "중동", "중국", "일본"),
             new Hint(SOCIETY, "사회", "전국", "지역", "사건"),
