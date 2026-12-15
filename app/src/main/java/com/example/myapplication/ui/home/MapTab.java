@@ -1,0 +1,153 @@
+package com.example.myapplication.ui.home;
+
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import com.example.myapplication.R;
+import com.example.myapplication.data.Article;
+import com.example.myapplication.data.Category;
+import com.example.myapplication.data.Insights;
+import com.example.myapplication.data.MapPeriod;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.example.myapplication.data.NewsViewModel;
+import com.example.myapplication.data.Relation;
+import com.example.myapplication.ui.Navigator;
+import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.ui.map.GooMapView;
+import com.example.myapplication.ui.map.MapEdge;
+import com.example.myapplication.ui.map.MapNodeSpec;
+import com.google.android.material.chip.ChipGroup;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** '버블' 탭: 기사 관계 맵 */
+public class MapTab {
+
+    private final View root;
+    private final NewsViewModel vm;
+    private final GooMapView map;
+    private final View newPill;
+    private final TextView newPillText;
+    private final TextView fpsText;
+    private final View fitButton;
+    private final ChipGroup legend;
+    private final View emptyNotice;
+    private final TextView emptyText;
+    private final TextView title;
+    private final MaterialButtonToggleGroup periodToggle;
+    private final boolean debuggable;
+    private String legendKey = "";
+    private int bubbleCount = 0;
+
+    public MapTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+        Context context = parent.getContext();
+        this.vm = vm;
+        root = LayoutInflater.from(context).inflate(R.layout.tab_map, parent, false);
+        map = root.findViewById(R.id.goo_map);
+        newPill = root.findViewById(R.id.new_pill);
+        newPillText = root.findViewById(R.id.new_pill_text);
+        fpsText = root.findViewById(R.id.map_fps);
+        fitButton = root.findViewById(R.id.map_fit);
+        legend = root.findViewById(R.id.map_legend);
+        emptyNotice = root.findViewById(R.id.map_empty);
+        emptyText = root.findViewById(R.id.map_empty_text);
+        title = root.findViewById(R.id.map_title);
+        root.findViewById(R.id.map_empty_go_feed).setOnClickListener(v -> navigator.showFeedTab());
+
+        // 기간 필터 (오늘 / 이번 주)
+        periodToggle = root.findViewById(R.id.map_period);
+        periodToggle.check(vm.getMapPeriod() == MapPeriod.TODAY ? R.id.period_today : R.id.period_week);
+        periodToggle.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            vm.setMapPeriod(checkedId == R.id.period_today ? MapPeriod.TODAY : MapPeriod.WEEK);
+        });
+        debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+
+        map.setOnNodeClickListener(navigator::openArticle);
+        map.setOnNodeLongClickListener(navigator::confirmRemoveBubble); // 길게 누르면 삭제
+        // FPS 는 0.5초마다 바뀌므로 이 작은 표시만 따로 갱신한다
+        map.setOnHudChangeListener((fps, userAdjusted) -> {
+            if (debuggable) {
+                fpsText.setVisibility(View.VISIBLE);
+                fpsText.setText(fps + "fps · 버블 " + bubbleCount + "개");
+            }
+            fitButton.setVisibility(userAdjusted ? View.VISIBLE : View.GONE);
+        });
+        fitButton.setOnClickListener(v -> map.fitAll());
+        newPill.setOnClickListener(v -> navigator.showFeedTab());
+    }
+
+    public View getRoot() {
+        return root;
+    }
+
+    public void render() {
+        Insights insights = vm.getInsights();
+        Map<String, Integer> counts = vm.highlightCounts();
+
+        List<MapNodeSpec> nodes = new ArrayList<>();
+        for (Article a : insights.mapArticles()) {
+            Integer c = counts.get(a.id());
+            int count = c == null ? 0 : c;
+            boolean pinnedOnly = count == 0; // 밑줄 없이 '버블에 추가'만 한 기사
+            String label = insights.mapLabels().get(a.id());
+            nodes.add(new MapNodeSpec(
+                    a.id(),
+                    label != null ? label : a.shortTitle(),
+                    a.category().color,
+                    pinnedOnly ? 26f : 34f + 6f * Math.min(count, 3), // 밑줄이 없으면 작고 흐리게
+                    false,  // 버블은 이미 읽은 기사라 '새 기사' 표시가 필요 없다
+                    false,  // 추천은 보관함·리스트에서 보여준다
+                    count,
+                    pinnedOnly));
+        }
+        List<MapEdge> edges = new ArrayList<>();
+        for (Relation r : insights.mapRelations()) {
+            edges.add(new MapEdge(r.a(), r.b(), r.strength()));
+        }
+        bubbleCount = nodes.size();
+        map.setData(nodes, edges);
+
+        MapPeriod period = vm.getMapPeriod();
+        title.setText(period == MapPeriod.TODAY ? "오늘의 뉴스 지도" : "이번 주 뉴스 지도");
+        emptyNotice.setVisibility(nodes.isEmpty() ? View.VISIBLE : View.GONE);
+        emptyText.setText(period.label + " 버블이 없어요");
+
+        int unseen = vm.getUnseenNewCount();
+        newPillText.setText("새 기사 " + unseen + "건 도착 · 보기");
+        setPillVisible(unseen > 0);
+
+        // 범례: 지도에 있는 분야만 (순서는 enum 순서)
+        Set<Category> categories = new TreeSet<>();
+        for (Article a : insights.mapArticles()) categories.add(a.category());
+        String key = categories.toString();
+        if (!key.equals(legendKey)) {
+            legendKey = key;
+            legend.removeAllViews();
+            for (Category c : categories) legend.addView(Ui.categoryTag(root.getContext(), c));
+        }
+    }
+
+    /** '새 기사 도착' 알약을 위에서 살짝 내려오며 나타나게 */
+    private void setPillVisible(boolean show) {
+        boolean shown = newPill.getVisibility() == View.VISIBLE;
+        if (show == shown) return;
+        if (show) {
+            newPill.setVisibility(View.VISIBLE);
+            newPill.setAlpha(0f);
+            newPill.setTranslationY(-Ui.dp(root.getContext(), 24));
+            newPill.animate().alpha(1f).translationY(0f).setDuration(250).start();
+        } else {
+            newPill.animate().alpha(0f).setDuration(200)
+                    .withEndAction(() -> newPill.setVisibility(View.GONE)).start();
+        }
+    }
+}

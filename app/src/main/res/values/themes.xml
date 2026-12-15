@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Material 3 테마 (라이트/다크 자동, 안드로이드 12+ 에서는 배경화면 색으로 동적 색상 적용) -->
+    <style name="Theme.MyApplication" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <!-- 원문 화면 위쪽 바: 제목·부제를 작게 -->
+    <style name="TextAppearance.SlimeNews.ToolbarTitle" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

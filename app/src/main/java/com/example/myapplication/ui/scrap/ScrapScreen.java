@@ -1,0 +1,112 @@
+package com.example.myapplication.ui.scrap;
+
+import android.content.Context;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.example.myapplication.R;
+import com.example.myapplication.data.Article;
+import com.example.myapplication.data.Highlight;
+import com.example.myapplication.data.NewsViewModel;
+import com.example.myapplication.ui.Navigator;
+import com.example.myapplication.ui.common.ScrapWidgets;
+import com.example.myapplication.ui.common.Ui;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.card.MaterialCardView;
+
+import java.util.List;
+
+/**
+ * 내가 칠한 문장만 모아 보는 화면 (하이라이트가 있는 기사를 홈에서 누르면 열림).
+ * 문장을 누르면 원문 페이지의 그 위치로, 아래 버튼은 원문 처음부터 이어 읽기.
+ */
+public class ScrapScreen {
+
+    private final View root;
+    private final LinearLayout content;
+    private final NewsViewModel vm;
+    private final Navigator navigator;
+    public final String articleId;
+
+    public ScrapScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, String articleId, Runnable onBack) {
+        this.vm = vm;
+        this.navigator = navigator;
+        this.articleId = articleId;
+        root = LayoutInflater.from(parent.getContext()).inflate(R.layout.screen_scrap, parent, false);
+        content = root.findViewById(R.id.scrap_content);
+
+        MaterialToolbar toolbar = root.findViewById(R.id.scrap_toolbar);
+        toolbar.setNavigationOnClickListener(v -> onBack.run());
+        // 오른쪽 위 휴지통 = 버블(이 기사) 삭제
+        toolbar.getMenu().add(0, 1, 0, "버블 삭제").setIcon(R.drawable.ic_delete)
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+        toolbar.setOnMenuItemClickListener(item -> {
+            navigator.confirmRemoveBubble(articleId);
+            return true;
+        });
+        root.findViewById(R.id.scrap_open_original).setOnClickListener(v -> navigator.openReader(articleId, null));
+
+        Ui.padForSystemBars(toolbar, true, false);
+        Ui.padForSystemBars(root.findViewById(R.id.scrap_bottom), false, true);
+    }
+
+    public View getRoot() {
+        return root;
+    }
+
+    public void render() {
+        Article article = vm.article(articleId);
+        if (article == null) return;
+        Context c = content.getContext();
+        List<Highlight> highlights = vm.highlightsFor(articleId);
+        content.removeAllViews();
+
+        // 머리말: 분야 · 제목 · 출처
+        content.addView(Ui.categoryTag(c, article.category()));
+        TextView title = new TextView(c);
+        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setText(article.title());
+        add(title, 8);
+        TextView meta = new TextView(c);
+        meta.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
+        meta.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        meta.setText(article.source() + " · " + Ui.timeAgo(article.publishedAt()) + " · 하이라이트 " + highlights.size() + "개");
+        add(meta, 6);
+
+        if (highlights.isEmpty()) {
+            TextView empty = new TextView(c);
+            empty.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            empty.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
+            empty.setText("칠한 문장이 없어요");
+            add(empty, 12);
+            return;
+        }
+
+        // 칠한 문장 카드
+        MaterialCardView card = new MaterialCardView(c, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
+        card.setCardBackgroundColor(Ui.themeColor(c, com.google.android.material.R.attr.colorSurfaceContainerLow));
+        LinearLayout quotes = new LinearLayout(c);
+        quotes.setOrientation(LinearLayout.VERTICAL);
+        quotes.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
+        for (Highlight h : highlights) {
+            quotes.addView(ScrapWidgets.highlightRow(quotes, h, false,
+                    () -> navigator.openReader(articleId, h.id()),
+                    () -> vm.removeHighlight(h.id())));
+        }
+        card.addView(quotes);
+        add(card, 12);
+
+        add(ScrapWidgets.summaryBlock(content, vm.summaryOf(articleId), vm.isSummarizing(articleId)), 16);
+    }
+
+    private void add(View view, int marginTopDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(content.getContext(), marginTopDp);
+        content.addView(view, lp);
+    }
+}

@@ -1,0 +1,829 @@
+package com.example.myapplication.ui.map;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Shader;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.util.AttributeSet;
+import android.view.Choreographer;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.example.myapplication.ui.common.Ui;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * LiquidText 스타일의 "끈적한" 관계 맵.
+ * - 한 손가락: 빈 곳을 끌면 지도 이동, 버블을 끌면 버블 이동 (연결이 늘어나다 툭 끊김)
+ * - 두 손가락: 핀치로 확대/축소
+ * - 탭: 기사 열기
+ *
+ * 버블 위치는 간단한 물리 시뮬레이션(중심 인력 + 서로 밀어내기 + 관련 기사끼리 스프링)으로 매 프레임 계산한다.
+ *
+ * 좌표계
+ * - 월드: 버블 위치·반지름 (dp). 버블이 많아지면 월드가 화면보다 넓어진다.
+ * - 화면: 픽셀. screen = world × density × zoom + pan
+ */
+public class GooMapView extends View {
+
+    public interface OnNodeClickListener {
+        void onNodeClick(String id);
+    }
+
+    /** 버블을 길게 눌렀을 때 (삭제 등) */
+    public interface OnNodeLongClickListener {
+        void onNodeLongClick(String id);
+    }
+
+    /** FPS·확대 상태가 바뀌면 알려준다 ('전체 보기' 버튼 표시용) */
+    public interface OnHudChangeListener {
+        void onHudChanged(int fps, boolean userAdjusted);
+    }
+
+    private static final float GRAVITY = 0.6f;
+    private static final float REPULSION = 1_500_000f;
+    private static final float REPULSION_LINKED = 200_000f;
+    private static final float MAX_SPEED = 700f;
+    private static final float MIN_ZOOM = 0.3f;
+    private static final float MAX_ZOOM = 3f;
+    private static final float BASE_SPREAD = 0.85f; // 원 위 접점 각도(rad)
+    /** 읽기만 한 기사 버블의 투명도 */
+    private static final float FADED_ALPHA = 0.28f;
+
+    /** 버블 하나의 물리 상태 */
+    static final class Body {
+        MapNodeSpec spec;
+        float x, y, vx, vy, ax, ay;
+        float r;
+        float appear = 0f;
+        boolean placed = false;
+        boolean pinned = false;
+        final float phase = (float) (Math.random() * 2 * Math.PI);
+        final Map<String, Integer> links = new HashMap<>();
+
+        Body(MapNodeSpec spec) {
+            this.spec = spec;
+            this.r = spec.radiusDp();
+        }
+
+        String id() {
+            return spec.id();
+        }
+
+        float appearClamped() {
+            return Math.max(0f, Math.min(1f, appear));
+        }
+
+        /** 칠할 색 (읽기만 한 기사는 흐리게) */
+        int fillColor() {
+            return spec.faded() ? Ui.withAlpha(spec.color(), FADED_ALPHA) : spec.color();
+        }
+
+        float drawRadius(float t) {
+            float a = appearClamped();
+            if (a <= 0f) return 0f;
+            return r * easeOutBack(a) * (1f + 0.025f * (float) Math.sin(t * 1.7f + phase));
+        }
+    }
+
+    // ── 시뮬레이션 상태 ──
+    private final LinkedHashMap<String, Body> bodies = new LinkedHashMap<>();
+    private final List<Body> list = new ArrayList<>();
+    private List<MapEdge> edges = Collections.emptyList();
+    private float worldWidth = 0f, worldHeight = 0f;   // dp
+    private float viewWidthDp = 0f, viewHeightDp = 0f;
+    private float worldScale = 1f;
+    private float time = 0f;
+    private float zoom = 1f;
+    private float panX = 0f, panY = 0f;                 // px
+    private boolean userAdjusted = false;
+    private int fps = 0;
+    private int spiralIndex = 0;
+    private final Random random = new Random(7);
+    private int fpsFrames = 0;
+    private float fpsTime = 0f;
+
+    // ── 그리기 도구 ──
+    private final float k; // density (dp → px)
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint fadedLabelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint badgePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final DashPathEffect dash;
+    private final List<Path> pathPool = new ArrayList<>();
+    private final Map<String, StaticLayout> labelCache = new HashMap<>();
+    private float[] gridPoints = new float[0];
+
+    // ── 터치 상태 ──
+    private final int touchSlop;
+    @Nullable
+    private Body dragged;
+    private int primaryId = -1;
+    private float downX, downY, lastX, lastY;
+    private float moved = 0f;
+    private boolean active = false;
+    private boolean baselineValid = false;
+    private float prevCx, prevCy, prevSpan;
+
+    // ── 프레임 루프 ──
+    private boolean running = false;
+    private long lastFrameNanos = 0L;
+    private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            if (!running) return;
+            float dt = lastFrameNanos == 0L ? 1f / 60f
+                    : Math.max(0f, Math.min(1f / 30f, (frameTimeNanos - lastFrameNanos) / 1_000_000_000f));
+            lastFrameNanos = frameTimeNanos;
+            step(dt);
+            invalidate();
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
+
+    @Nullable
+    private OnNodeClickListener nodeClickListener;
+    @Nullable
+    private OnNodeLongClickListener nodeLongClickListener;
+    /** 길게 누르기가 이미 처리됐는지 (손을 떼도 탭으로 처리하지 않음) */
+    private boolean longPressed = false;
+    private final Runnable longPressCheck = () -> {
+        if (active || dragged == null || nodeLongClickListener == null) return;
+        longPressed = true;
+        dragged.pinned = false;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        nodeLongClickListener.onNodeLongClick(dragged.id());
+    };
+    @Nullable
+    private OnHudChangeListener hudListener;
+
+    public GooMapView(Context context) {
+        this(context, null);
+    }
+
+    public GooMapView(Context context, @Nullable AttributeSet attrs) {
+        super(context, attrs);
+        k = getResources().getDisplayMetrics().density;
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+
+        int onSurface = Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface);
+        gridPaint.setColor(Ui.withAlpha(onSurface, 0.07f));
+        gridPaint.setStrokeCap(Paint.Cap.ROUND);
+        gridPaint.setStrokeWidth(2.4f * k);
+
+        stroke.setStyle(Paint.Style.STROKE);
+
+        labelPaint.setColor(0xFFFFFFFF);
+        labelPaint.setTextSize(Ui.sp(context, 11));
+        labelPaint.setFakeBoldText(true);
+        labelPaint.setShadowLayer(4f, 0f, 1f, 0x40000000);
+
+        fadedLabelPaint.setTextSize(Ui.sp(context, 10));
+        fadedLabelPaint.setColor(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
+
+        badgePaint.setTextSize(Ui.sp(context, 10));
+        badgePaint.setFakeBoldText(true);
+        badgePaint.setTextAlign(Paint.Align.CENTER);
+
+        dash = new DashPathEffect(new float[]{6 * k, 5 * k}, 0f);
+    }
+
+    public void setOnNodeClickListener(@Nullable OnNodeClickListener listener) {
+        nodeClickListener = listener;
+    }
+
+    public void setOnNodeLongClickListener(@Nullable OnNodeLongClickListener listener) {
+        nodeLongClickListener = listener;
+    }
+
+    public void setOnHudChangeListener(@Nullable OnHudChangeListener listener) {
+        hudListener = listener;
+    }
+
+    public int getFps() {
+        return fps;
+    }
+
+    public boolean isUserAdjusted() {
+        return userAdjusted;
+    }
+
+    private void notifyHud() {
+        if (hudListener != null) hudListener.onHudChanged(fps, userAdjusted);
+    }
+
+    // ───────────────────────── 데이터 ─────────────────────────
+
+    /** 버블·연결 목록을 바꾼다. 이미 있던 버블은 위치를 유지하고, 새 버블은 자연스럽게 생겨난다 */
+    public void setData(List<MapNodeSpec> specs, List<MapEdge> newEdges) {
+        Set<String> ids = new HashSet<>();
+        for (MapNodeSpec s : specs) ids.add(s.id());
+        bodies.keySet().retainAll(ids);
+        for (MapNodeSpec s : specs) {
+            Body existing = bodies.get(s.id());
+            if (existing == null) bodies.put(s.id(), new Body(s));
+            else existing.spec = s;
+        }
+        list.clear();
+        list.addAll(bodies.values());
+        for (Body b : list) b.links.clear();
+        for (MapEdge e : newEdges) {
+            Body a = bodies.get(e.a());
+            Body b = bodies.get(e.b());
+            if (a != null) a.links.put(e.b(), e.strength());
+            if (b != null) b.links.put(e.a(), e.strength());
+        }
+        edges = newEdges;
+        // 버블 16개까지는 화면 크기, 그 이상은 면적이 버블 수에 비례하도록 월드를 넓힌다
+        worldScale = Math.max(1f, Math.min(3f, (float) Math.sqrt(specs.size() / 16f)));
+        updateWorldSize();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        viewWidthDp = w / k;
+        viewHeightDp = h / k;
+        updateWorldSize();
+    }
+
+    private void updateWorldSize() {
+        worldWidth = viewWidthDp * worldScale;
+        worldHeight = viewHeightDp * worldScale;
+        if (!userAdjusted) fitAll();
+    }
+
+    /** 월드 전체가 화면에 들어오게 맞춘다 */
+    public void fitAll() {
+        zoom = 1f / worldScale;
+        panX = 0f;
+        panY = 0f;
+        boolean changed = userAdjusted;
+        userAdjusted = false;
+        if (changed) notifyHud();
+        invalidate();
+    }
+
+    /** 핀치/드래그 제스처 적용. (cx, cy) 를 중심으로 확대한다 */
+    private void transform(float cx, float cy, float dx, float dy, float zoomChange) {
+        float newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * zoomChange));
+        float ratio = newZoom / zoom;
+        panX = cx - (cx - panX) * ratio + dx;
+        panY = cy - (cy - panY) * ratio + dy;
+        zoom = newZoom;
+        if (!userAdjusted) {
+            userAdjusted = true;
+            notifyHud();
+        }
+    }
+
+    // ───────────────────────── 물리 시뮬레이션 ─────────────────────────
+
+    private void step(float dt) {
+        time += dt;
+        fpsFrames++;
+        fpsTime += dt;
+        if (fpsTime >= 0.5f) {
+            fps = Math.round(fpsFrames / fpsTime);
+            fpsFrames = 0;
+            fpsTime = 0f;
+            notifyHud();
+        }
+        if (worldWidth <= 0f || worldHeight <= 0f) return;
+
+        boolean initial = true;
+        for (Body b : list) {
+            if (b.placed) {
+                initial = false;
+                break;
+            }
+        }
+        for (Body b : list) if (!b.placed) place(b, initial);
+
+        float cx = worldWidth / 2f;
+        float cy = worldHeight / 2f;
+        float aspect = Math.max(0.45f, Math.min(1f, worldWidth / worldHeight));
+
+        // 1) 반지름/등장 애니메이션 + 중심 인력 + 살짝 일렁이는 드리프트
+        for (Body b : list) {
+            b.r += (b.spec.radiusDp() - b.r) * Math.min(1f, dt * 5f);
+            b.appear = Math.min(1f, b.appear + dt * 1.8f);
+            b.ax = (cx - b.x) * GRAVITY + (float) Math.sin(time * 0.6f + b.phase) * 5f;
+            b.ay = (cy - b.y) * GRAVITY * aspect * 0.7f + (float) Math.cos(time * 0.5f + b.phase * 1.3f) * 5f;
+        }
+
+        // 2) 모든 쌍: 반발력 + 겹침 방지, 관련 기사끼리는 스프링  (O(n²): 버블 수가 성능을 좌우)
+        for (int i = 0; i < list.size(); i++) {
+            Body a = list.get(i);
+            for (int j = i + 1; j < list.size(); j++) {
+                Body b = list.get(j);
+                float dx = b.x - a.x;
+                float dy = b.y - a.y;
+                float d2 = dx * dx + dy * dy;
+                if (d2 < 0.01f) {
+                    dx = 0.1f + random.nextFloat() * 0.1f;
+                    dy = 0.1f;
+                    d2 = dx * dx + dy * dy;
+                }
+                float d = (float) Math.sqrt(d2);
+                float ux = dx / d;
+                float uy = dy / d;
+                Integer link = a.links.get(b.id());
+                int s = link == null ? 0 : link;
+
+                // 관련 없는 기사끼리는 강하게 밀어내 화면 전체로 퍼지게, 관련 기사끼리는 약하게
+                float f = -(s > 0 ? REPULSION_LINKED : REPULSION) / Math.max(d2, 900f);
+                float minD = a.r + b.r + (s > 0 ? 8f : 18f);
+                if (d < minD) f -= (minD - d) * 90f;
+                if (s > 0) {
+                    // 관련 기사끼리는 가까이(원 두 개 크기의 1.3~1.45배) 단단히 당긴다
+                    float rest = (a.r + b.r) * (1.45f - 0.05f * s);
+                    f += (d - rest) * (2.0f + 1.2f * s);
+                }
+                a.ax += ux * f;
+                a.ay += uy * f;
+                b.ax -= ux * f;
+                b.ay -= uy * f;
+            }
+        }
+
+        // 3) 적분 + 벽
+        float damping = (float) Math.exp(-3.5f * dt);
+        for (Body b : list) {
+            if (!b.pinned) {
+                b.vx = clamp((b.vx + b.ax * dt) * damping, -MAX_SPEED, MAX_SPEED);
+                b.vy = clamp((b.vy + b.ay * dt) * damping, -MAX_SPEED, MAX_SPEED);
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+            }
+            float m = b.r + 4f;
+            if (worldWidth > 2 * m) {
+                if (b.x < m) {
+                    b.x = m;
+                    b.vx = Math.abs(b.vx) * 0.3f;
+                } else if (b.x > worldWidth - m) {
+                    b.x = worldWidth - m;
+                    b.vx = -Math.abs(b.vx) * 0.3f;
+                }
+            }
+            if (worldHeight > 2 * m) {
+                if (b.y < m) {
+                    b.y = m;
+                    b.vy = Math.abs(b.vy) * 0.3f;
+                } else if (b.y > worldHeight - m) {
+                    b.y = worldHeight - m;
+                    b.vy = -Math.abs(b.vy) * 0.3f;
+                }
+            }
+        }
+    }
+
+    private void place(Body b, boolean initial) {
+        Body anchor = null;
+        if (!initial) {
+            for (String id : b.links.keySet()) {
+                Body other = bodies.get(id);
+                if (other != null && other.placed) {
+                    anchor = other;
+                    break;
+                }
+            }
+        }
+        if (anchor != null) {
+            // 새로 도착한 기사는 관련 기사 옆에서 "퐁" 하고 생겨난다
+            float ang = random.nextFloat() * 2f * (float) Math.PI;
+            float dist = anchor.r + b.spec.radiusDp() + 10f;
+            b.x = anchor.x + (float) Math.cos(ang) * dist;
+            b.y = anchor.y + (float) Math.sin(ang) * dist;
+            b.appear = 0f;
+        } else {
+            int i = spiralIndex++;
+            float ang = i * 2.39996f; // golden angle
+            float rad = 34f * (float) Math.sqrt(i);
+            b.x = worldWidth / 2f + (float) Math.cos(ang) * rad;
+            b.y = worldHeight / 2f + (float) Math.sin(ang) * rad * 1.3f;
+            b.appear = -0.04f * Math.min(i, 25); // 순서대로 톡톡 등장
+        }
+        b.r = b.spec.radiusDp();
+        b.placed = true;
+    }
+
+    /** 월드 좌표(dp)로 버블 찾기 */
+    @Nullable
+    private Body hit(float x, float y) {
+        Body best = null;
+        float bestD2 = Float.MAX_VALUE;
+        for (Body b : list) {
+            if (!b.placed) continue;
+            float d2 = (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y);
+            if (d2 < bestD2) {
+                bestD2 = d2;
+                best = b;
+            }
+        }
+        if (best == null) return null;
+        return Math.sqrt(bestD2) <= best.r + 10f / zoom ? best : null;
+    }
+
+    private float toWorldX(float screenX) {
+        return (screenX - panX) / (k * zoom);
+    }
+
+    private float toWorldY(float screenY) {
+        return (screenY - panY) / (k * zoom);
+    }
+
+    // ───────────────────────── 프레임 루프 ─────────────────────────
+
+    /** 화면에 보일 때만 시뮬레이션을 돌린다 (배터리 절약) */
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (isVisible) start();
+        else stop();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stop();
+        super.onDetachedFromWindow();
+    }
+
+    private void start() {
+        if (running) return;
+        running = true;
+        lastFrameNanos = 0L;
+        Choreographer.getInstance().postFrameCallback(frameCallback);
+    }
+
+    private void stop() {
+        running = false;
+        Choreographer.getInstance().removeFrameCallback(frameCallback);
+    }
+
+    // ───────────────────────── 터치 ─────────────────────────
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                primaryId = event.getPointerId(0);
+                downX = lastX = event.getX();
+                downY = lastY = event.getY();
+                dragged = hit(toWorldX(downX), toWorldY(downY));
+                moved = 0f;
+                active = false; // 터치 슬롭을 넘기 전에는 탭일 수 있음
+                baselineValid = false;
+                longPressed = false;
+                if (dragged != null) postDelayed(longPressCheck, ViewConfiguration.getLongPressTimeout());
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP: {
+                // 두 번째 손가락이 닿으면 버블 드래그를 놓고 핀치 모드로
+                if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                    removeCallbacks(longPressCheck);
+                    if (dragged != null) dragged.pinned = false;
+                    dragged = null;
+                    active = true;
+                }
+                baselineValid = false; // 손가락 수가 바뀌면 기준점을 다시 잡는다
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                int primaryIndex = event.findPointerIndex(primaryId);
+                float px = primaryIndex >= 0 ? event.getX(primaryIndex) : event.getX(0);
+                float py = primaryIndex >= 0 ? event.getY(primaryIndex) : event.getY(0);
+                float pdx = px - lastX;
+                float pdy = py - lastY;
+                lastX = px;
+                lastY = py;
+
+                if (longPressed) return true;
+                if (!active) {
+                    moved += (float) Math.hypot(pdx, pdy);
+                    if (moved < touchSlop) return true;
+                    active = true;
+                    removeCallbacks(longPressCheck);
+                    if (dragged != null) dragged.pinned = true;
+                }
+
+                Body b = dragged;
+                if (b != null && primaryIndex >= 0) {
+                    float wdx = pdx / (k * zoom);
+                    float wdy = pdy / (k * zoom);
+                    b.x += wdx;
+                    b.y += wdy;
+                    // 놓았을 때 살짝 던져지도록 속도 기록
+                    b.vx = wdx * 40f;
+                    b.vy = wdy * 40f;
+                } else {
+                    pinchOrPan(event);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                removeCallbacks(longPressCheck);
+                if (!active && !longPressed && nodeClickListener != null) {
+                    Body tapped = hit(toWorldX(downX), toWorldY(downY));
+                    if (tapped != null) {
+                        performClick();
+                        nodeClickListener.onNodeClick(tapped.id());
+                    }
+                }
+                release();
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                release();
+                return true;
+            default:
+                return super.onTouchEvent(event);
+        }
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();
+    }
+
+    private void release() {
+        removeCallbacks(longPressCheck);
+        if (dragged != null) dragged.pinned = false;
+        dragged = null;
+        primaryId = -1;
+    }
+
+    /** 모든 손가락의 중심 이동 = 이동, 손가락 사이 거리 변화 = 확대/축소 */
+    private void pinchOrPan(MotionEvent event) {
+        int n = event.getPointerCount();
+        float sx = 0f, sy = 0f;
+        for (int i = 0; i < n; i++) {
+            sx += event.getX(i);
+            sy += event.getY(i);
+        }
+        float cx = sx / n;
+        float cy = sy / n;
+        float span = 0f;
+        for (int i = 0; i < n; i++) span += (float) Math.hypot(event.getX(i) - cx, event.getY(i) - cy);
+        span /= n;
+
+        if (baselineValid) {
+            float zoomChange = (n > 1 && prevSpan > 0f && span > 0f) ? span / prevSpan : 1f;
+            transform(cx, cy, cx - prevCx, cy - prevCy, zoomChange);
+        }
+        prevCx = cx;
+        prevCy = cy;
+        prevSpan = span;
+        baselineValid = true;
+    }
+
+    // ───────────────────────── 그리기 ─────────────────────────
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        float t = time;
+
+        // 0) 점 격자 배경 (지도를 따라 움직임)
+        float gridStep = Math.max(22 * k * zoom, 8 * k);
+        int cols = (int) (getWidth() / gridStep) + 2;
+        int rows = (int) (getHeight() / gridStep) + 2;
+        if (gridPoints.length < cols * rows * 2) gridPoints = new float[cols * rows * 2];
+        int count = 0;
+        float startX = ((panX % gridStep) + gridStep) % gridStep;
+        for (float gy = ((panY % gridStep) + gridStep) % gridStep; gy < getHeight(); gy += gridStep) {
+            for (float gx = startX; gx < getWidth(); gx += gridStep) {
+                if (count + 2 > gridPoints.length) break;
+                gridPoints[count++] = gx;
+                gridPoints[count++] = gy;
+            }
+        }
+        canvas.drawPoints(gridPoints, 0, count, gridPaint);
+
+        // 화면에 보이는 월드 영역 (밖에 있는 버블은 그리지 않음)
+        float viewLeft = -panX / (k * zoom);
+        float viewTop = -panY / (k * zoom);
+        float viewRight = viewLeft + getWidth() / (k * zoom);
+        float viewBottom = viewTop + getHeight() / (k * zoom);
+
+        canvas.save();
+        canvas.translate(panX, panY);
+        canvas.scale(zoom, zoom);
+
+        // 1) 그림자
+        float shadowOffset = 4 * k;
+        fill.setShader(null);
+        fill.setColor(0x1A000000);
+        for (Body b : list) {
+            if (b.spec.faded()) continue; // 흐린 버블은 그림자 없이 가볍게
+            if (!b.placed || !visible(b, 8f, viewLeft, viewTop, viewRight, viewBottom)) continue;
+            float r = b.drawRadius(t) * k;
+            if (r <= 0.5f) continue;
+            canvas.drawCircle(b.x * k, b.y * k + shadowOffset, r * 1.02f, fill);
+        }
+
+        // 2) 끈적한 메타볼 브리지
+        int pi = 0;
+        for (MapEdge e : edges) {
+            Body a = bodies.get(e.a());
+            Body b = bodies.get(e.b());
+            if (a == null || b == null || !a.placed || !b.placed) continue;
+            if (!visible(a, 300f, viewLeft, viewTop, viewRight, viewBottom)
+                    && !visible(b, 300f, viewLeft, viewTop, viewRight, viewBottom)) continue;
+            float ra = a.drawRadius(t) * k;
+            float rb = b.drawRadius(t) * k;
+            if (ra < 2f || rb < 2f) continue;
+            float cax = a.x * k, cay = a.y * k;
+            float cbx = b.x * k, cby = b.y * k;
+            float dist = (float) Math.hypot(cbx - cax, cby - cay);
+            float reach = (ra + rb) * 3.2f;
+            if (dist >= reach || dist < 1f) continue;
+
+            float stretch = clamp((ra + rb) * 1.3f / dist, 0.25f, 1f);
+            float snap = clamp((reach - dist) / (reach * 0.25f), 0f, 1f); // 끊어지기 직전엔 가늘게
+            float grow = Math.min(a.appearClamped(), b.appearClamped());
+            float neck = Math.min(ra, rb) * (0.08f + 0.05f * e.strength()) * stretch * snap * grow;
+
+            if (pi >= pathPool.size()) pathPool.add(new Path());
+            Path path = pathPool.get(pi++);
+            if (gooBridge(path, cax, cay, ra, cbx, cby, rb, neck)) {
+                float ux = (cbx - cax) / dist;
+                float uy = (cby - cay) / dist;
+                float sa = Math.min(ra, dist * 0.45f);
+                float sb = Math.min(rb, dist * 0.45f);
+                fill.setColor(0xFFFFFFFF);
+                fill.setShader(new LinearGradient(
+                        cax + ux * sa, cay + uy * sa, cbx - ux * sb, cby - uy * sb,
+                        a.fillColor(), b.fillColor(), Shader.TileMode.CLAMP));
+                canvas.drawPath(path, fill);
+                fill.setShader(null);
+            }
+        }
+
+        // 3) 버블
+        boolean showLabels = zoom >= 0.45f; // 너무 작게 축소하면 글자는 생략
+        for (Body b : list) {
+            if (!b.placed || !visible(b, 24f, viewLeft, viewTop, viewRight, viewBottom)) continue;
+            float r = b.drawRadius(t) * k;
+            if (r <= 0.5f) continue;
+            float cx = b.x * k;
+            float cy = b.y * k;
+            MapNodeSpec spec = b.spec;
+
+            if (spec.recommended()) {
+                float pulse = (t * 0.6f + b.phase) % 1f;
+                stroke.setPathEffect(null);
+                stroke.setStrokeWidth(2 * k);
+                stroke.setColor(Ui.withAlpha(spec.color(), 0.55f * (1f - pulse)));
+                canvas.drawCircle(cx, cy, r + 4 * k + pulse * 14 * k, stroke);
+                stroke.setPathEffect(dash);
+                stroke.setStrokeWidth(1.5f * k);
+                stroke.setColor(spec.color());
+                canvas.drawCircle(cx, cy, r + 5 * k, stroke);
+                stroke.setPathEffect(null);
+            }
+
+            fill.setColor(b.fillColor());
+            canvas.drawCircle(cx, cy, r, fill);
+            if (!spec.faded()) {
+                // 물방울 광택
+                fill.setColor(0x2EFFFFFF);
+                canvas.drawCircle(cx - r * 0.30f, cy - r * 0.34f, r * 0.42f, fill);
+            }
+
+            if (showLabels) {
+                float baseR = spec.radiusDp() * k;
+                StaticLayout label = labelLayout(spec.label(), Math.max(1, (int) (baseR * 1.8f)), spec.faded());
+                float s = clamp(r / baseR, 0f, 1.2f);
+                canvas.save();
+                canvas.scale(s, s, cx, cy);
+                canvas.translate(cx - label.getWidth() / 2f, cy - label.getHeight() / 2f);
+                label.draw(canvas);
+                canvas.restore();
+            }
+
+            // 새 기사 표시
+            if (spec.isNew()) {
+                float px = cx + r * 0.70f;
+                float py = cy - r * 0.70f;
+                fill.setColor(0xFFFFFFFF);
+                canvas.drawCircle(px, py, 7 * k, fill);
+                fill.setColor(0xFFFF3B30);
+                canvas.drawCircle(px, py, 5 * k, fill);
+            }
+            // 하이라이트 개수 배지
+            if (spec.highlightCount() > 0 && showLabels) {
+                float px = cx + r * 0.70f;
+                float py = cy + r * 0.70f;
+                fill.setColor(0xFFFFFFFF);
+                canvas.drawCircle(px, py, 10 * k, fill);
+                badgePaint.setColor(spec.color());
+                float baseline = py - (badgePaint.ascent() + badgePaint.descent()) / 2f;
+                canvas.drawText(String.valueOf(spec.highlightCount()), px, baseline, badgePaint);
+            }
+        }
+        canvas.restore();
+    }
+
+    private static boolean visible(Body b, float margin, float left, float top, float right, float bottom) {
+        return b.x + b.r + margin >= left && b.x - b.r - margin <= right
+                && b.y + b.r + margin >= top && b.y - b.r - margin <= bottom;
+    }
+
+    /** 버블 라벨 글자 배치 (최대 3줄, 가운데 정렬). 같은 라벨은 다시 계산하지 않도록 저장해 둔다 */
+    private StaticLayout labelLayout(String text, int width, boolean faded) {
+        String key = (faded ? "f" : "n") + width + "|" + text;
+        StaticLayout layout = labelCache.get(key);
+        if (layout == null) {
+            if (labelCache.size() > 256) labelCache.clear();
+            layout = StaticLayout.Builder.obtain(text, 0, text.length(), faded ? fadedLabelPaint : labelPaint, width)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                    .setMaxLines(3)
+                    .setEllipsize(TextUtils.TruncateAt.END)
+                    .setIncludePad(false)
+                    .build();
+            labelCache.put(key, layout);
+        }
+        return layout;
+    }
+
+    /**
+     * 두 원 사이의 메타볼 "목" 모양 Path 를 만든다.
+     * 각 원 위 접점에서 원의 접선 방향으로 핸들을 뻗는 cubic 곡선 두 개로 이루어져
+     * 원과 이음새 없이(G1 연속) 이어지고, 가운데 목의 반폭이 neck 이 되도록 핸들 길이를 계산한다.
+     */
+    private static boolean gooBridge(Path path, float c1x, float c1y, float r1,
+                                     float c2x, float c2y, float r2, float neck) {
+        float dx = c2x - c1x;
+        float dy = c2y - c1y;
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        if (d < 1f || d <= Math.abs(r1 - r2)) return false;
+        float ux = dx / d;
+        float uy = dy / d;
+        float nx = -uy;
+        float ny = ux;
+
+        // 가까울수록 접점을 옆으로 벌려 두 원이 녹아 붙은 것처럼
+        float spread = Math.max(BASE_SPREAD, (float) Math.acos(clamp(0.9f * d / (r1 + r2), -1f, 1f)));
+        float cs = (float) Math.cos(spread);
+        float sn = (float) Math.sin(spread);
+        float gap = d - (r1 + r2) * cs;
+        if (gap <= 0f) return false;
+
+        // 목 반폭 = (r1+r2)·sin/2 − ¾·k·cos  →  k 역산, 곡선이 꼬이지 않게 상한
+        float kk = clamp(((r1 + r2) * sn / 2f - neck) * 4f / (3f * Math.max(cs, 0.05f)), 0f, gap / (2f * sn));
+
+        float p1x = c1x + r1 * (cs * ux + sn * nx), p1y = c1y + r1 * (cs * uy + sn * ny);
+        float p2x = c1x + r1 * (cs * ux - sn * nx), p2y = c1y + r1 * (cs * uy - sn * ny);
+        float p3x = c2x + r2 * (-cs * ux + sn * nx), p3y = c2y + r2 * (-cs * uy + sn * ny);
+        float p4x = c2x + r2 * (-cs * ux - sn * nx), p4y = c2y + r2 * (-cs * uy - sn * ny);
+
+        path.reset();
+        path.moveTo(p1x, p1y);
+        path.cubicTo(
+                p1x + (sn * ux - cs * nx) * kk, p1y + (sn * uy - cs * ny) * kk,
+                p3x + (-sn * ux - cs * nx) * kk, p3y + (-sn * uy - cs * ny) * kk,
+                p3x, p3y);
+        path.lineTo(p4x, p4y);
+        path.cubicTo(
+                p4x + (-sn * ux + cs * nx) * kk, p4y + (-sn * uy + cs * ny) * kk,
+                p2x + (sn * ux + cs * nx) * kk, p2y + (sn * uy + cs * ny) * kk,
+                p2x, p2y);
+        path.close();
+        return true;
+    }
+
+    private static float easeOutBack(float t) {
+        float c1 = 1.70158f;
+        float c3 = c1 + 1f;
+        float x = t - 1f;
+        return 1f + c3 * x * x * x + c1 * x * x;
+    }
+
+    private static float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
+    }
+}
