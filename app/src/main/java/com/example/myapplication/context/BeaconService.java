@@ -65,12 +65,14 @@ public class BeaconService extends Service {
     /** 비콘 하나의 상태 */
     private static final class Tracked {
         final Place place;
+        final int threshold;
         float avg = Float.NaN;
         long lastSeen = 0L;
         boolean inside = false;
 
-        Tracked(Place place) {
+        Tracked(Place place, int threshold) {
             this.place = place;
+            this.threshold = threshold;
         }
     }
 
@@ -131,7 +133,7 @@ public class BeaconService extends Service {
     private void startScan() {
         stopScan();
         tracked.clear();
-        Map<String, Place> beacons = store.beacons();
+        List<BeaconConfig> beacons = store.beacons();
         if (beacons.isEmpty()) return;
         BluetoothManager bm = getSystemService(BluetoothManager.class);
         BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
@@ -143,13 +145,13 @@ public class BeaconService extends Service {
         if (scanner == null) return;
 
         List<ScanFilter> filters = new ArrayList<>();
-        for (Map.Entry<String, Place> e : beacons.entrySet()) {
-            String mac = e.getKey().toUpperCase(java.util.Locale.ROOT);
+        for (BeaconConfig b : beacons) {
+            String mac = b.mac().toUpperCase(java.util.Locale.ROOT);
             if (!BluetoothAdapter.checkBluetoothAddress(mac)) {
                 store.log("MAC 형식이 맞지 않아요: " + mac);
                 continue;
             }
-            tracked.put(mac, new Tracked(e.getValue()));
+            tracked.put(mac, new Tracked(b.place(), b.threshold()));
             filters.add(new ScanFilter.Builder().setDeviceAddress(mac).build());
         }
         ScanSettings settings = new ScanSettings.Builder()
@@ -193,7 +195,7 @@ public class BeaconService extends Service {
         t.avg = Float.isNaN(t.avg) ? rssi : t.avg * 0.7f + rssi * 0.3f; // 튀는 값을 누르는 평균
         t.lastSeen = System.currentTimeMillis();
         publishRssi();
-        int threshold = store.rssiThreshold();
+        int threshold = t.threshold;
         if (!t.inside && t.avg >= threshold) {
             t.inside = true;
             ContextEngine.onBeacon(this, t.place, true);

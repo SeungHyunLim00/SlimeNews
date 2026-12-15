@@ -38,7 +38,6 @@ public final class ContextStore {
     private static final String KEY_DIGEST = "digest_ids";
     private static final String KEY_BEACONS = "beacons";
     private static final String KEY_TAGS = "tags";
-    private static final String KEY_RSSI = "rssi_threshold";
     private static final String KEY_EXIT = "exit_seconds";
     private static final String KEY_LOG = "log";
     private static final String KEY_UNLOCKED = "unlocked_once";
@@ -52,7 +51,8 @@ public final class ContextStore {
     public ContextStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.contains(KEY_BEACONS)) {
-            prefs.edit().putString(KEY_BEACONS, DEFAULT_BEACON_MAC + "=" + Place.OFFICE_DOOR.name()).apply();
+            prefs.edit().putString(KEY_BEACONS,
+                    new BeaconConfig(DEFAULT_BEACON_MAC, Place.OFFICE_DOOR, DEFAULT_RSSI_THRESHOLD).encode()).apply();
         }
     }
 
@@ -131,31 +131,22 @@ public final class ContextStore {
         notifyChanged();
     }
 
-    // ── 비콘 (MAC → 장소) ──
+    // ── 비콘 목록 (여러 개: 집 현관·회사 출입구·구내식당에 하나씩) ──
 
-    public Map<String, Place> beacons() {
-        Map<String, Place> map = new LinkedHashMap<>();
+    public List<BeaconConfig> beacons() {
+        List<BeaconConfig> list = new ArrayList<>();
         for (String entry : prefs.getString(KEY_BEACONS, "").split(";")) {
-            int eq = entry.indexOf('=');
-            if (eq <= 0) continue;
-            map.put(entry.substring(0, eq), Place.fromName(entry.substring(eq + 1)));
+            if (entry.isEmpty()) continue;
+            BeaconConfig b = BeaconConfig.decode(entry);
+            if (b != null) list.add(b);
         }
-        return map;
+        return list;
     }
 
-    public void setBeacons(Map<String, Place> beacons) {
+    public void setBeacons(List<BeaconConfig> beacons) {
         List<String> parts = new ArrayList<>();
-        for (Map.Entry<String, Place> e : beacons.entrySet()) parts.add(e.getKey() + "=" + e.getValue().name());
+        for (BeaconConfig b : beacons) parts.add(b.encode());
         prefs.edit().putString(KEY_BEACONS, String.join(";", parts)).apply();
-        notifyChanged();
-    }
-
-    public int rssiThreshold() {
-        return prefs.getInt(KEY_RSSI, DEFAULT_RSSI_THRESHOLD);
-    }
-
-    public void setRssiThreshold(int dbm) {
-        prefs.edit().putInt(KEY_RSSI, dbm).apply();
         notifyChanged();
     }
 

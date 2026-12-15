@@ -124,65 +124,44 @@ public class ContextActivity extends AppCompatActivity {
 
     // ───────────── 비콘 ─────────────
 
+    /** 화면에서 고치는 중인 비콘 한 줄 */
+    private static final class BeaconRow {
+        EditText mac;
+        final List<Chip> placeChips = new ArrayList<>();
+        Slider threshold;
+        TextView rssi;
+        View view;
+    }
+
+    private final List<BeaconRow> beaconRows = new ArrayList<>();
+    private LinearLayout beaconBox;
+
     private void buildBeaconSection() {
         heading("비콘");
-        caption("비콘 MAC 주소와 붙일 장소. 비콘이 하나뿐이면 시험할 장소로 바꿔 가며 쓰세요.");
+        caption("비콘마다 MAC 주소와 붙일 장소, 들어섬 기준을 정해요. "
+                + "문 앞에서 '실시간 신호'를 보고, 그 값보다 5~10 낮게 기준을 맞추세요.");
 
-        Map.Entry<String, Place> first = store.beacons().entrySet().stream().findFirst().orElse(null);
-        EditText mac = new EditText(this);
-        mac.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        mac.setHint("예: " + ContextStore.DEFAULT_BEACON_MAC);
-        mac.setText(first != null ? first.getKey() : ContextStore.DEFAULT_BEACON_MAC);
-        add(mac, 4);
-
-        ChipGroup places = new ChipGroup(this);
-        places.setSingleSelection(true);
-        places.setSelectionRequired(true);
-        Place current = first != null ? first.getValue() : Place.OFFICE_DOOR;
-        List<Chip> placeChips = new ArrayList<>();
-        for (Place p : Place.values()) {
-            Chip chip = new Chip(this);
-            chip.setText(p.label);
-            chip.setCheckable(true);
-            chip.setChecked(p == current);
-            chip.setTag(p);
-            placeChips.add(chip);
-            places.addView(chip);
+        beaconBox = new LinearLayout(this);
+        beaconBox.setOrientation(LinearLayout.VERTICAL);
+        add(beaconBox, 0);
+        for (BeaconConfig b : store.beacons()) addBeaconRow(b);
+        if (beaconRows.isEmpty()) {
+            addBeaconRow(new BeaconConfig(ContextStore.DEFAULT_BEACON_MAC, Place.OFFICE_DOOR,
+                    ContextStore.DEFAULT_RSSI_THRESHOLD));
         }
-        add(places, 4);
 
-        MaterialButton save = button("비콘 저장", v -> {
-            String m = mac.getText().toString().trim().toUpperCase(Locale.ROOT);
-            if (!android.bluetooth.BluetoothAdapter.checkBluetoothAddress(m)) {
-                Toast.makeText(this, "MAC 형식이 맞지 않아요 (예: F0:F8:F2:04:52:C2)", Toast.LENGTH_LONG).show();
-                return;
-            }
-            Place chosen = Place.OFFICE_DOOR;
-            for (Chip c : placeChips) if (c.isChecked()) chosen = (Place) c.getTag();
-            Map<String, Place> map = new LinkedHashMap<>();
-            map.put(m, chosen);
-            store.setBeacons(map);
-            store.log("비콘 저장: " + m + " = " + chosen.label);
-            if (store.isMonitoring()) BeaconService.start(this); // 새 설정으로 다시 찾기
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        MaterialButton addButton = button("비콘 추가", v -> {
+            Place next = Place.values()[Math.min(beaconRows.size(), Place.values().length - 1)];
+            addBeaconRow(new BeaconConfig("", next, ContextStore.DEFAULT_RSSI_THRESHOLD));
         });
-        add(save, 4);
-
-        // 신호 세기 기준
-        TextView thresholdLabel = body("");
-        add(thresholdLabel, 12);
-        Slider threshold = new Slider(this);
-        threshold.setValueFrom(-100f);
-        threshold.setValueTo(-40f);
-        threshold.setStepSize(1f);
-        threshold.setValue(clamp(store.rssiThreshold(), -100, -40));
-        Runnable showThreshold = () -> thresholdLabel.setText("들어섬 기준: " + (int) threshold.getValue()
-                + " dBm 보다 강하면 (문 앞에서 잰 값보다 5 정도 약하게)");
-        showThreshold.run();
-        threshold.addOnChangeListener((s, value, fromUser) -> {
-            showThreshold.run();
-            if (fromUser) store.setRssiThreshold((int) value);
-        });
-        add(threshold, 0);
+        MaterialButton save = button("비콘 저장", v -> saveBeacons());
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        half.setMarginEnd(Ui.dp(this, 8));
+        actions.addView(addButton, half);
+        actions.addView(save, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        add(actions, 8);
 
         TextView exitLabel = body("");
         add(exitLabel, 4);
@@ -200,7 +179,6 @@ public class ContextActivity extends AppCompatActivity {
         add(exit, 0);
 
         rssiText = body("");
-        rssiText.setTypeface(Typeface.MONOSPACE);
         add(rssiText, 8);
 
         monitorButton = button("", v -> {
@@ -215,6 +193,98 @@ public class ContextActivity extends AppCompatActivity {
             }
         });
         add(monitorButton, 8);
+    }
+
+    /** 비콘 한 줄: MAC · 장소 · 들어섬 기준 · 실시간 신호 · 삭제 */
+    private void addBeaconRow(BeaconConfig config) {
+        BeaconRow row = new BeaconRow();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 12);
+        box.setPadding(pad, pad, pad, pad);
+        box.setBackground(Ui.rounded(Ui.themeColor(this, com.google.android.material.R.attr.colorSurfaceContainer),
+                Ui.dp(this, 12)));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = body("비콘 " + (beaconRows.size() + 1));
+        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        MaterialButton remove = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
+        remove.setText("삭제");
+        remove.setOnClickListener(v -> {
+            beaconRows.remove(row);
+            beaconBox.removeView(row.view);
+        });
+        top.addView(remove);
+        box.addView(top);
+
+        row.mac = new EditText(this);
+        row.mac.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        row.mac.setHint("MAC 예: " + ContextStore.DEFAULT_BEACON_MAC);
+        row.mac.setText(config.mac());
+        box.addView(row.mac);
+
+        ChipGroup places = new ChipGroup(this);
+        places.setSingleSelection(true);
+        places.setSelectionRequired(true);
+        for (Place p : Place.values()) {
+            Chip chip = new Chip(this);
+            chip.setText(p.label);
+            chip.setCheckable(true);
+            chip.setChecked(p == config.place());
+            chip.setTag(p);
+            row.placeChips.add(chip);
+            places.addView(chip);
+        }
+        box.addView(places);
+
+        TextView label = body("");
+        box.addView(label);
+        row.threshold = new Slider(this);
+        row.threshold.setValueFrom(-100f);
+        row.threshold.setValueTo(-40f);
+        row.threshold.setStepSize(1f);
+        row.threshold.setValue(clamp(config.threshold(), -100, -40));
+        Runnable show = () -> label.setText("들어섬 기준: " + (int) row.threshold.getValue() + " dBm 보다 강하면");
+        show.run();
+        row.threshold.addOnChangeListener((s, value, fromUser) -> show.run());
+        box.addView(row.threshold);
+
+        row.rssi = body("");
+        row.rssi.setTypeface(Typeface.MONOSPACE);
+        box.addView(row.rssi);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(this, 8);
+        row.view = box;
+        beaconRows.add(row);
+        beaconBox.addView(box, lp);
+        Map<String, Integer> live = BeaconService.liveRssi().getValue();
+        renderRssi(live == null ? java.util.Collections.emptyMap() : live);
+    }
+
+    private void saveBeacons() {
+        List<BeaconConfig> list = new ArrayList<>();
+        for (BeaconRow row : beaconRows) {
+            String mac = row.mac.getText().toString().trim().toUpperCase(Locale.ROOT);
+            if (mac.isEmpty()) continue;
+            if (!android.bluetooth.BluetoothAdapter.checkBluetoothAddress(mac)) {
+                Toast.makeText(this, "MAC 형식이 맞지 않아요: " + mac + " (예: F0:F8:F2:04:52:C2)",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            Place place = Place.OFFICE_DOOR;
+            for (Chip c : row.placeChips) if (c.isChecked()) place = (Place) c.getTag();
+            list.add(new BeaconConfig(mac, place, (int) row.threshold.getValue()));
+        }
+        store.setBeacons(list);
+        StringBuilder sb = new StringBuilder("비콘 저장: ");
+        for (BeaconConfig b : list) sb.append(b.place().label).append('(').append(b.threshold()).append(") ");
+        store.log(sb.toString().trim());
+        Toast.makeText(this, "비콘 " + list.size() + "개를 저장했어요", Toast.LENGTH_SHORT).show();
+        if (store.isMonitoring()) BeaconService.start(this); // 새 설정으로 다시 찾기
     }
 
     private void startMonitoring() {
@@ -244,13 +314,21 @@ public class ContextActivity extends AppCompatActivity {
         return true;
     }
 
+    /** 비콘마다 실시간 신호 세기 */
     private void renderRssi(Map<String, Integer> map) {
-        if (rssiText == null) return;
-        StringBuilder sb = new StringBuilder("실시간 신호: ");
-        if (!store.isMonitoring()) sb.append("찾기 꺼짐");
-        else if (map.isEmpty()) sb.append("아직 안 잡힘");
-        else for (Map.Entry<String, Integer> e : map.entrySet()) sb.append(e.getKey()).append("  ").append(e.getValue()).append(" dBm  ");
-        rssiText.setText(sb);
+        if (rssiText != null) {
+            rssiText.setText(store.isMonitoring() ? "비콘 찾는 중 (앱을 닫아도 계속)" : "비콘 찾기가 꺼져 있어요");
+        }
+        for (BeaconRow row : beaconRows) {
+            if (row.rssi == null) continue;
+            String mac = row.mac.getText().toString().trim().toUpperCase(Locale.ROOT);
+            Integer v = map.get(mac);
+            String text;
+            if (!store.isMonitoring()) text = "실시간 신호: 찾기 꺼짐";
+            else if (v == null) text = "실시간 신호: 안 잡힘 (저장 후 다시 찾기)";
+            else text = "실시간 신호: " + v + " dBm" + (v >= (int) row.threshold.getValue() ? "  ← 들어섬" : "");
+            row.rssi.setText(text);
+        }
     }
 
     // ───────────── NFC ─────────────
