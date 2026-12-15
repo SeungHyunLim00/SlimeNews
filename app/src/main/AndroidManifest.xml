@@ -5,6 +5,33 @@
     <!-- RSS 뉴스 피드 수신 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 비콘 (BLE): 안드로이드 11 이하는 BLUETOOTH + 위치, 12 이상은 BLUETOOTH_SCAN/CONNECT.
+         비콘 신호로 '어디에 있는지' 판단하므로 neverForLocation 을 쓰지 않고 위치 권한도 받는다 -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 앱을 닫아도 비콘을 계속 찾는 포그라운드 서비스 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- 세션이 열리면 알림 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- NFC 태그 (근무 시작·퇴근) -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -34,7 +61,30 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- slimenews://tag/desk (work, leave) 가 적힌 NFC 태그를 대면 앱이 꺼져 있어도 열린다 -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data
+                    android:host="tag"
+                    android:scheme="slimenews" />
+            </intent-filter>
         </activity>
+
+        <!-- 상황 설정: 비콘 등록, NFC 태그 만들기, 가상 이벤트, 기록 -->
+        <activity
+            android:name=".context.ContextActivity"
+            android:exported="false"
+            android:label="상황 설정"
+            android:theme="@style/Theme.MyApplication" />
+
+        <!-- 비콘 찾기 (포그라운드 서비스) -->
+        <service
+            android:name=".context.BeaconService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 
 </manifest>

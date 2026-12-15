@@ -18,6 +18,13 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.myapplication.context.ContextActivity;
+import com.example.myapplication.context.ContextEngine;
+import com.example.myapplication.context.ContextMode;
+import com.example.myapplication.context.ContextStore;
+import com.example.myapplication.context.NfcTags;
+import com.example.myapplication.context.TagRole;
+import com.example.myapplication.context.WorkDigest;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
@@ -33,6 +40,8 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,6 +54,13 @@ import java.util.regex.Pattern;
  * - 원문 읽기(맨 위에 겹쳐 뜸): 언론사 페이지를 앱 안에서 띄우고, 고른 문장만 하이라이트로 저장
  */
 public class MainActivity extends AppCompatActivity implements Navigator {
+
+    /** 상황 모드 (비콘·NFC). 근무 모드면 뉴스를 잠근다 */
+    private ContextStore contextStore;
+    @Nullable
+    private View lockView;
+    @Nullable
+    private android.nfc.NfcAdapter nfc;
 
     private static final String KEY_TAB = "tab";
     private static final String KEY_SCRAP = "scrap";
@@ -149,7 +165,17 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         // ViewModel 의 데이터가 바뀔 때마다 화면을 다시 그린다
         vm.changes().observe(this, version -> render());
 
-        if (savedInstanceState == null) handleShareIntent(getIntent());
+        // 상황 모드(비콘·NFC)가 바뀌어도 다시 그린다 (근무 모드 잠금, 업무 중 소식)
+        contextStore = new ContextStore(this);
+        nfc = android.nfc.NfcAdapter.getDefaultAdapter(this);
+        ContextStore.changes().observe(this, version -> render());
+        // 비콘 찾기를 켜 둔 채 휴대폰을 다시 켰거나 앱이 정리됐으면 다시 시작
+        if (contextStore.isMonitoring()) com.example.myapplication.context.BeaconService.start(this);
+
+        if (savedInstanceState == null) {
+            handleShareIntent(getIntent());
+            handleContextIntent(getIntent());
+        }
     }
 
     /** 앱이 이미 켜져 있을 때 다른 앱에서 공유한 경우 */
@@ -158,6 +184,72 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         super.onNewIntent(intent);
         setIntent(intent);
         handleShareIntent(intent);
+        handleContextIntent(intent);
+    }
+
+    /** NFC 태그로 앱이 열렸거나(slimenews://tag/...) 세션 알림을 눌러 열린 경우 */
+    private void handleContextIntent(@Nullable Intent intent) {
+        if (intent == null) return;
+        TagRole role = NfcTags.roleOf(intent);
+        if (role != null) {
+            ContextEngine.onTag(this, role);
+            Toast.makeText(this, role.label + " → " + contextStore.mode().label, Toast.LENGTH_SHORT).show();
+        }
+        if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_FEED, false)) {
+            intent.removeExtra(ContextEngine.EXTRA_OPEN_FEED);
+            bottomNav.setSelectedItemId(R.id.tab_feed);
+        }
+    }
+
+    /** 앱이 켜져 있는 동안 태그를 대면 (적힌 주소 또는 등록한 고유번호로) 모드를 바꾼다 */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (nfc != null && nfc.isEnabled()) {
+            nfc.enableReaderMode(this, tag -> {
+                TagRole role = NfcTags.roleOf(tag, contextStore);
+                if (role == null) return;
+                ContextEngine.onTag(this, role);
+                runOnUiThread(() -> Toast.makeText(this, role.label + " → " + contextStore.mode().label,
+                        Toast.LENGTH_SHORT).show());
+            }, android.nfc.NfcAdapter.FLAG_READER_NFC_A | android.nfc.NfcAdapter.FLAG_READER_NFC_B
+                    | android.nfc.NfcAdapter.FLAG_READER_NFC_F | android.nfc.NfcAdapter.FLAG_READER_NFC_V, null);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (nfc != null) nfc.disableReaderMode(this);
+        super.onPause();
+    }
+
+    /**
+     * 근무 모드: 뉴스 화면 위에 잠금 화면을 덮는다 ('그래도 열기'를 누르면 이번 근무 동안은 열어 둔다).
+     * 퇴근 태그를 찍은 순간(퇴근 준비)에는 업무 중 소식을 골라 저장해 둔다 (퇴근길 브리핑).
+     */
+    private void renderContext() {
+        if (contextStore == null) return;
+        ContextMode mode = contextStore.mode();
+        if (mode == ContextMode.LEAVING && contextStore.digestIds().isEmpty() && vm.isDatabaseLoaded()) {
+            List<String> ids = new ArrayList<>();
+            for (Article a : WorkDigest.build(vm, contextStore.workStart(), contextStore.workEnd())) ids.add(a.id());
+            if (!ids.isEmpty()) {
+                contextStore.saveDigest(ids);
+                contextStore.log("퇴근길 브리핑 저장: 업무 중 소식 " + ids.size() + "건");
+            }
+        }
+
+        boolean locked = !mode.newsOpen && !contextStore.isUnlockedOnce();
+        ViewGroup root = findViewById(R.id.root);
+        if (locked && lockView == null) {
+            lockView = LayoutInflater.from(this).inflate(R.layout.view_work_lock, root, false);
+            lockView.findViewById(R.id.lock_open).setOnClickListener(v -> contextStore.unlockOnce());
+            lockView.findViewById(R.id.lock_settings).setOnClickListener(v -> ContextActivity.open(this));
+            root.addView(lockView);
+        } else if (!locked && lockView != null) {
+            root.removeView(lockView);
+            lockView = null;
+        }
     }
 
     /**
@@ -229,6 +321,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         if (readerScreen != null) readerScreen.render();
         backCallback.setEnabled(readerScreen != null || scrapScreen != null);
+        renderContext();
     }
 
     private void renderHome() {

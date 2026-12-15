@@ -23,6 +23,11 @@ import com.example.myapplication.data.Category;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
 import com.example.myapplication.data.remote.NewsFeeds;
+import com.example.myapplication.context.ContextActivity;
+import com.example.myapplication.context.ContextMode;
+import com.example.myapplication.context.ContextStore;
+import com.example.myapplication.context.WorkDigest;
+import android.widget.LinearLayout;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
 import com.example.myapplication.ui.common.Ui;
@@ -56,6 +61,11 @@ public class FeedTab {
     private final Set<String> selectedSources = new HashSet<>();
     private String sourceKey = "";
     private final ViewGroup recoBox;
+    private final TextView contextText;
+    private final View digestCard;
+    private final LinearLayout digestList;
+    private final ContextStore contextStore;
+    private String digestKey = "";
     private final Navigator navigator;
     private String recoKey = "";
     private final ArticleAdapter articleAdapter;
@@ -78,6 +88,11 @@ public class FeedTab {
         filters = header.findViewById(R.id.feed_filters);
         sourceFilters = header.findViewById(R.id.feed_sources);
         recoBox = header.findViewById(R.id.feed_reco);
+        contextText = header.findViewById(R.id.feed_context);
+        digestCard = header.findViewById(R.id.feed_digest);
+        digestList = header.findViewById(R.id.feed_digest_list);
+        contextStore = new ContextStore(context);
+        contextText.setOnClickListener(v -> ContextActivity.open(v.getContext()));
         this.navigator = navigator;
         header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
 
@@ -110,6 +125,7 @@ public class FeedTab {
         errorCard.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
         errorText.setText(state.message);
 
+        renderContext();
         renderFilters(articles);
         renderSources(articles);
         renderRecommendations();
@@ -123,6 +139,39 @@ public class FeedTab {
             items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c));
         }
         articleAdapter.submitList(items);
+    }
+
+    /** 지금 상황 한 줄 + 업무 중 소식 카드 */
+    private void renderContext() {
+        ContextMode mode = contextStore.mode();
+        contextText.setText("지금: " + mode.label + "  ·  상황 설정");
+
+        List<Article> digest = WorkDigest.forNow(vm, contextStore);
+        StringBuilder key = new StringBuilder(mode.name());
+        for (Article a : digest) key.append('|').append(a.id());
+        if (key.toString().equals(digestKey)) return;
+        digestKey = key.toString();
+
+        digestList.removeAllViews();
+        digestCard.setVisibility(digest.isEmpty() ? View.GONE : View.VISIBLE);
+        if (digest.isEmpty()) return;
+        Context c = digestList.getContext();
+        TextView title = new TextView(c);
+        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setText(mode == ContextMode.LUNCH ? "오전 업무 중 소식 " + digest.size() + "건"
+                : "업무 중 소식 " + digest.size() + "건");
+        digestList.addView(title);
+        for (Article a : digest) {
+            TextView row = new TextView(c);
+            row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            row.setText(a.title());
+            row.setMaxLines(2);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setPadding(0, Ui.dp(c, 8), 0, 0);
+            row.setOnClickListener(v -> navigator.openArticle(a.id()));
+            digestList.addView(row);
+        }
     }
 
     /** 맨 위 '나를 위한 추천' 3개. 추천이 바뀔 때만 다시 만든다 (가로 스크롤 위치 유지) */
