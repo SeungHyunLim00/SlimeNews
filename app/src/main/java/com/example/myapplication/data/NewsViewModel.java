@@ -465,6 +465,11 @@ public class NewsViewModel extends AndroidViewModel {
         dbExecutor.execute(() -> repository.addHighlight(articleId, text, prefix, suffix, color, mergedIds));
     }
 
+    /** 원문에서 칠한 문장을 탭해 색을 바꾼다 */
+    public void setHighlightColor(long id, HighlightColor color) {
+        dbExecutor.execute(() -> repository.setHighlightColor(id, color));
+    }
+
     public void removeHighlight(long id) {
         dbExecutor.execute(() -> repository.removeHighlight(id));
     }

@@ -47,10 +47,13 @@ public class FeedTab {
     private final NewsViewModel vm;
     private final SwipeRefreshLayout refreshLayout;
     private final View header;
-    private final TextView subtitle;
     private final View errorCard;
     private final TextView errorText;
     private final ChipGroup filters;
+    private final ChipGroup sourceFilters;
+    /** 체크한 언론사 (비어 있으면 전체) */
+    private final Set<String> selectedSources = new HashSet<>();
+    private String sourceKey = "";
     private final ViewGroup recoBox;
     private final Navigator navigator;
     private String recoKey = "";
@@ -69,10 +72,10 @@ public class FeedTab {
         list.setLayoutManager(new LinearLayoutManager(context));
 
         header = LayoutInflater.from(context).inflate(R.layout.item_feed_header, list, false);
-        subtitle = header.findViewById(R.id.feed_subtitle);
         errorCard = header.findViewById(R.id.feed_error);
         errorText = header.findViewById(R.id.feed_error_text);
         filters = header.findViewById(R.id.feed_filters);
+        sourceFilters = header.findViewById(R.id.feed_sources);
         recoBox = header.findViewById(R.id.feed_reco);
         this.navigator = navigator;
         header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
@@ -99,22 +102,18 @@ public class FeedTab {
         RefreshState state = vm.getRefreshState();
         refreshLayout.setRefreshing(state.isLoading() && state.userInitiated);
 
-        Set<String> sources = new HashSet<>();
-        for (Article a : articles) sources.add(a.source());
-        String sub = sources.size() + "개 언론사 RSS · 5분마다 자동 업데이트";
-        if (vm.getLastUpdatedAt() > 0) sub += " · 마지막 " + Ui.timeAgo(vm.getLastUpdatedAt());
-        subtitle.setText(sub);
-
         errorCard.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
         errorText.setText(state.message);
 
         renderFilters(articles);
+        renderSources(articles);
         renderRecommendations();
 
         Map<String, Integer> counts = vm.highlightCounts();
         List<FeedItem> items = new ArrayList<>();
         for (Article a : articles) { // DB 가 최신순으로 정렬해 준다
             if (filter != null && a.category() != filter) continue;
+            if (!selectedSources.isEmpty() && !selectedSources.contains(a.source())) continue;
             Integer c = counts.get(a.id());
             items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c));
         }
@@ -149,6 +148,24 @@ public class FeedTab {
         filters.addView(filterChip(c, "전체 " + articles.size(), filter == null, () -> filter = null));
         for (Category cat : categories) {
             filters.addView(filterChip(c, cat.label, filter == cat, () -> filter = (filter == cat ? null : cat)));
+        }
+    }
+
+    /** 언론사 칩 (여러 개 체크). 언론사 목록이 바뀔 때만 다시 만든다 */
+    private void renderSources(List<Article> articles) {
+        Set<String> sources = new TreeSet<>();
+        for (Article a : articles) sources.add(a.source());
+        selectedSources.retainAll(sources);
+        String key = sources.toString() + selectedSources;
+        if (key.equals(sourceKey)) return;
+        sourceKey = key;
+
+        sourceFilters.removeAllViews();
+        Context c = sourceFilters.getContext();
+        for (String s : sources) {
+            sourceFilters.addView(filterChip(c, s, selectedSources.contains(s), () -> {
+                if (!selectedSources.remove(s)) selectedSources.add(s);
+            }));
         }
     }
 

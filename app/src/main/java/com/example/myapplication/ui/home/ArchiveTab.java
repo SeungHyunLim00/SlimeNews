@@ -5,7 +5,6 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -17,7 +16,6 @@ import com.example.myapplication.data.Insights;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.WeightedKeyword;
 import com.example.myapplication.ui.Navigator;
-import com.example.myapplication.ui.common.RecommendationViews;
 import com.example.myapplication.ui.common.ScrapWidgets;
 import com.example.myapplication.ui.common.Ui;
 import com.google.android.material.chip.ChipGroup;
@@ -28,20 +26,41 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** '보관함' 탭: 관심 키워드, 추천 기사, 기사별 스크랩 */
+/** '보관함' 탭: 검색, 관심 키워드, 최근 메모와 스크랩 */
 public class ArchiveTab {
 
     private final View root;
     private final LinearLayout content;
     private final NewsViewModel vm;
     private final Navigator navigator;
-    private int recoScrollX = 0;
+    private final TextView sub;
+    private final View searchBox;
+    /** 검색어 (소문자, 비어 있으면 전체) */
+    private String query = "";
 
     public ArchiveTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
         this.vm = vm;
         this.navigator = navigator;
         root = LayoutInflater.from(parent.getContext()).inflate(R.layout.tab_archive, parent, false);
         content = root.findViewById(R.id.archive_content);
+        sub = root.findViewById(R.id.archive_sub);
+        searchBox = root.findViewById(R.id.archive_search_box);
+        android.widget.EditText search = root.findViewById(R.id.archive_search);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                query = s.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                render();
+            }
+        });
     }
 
     public View getRoot() {
@@ -73,36 +92,43 @@ public class ArchiveTab {
         }
         groups.sort(Comparator.comparingLong(Group::latest).reversed());
 
-        // 다시 그려도 추천 카드의 가로 스크롤 위치는 유지
-        HorizontalScrollView oldReco = content.findViewWithTag("reco");
-        if (oldReco != null) recoScrollX = oldReco.getScrollX();
         content.removeAllViews();
-
-        // 머리말
-        add(text(c, "보관함", com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall, true, 0), 0);
-        TextView sub = text(c, "기사 " + groups.size() + "개 · 하이라이트 " + vm.getHighlights().size() + "개",
-                com.google.android.material.R.style.TextAppearance_Material3_BodySmall, false,
-                Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        add(sub, 0);
+        sub.setText("기사 " + groups.size() + "개 · 하이라이트 " + vm.getHighlights().size() + "개");
+        searchBox.setVisibility(groups.isEmpty() ? View.GONE : View.VISIBLE);
 
         if (groups.isEmpty()) {
             add(emptyView(c), 14);
             return;
         }
 
-        Insights insights = vm.getInsights();
-        // 내 하이라이트에서 나온 추천을 맨 위에 (관심 키워드 카드는 그 근거)
-        View reco = RecommendationViews.section(content, vm, navigator, 5);
-        if (reco != null) {
-            add(reco, 14);
-            HorizontalScrollView scroller = reco.findViewWithTag("reco");
-            scroller.post(() -> scroller.scrollTo(recoScrollX, 0));
+        // 검색 중에는 관심 키워드 카드는 숨기고 결과만
+        if (query.isEmpty()) {
+            Insights insights = vm.getInsights();
+            add(interestCard(insights.interestKeywords()), 14);
         }
-        add(interestCard(insights.interestKeywords()), 18);
 
-        add(text(c, "기사별 스크랩", com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, true, 0), 18);
+        List<Group> shown = new ArrayList<>();
+        for (Group g : groups) if (matches(g)) shown.add(g);
+        String heading = query.isEmpty() ? "최근 메모와 스크랩" : "검색 결과 " + shown.size() + "개";
+        add(text(c, heading, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, true, 0), 18);
 
-        for (Group g : groups) add(groupCard(g), 14);
+        for (Group g : shown) add(groupCard(g), 14);
+    }
+
+    /** 검색: 기사 제목·칠한 문장·요약 키워드 중 하나라도 검색어를 담고 있으면 */
+    private boolean matches(Group g) {
+        if (query.isEmpty()) return true;
+        if (g.article().title().toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
+        for (Highlight h : g.highlights()) {
+            if (h.text().toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
+        }
+        com.example.myapplication.data.ScrapSummary s = vm.summaryOf(g.article().id());
+        if (s != null) {
+            for (WeightedKeyword k : s.keywords()) {
+                if (k.word().toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
+            }
+        }
+        return false;
     }
 
     private void add(View view, int marginTopDp) {

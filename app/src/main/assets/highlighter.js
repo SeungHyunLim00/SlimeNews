@@ -223,5 +223,15 @@
     return true;
   }
 
-  window.__slime = { capture: capture, sync: sync, focus: focus };
+  // 화면 좌표(CSS px)에 있는 하이라이트 id. 없으면 null (앱이 탭을 감지해 물어본다)
+  function markAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    while (el && el !== document.body) {
+      if (el.nodeName === 'MARK' && el.hasAttribute('data-slime-id')) return el.getAttribute('data-slime-id');
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  window.__slime = { capture: capture, sync: sync, focus: focus, markAt: markAt };
 })();

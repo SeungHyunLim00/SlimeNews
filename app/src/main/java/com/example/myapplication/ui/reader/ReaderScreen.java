@@ -162,8 +162,18 @@ public class ReaderScreen {
         settings.setAllowContentAccess(false);
         settings.setSupportMultipleWindows(false);
         webView.setOnHighlightRequested(this::captureSelection);
+        // 칠한 문장을 탭하면 색 바꾸기 창 (터치 자체는 그대로 WebView 가 처리)
+        android.view.GestureDetector tapDetector = new android.view.GestureDetector(context,
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public boolean onSingleTapUp(android.view.MotionEvent e) {
+                        onPageTapped(e.getX(), e.getY());
+                        return false;
+                    }
+                });
         webView.setOnTouchListener((v, e) -> {
             userTouched = true;
+            tapDetector.onTouchEvent(e);
             return false; // 터치는 그대로 WebView 가 처리
         });
         webView.setWebViewClient(new WebViewClient() {
@@ -308,6 +318,49 @@ public class ReaderScreen {
             }
             render();
         });
+    }
+
+    /** 탭한 자리가 칠한 문장이면 색을 고르는 창을 띄운다 */
+    private void onPageTapped(float x, float y) {
+        if (!onArticlePage || pageLoads == 0) return;
+        float density = webView.getResources().getDisplayMetrics().density;
+        String js = "window.__slime && window.__slime.markAt(" + (x / density) + "," + (y / density) + ")";
+        webView.evaluateJavascript(js, result -> {
+            if (result == null || "null".equals(result)) return;
+            long id;
+            try {
+                id = Long.parseLong(result.replace("\"", ""));
+            } catch (NumberFormatException e) {
+                return;
+            }
+            showColorPicker(id);
+        });
+    }
+
+    private void showColorPicker(long highlightId) {
+        Highlight target = null;
+        for (Highlight h : vm.highlightsFor(articleId)) {
+            if (h.id() == highlightId) target = h;
+        }
+        if (target == null) return;
+        HighlightColor[] colors = HighlightColor.values();
+        CharSequence[] labels = new CharSequence[colors.length];
+        int checked = 0;
+        for (int i = 0; i < colors.length; i++) {
+            android.text.SpannableString s = new android.text.SpannableString("●  " + colors[i].label);
+            s.setSpan(new android.text.style.ForegroundColorSpan(colors[i].color), 0, 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            labels[i] = s;
+            if (colors[i] == target.color()) checked = i;
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(root.getContext())
+                .setTitle("형광펜 색 바꾸기")
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    vm.setHighlightColor(highlightId, colors[which]);
+                    d.dismiss();
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private final Runnable resync = () -> {

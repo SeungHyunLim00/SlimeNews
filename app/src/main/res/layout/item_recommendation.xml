@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 추천 기사 카드: "내 관심사 몇 % 일치" + 왜 추천했는지(내가 밑줄 친 키워드·기사) -->
+<!-- 추천 기사 카드: 분야 + 제목 + 관심 키워드 태그 -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     style="@style/Widget.Material3.CardView.Outlined"
@@ -18,20 +18,9 @@
         android:padding="14dp">
 
         <TextView
-            android:id="@+id/reco_match"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="3dp"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:textColor="?attr/colorOnPrimaryContainer"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/reco_category"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" />
+            android:layout_height="wrap_content" />
 
         <TextView
             android:id="@+id/reco_title"
@@ -42,33 +31,6 @@
             android:fontFamily="sans-serif-medium"
             android:lines="3"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
-
-        <!-- 왜 추천? -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_marginTop="1dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_pen"
-                app:tint="?attr/colorPrimary" />
-
-            <TextView
-                android:id="@+id/reco_reason"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:lines="2"
-                android:textAppearance="?attr/textAppearanceLabelSmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
 
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/reco_keywords"

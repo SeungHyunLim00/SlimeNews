@@ -84,11 +84,11 @@ public final class Ui {
         return view;
     }
 
-    /** "#키워드" 알약 모양 칩. emphasis(0~1)가 클수록 진하고 굵게 */
+    /** "키워드" 알약 모양 칩 (# 없이). emphasis(0~1)가 클수록 진하고 굵게 */
     public static TextView keywordChip(Context context, String word, float emphasis, int container, int content) {
         TextView view = new TextView(context);
         TextViewCompat.setTextAppearance(view, com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
-        view.setText("#" + word);
+        view.setText(word);
         view.setTextColor(content);
         float e = Math.max(0f, Math.min(1f, emphasis));
         view.setTypeface(e > 0.6f ? Typeface.DEFAULT_BOLD : Typeface.create("sans-serif-medium", Typeface.NORMAL));

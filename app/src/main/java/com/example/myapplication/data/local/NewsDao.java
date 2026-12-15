@@ -91,6 +91,9 @@ public abstract class NewsDao {
     @Query("DELETE FROM user_links WHERE a = :articleId OR b = :articleId")
     public abstract void deleteUserLinksOf(String articleId);
 
+    @Query("UPDATE highlights SET color = :color WHERE id = :id")
+    public abstract void setHighlightColor(long id, String color);
+
     @Query("SELECT * FROM highlights ORDER BY createdAt")
     public abstract LiveData<List<HighlightEntity>> observeHighlights();
 

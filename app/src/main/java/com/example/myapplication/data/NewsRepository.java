@@ -278,6 +278,10 @@ public class NewsRepository {
         dao.replaceHighlights(removeIds, insert);
     }
 
+    public void setHighlightColor(long id, HighlightColor color) {
+        dao.setHighlightColor(id, color.name());
+    }
+
     public void removeHighlight(long id) {
         dao.removeHighlight(id);
     }
