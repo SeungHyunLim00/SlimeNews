@@ -133,7 +133,7 @@ public class ReaderScreen {
                 Article current = vm.article(articleId);
                 boolean pin = current == null || current.pinnedAt() == 0L;
                 vm.setPinned(articleId, pin);
-                Snackbar.make(root, pin ? "버블 지도에 추가했어요" : "버블 지도에서 뺏어요", Snackbar.LENGTH_SHORT)
+                Snackbar.make(root, pin ? "메인 지도에 추가했어요" : "메인 지도에서 뺐어요", Snackbar.LENGTH_SHORT)
                         .setAnchorView(R.id.reader_bottom).show();
                 return true;
             }
@@ -339,12 +339,12 @@ public class ReaderScreen {
         if (sheet != null && sheet.isShowing()) renderSheet(highlights);
     }
 
-    /** '버블에 추가' 버튼: 밑줄이 있는 기사는 이미 버블이라 숨긴다 */
+    /** '메인에 추가' 버튼: 밑줄이 있는 기사는 이미 버블이라 숨긴다 */
     private void renderPinAction(boolean noHighlights) {
         android.view.MenuItem item = toolbar.getMenu().findItem(R.id.action_pin);
         Article current = vm.article(articleId);
         item.setVisible(noHighlights && current != null);
-        if (current != null) item.setTitle(current.pinnedAt() > 0L ? "버블에서 빼기" : "버블에 추가");
+        if (current != null) item.setTitle(current.pinnedAt() > 0L ? "메인에서 빼기" : "메인에 추가");
     }
 
     private void updateSubtitle(Article article) {

@@ -159,7 +159,18 @@ public class NewsViewModel extends AndroidViewModel {
 
     @Nullable
     public ScrapSummary summaryOf(String articleId) {
-        return summaries.get(articleId);
+        ScrapSummary saved = summaries.get(articleId);
+        if (saved != null) return saved;
+        // 밑줄 없이 '메인에 추가'만 한 기사: 요약 데이터는 기사 제목뿐이다
+        Article a = article(articleId);
+        if (a != null && a.pinnedAt() > 0L && highlightsFor(articleId).isEmpty()) {
+            ArticleSemantics sem = semantics.get(articleId);
+            List<WeightedKeyword> keywords = sem != null ? sem.keywords()
+                    : com.example.myapplication.ai.KeywordEngine.extractKeywords(a.title(), insights.index(), 5);
+            return new ScrapSummary(articleId, a.title(), Collections.singletonList(a.title()), keywords,
+                    SummaryEngine.LIGHTWEIGHT);
+        }
+        return null;
     }
 
     public Insights getInsights() {

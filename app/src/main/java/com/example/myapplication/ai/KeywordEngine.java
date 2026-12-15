@@ -285,6 +285,7 @@ public final class KeywordEngine {
     /** 하이라이트만으로 만드는 추출 요약 (Gemini Nano 가 없을 때의 기본 엔진) */
     public static ScrapSummary summarize(Article article, List<Highlight> highlights, CorpusIndex index) {
         List<String> texts = new ArrayList<>();
+        texts.add(article.title()); // 1단계 요약 입력에는 기사 제목을 항상 넣는다
         for (Highlight h : highlights) texts.add(h.text());
         return summarize(article, highlights, extractKeywords(String.join(" ", texts), index, 5));
     }

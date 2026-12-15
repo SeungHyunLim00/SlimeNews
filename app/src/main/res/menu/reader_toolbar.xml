@@ -4,7 +4,7 @@
     <!-- 하이라이트 없이도 이 기사를 버블 지도에 올린다 (제목만으로 분석) -->
     <item
         android:id="@+id/action_pin"
-        android:title="버블에 추가"
+        android:title="메인에 추가"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_open_browser"
