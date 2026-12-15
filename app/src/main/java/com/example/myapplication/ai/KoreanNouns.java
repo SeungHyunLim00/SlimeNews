@@ -39,8 +39,10 @@ public final class KoreanNouns {
 
         List<Token> run = new ArrayList<>();
         for (Token t : tokens) {
-            boolean noun = isNounTag(t.getPos());
             boolean continues = !run.isEmpty() && run.get(run.size() - 1).getEndIndex() == t.getBeginIndex();
+            // 외국어 바로 뒤에 붙은 숫자도 명사 묶음에 넣는다 (G + 20 → G20)
+            boolean noun = isNounTag(t.getPos())
+                    || (t.getPos().equals("SN") && continues && run.get(run.size() - 1).getPos().equals("SL"));
             if (noun && (run.isEmpty() || continues)) {
                 run.add(t);
                 continue;

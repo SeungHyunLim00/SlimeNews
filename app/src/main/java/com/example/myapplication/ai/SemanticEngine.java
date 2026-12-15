@@ -96,7 +96,7 @@ public final class SemanticEngine implements AutoCloseable {
     }
 
     /**
-     * 한 기사 분석: 기사 제목 + 밑줄 친 문장들의 평균 벡터 + 핵심 단어 6개.
+     * 한 기사 분석: 기사 벡터(제목 + 밑줄 평균) + 핵심 단어 6개 + 제목만의 핵심 단어(버블 제목용).
      * 제목은 항상 넣는다 (밑줄만으로는 주제가 드러나지 않아 버블이 따로 놀았다).
      * 밑줄이 없는 기사('버블에 추가'만 한 기사)는 제목만으로 분석한다.
      * (블로킹. 분석할 수 없으면 null)
@@ -106,19 +106,33 @@ public final class SemanticEngine implements AutoCloseable {
         return call(() -> {
             if (nouns == null) return null;
             List<String> texts = new ArrayList<>();
-            if (!title.trim().isEmpty()) texts.add(title);
+            boolean hasTitle = !title.trim().isEmpty();
+            if (hasTitle) texts.add(title);
             texts.addAll(highlightTexts);
-            List<float[]> vectors = new ArrayList<>();
+            // 기사 벡터 = 제목 벡터 50% + 밑줄 평균 50%.
+            // (밑줄이 많으면 제목이 묻혀서 같은 주제(G20 등) 기사끼리도 이어지지 않았다)
+            float[] titleVector = null;
+            float[] articleVector = null;
             if (embedder != null) {
-                for (String t : texts) vectors.add(vector(TextEmbedder.DOCUMENT_PREFIX + t));
+                if (hasTitle) titleVector = vector(TextEmbedder.DOCUMENT_PREFIX + title);
+                List<float[]> highlightVectors = new ArrayList<>();
+                for (String t : highlightTexts) highlightVectors.add(vector(TextEmbedder.DOCUMENT_PREFIX + t));
+                List<float[]> parts = new ArrayList<>();
+                if (titleVector != null) parts.add(titleVector);
+                if (!highlightVectors.isEmpty()) parts.add(Vectors.meanNormalized(highlightVectors));
+                if (!parts.isEmpty()) articleVector = Vectors.meanNormalized(parts);
             }
-            float[] articleVector = vectors.isEmpty() ? null : Vectors.meanNormalized(vectors);
             String joined = String.join(" ", texts);
             long start = System.currentTimeMillis();
             List<WeightedKeyword> keywords = pickKeywords(joined, articleVector, index, 6, embedder != null);
-            Log.d(TAG, "keywords " + keywords + " (" + (System.currentTimeMillis() - start) + "ms) ← "
+            // 버블 제목용: 제목만으로 고른 핵심 단어 (밑줄은 쓰지 않는다)
+            List<WeightedKeyword> titleKeywords = hasTitle
+                    ? pickKeywords(title, titleVector, index, 4, titleVector != null)
+                    : new ArrayList<>();
+            Log.d(TAG, "keywords " + keywords + " title " + titleKeywords + " ("
+                    + (System.currentTimeMillis() - start) + "ms) ← "
                     + (joined.length() > 40 ? joined.substring(0, 40) + "…" : joined));
-            return new ArticleSemantics(signature, articleVector, keywords);
+            return new ArticleSemantics(signature, articleVector, keywords, titleKeywords);
         });
     }
 

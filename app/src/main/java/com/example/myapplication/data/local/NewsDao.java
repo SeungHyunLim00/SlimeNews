@@ -53,13 +53,29 @@ public abstract class NewsDao {
     @Query("DELETE FROM highlights WHERE articleId = :articleId")
     public abstract void deleteHighlightsOf(String articleId);
 
-    /** 버블(기사 하나) 삭제: 그 기사의 하이라이트·요약을 지우고 '버블에 추가'도 푼다 */
+    /** 버블(기사 하나) 삭제: 그 기사의 하이라이트·요약·묶음을 지우고 '메인에 추가'도 푼다 */
     @Transaction
     public void removeFromMap(String articleId) {
         deleteHighlightsOf(articleId);
         deleteSummary(articleId);
+        deleteUserLinksOf(articleId);
         setPinned(articleId, 0);
     }
+
+    // ── 사용자가 직접 묶은 버블 ──
+
+    @Query("SELECT * FROM user_links")
+    public abstract LiveData<List<UserLinkEntity>> observeUserLinks();
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public abstract void insertUserLink(UserLinkEntity link);
+
+    @Query("DELETE FROM user_links WHERE a = :a AND b = :b")
+    public abstract void deleteUserLink(String a, String b);
+
+    /** 이 버블의 묶음을 모두 푼다 */
+    @Query("DELETE FROM user_links WHERE a = :articleId OR b = :articleId")
+    public abstract void deleteUserLinksOf(String articleId);
 
     @Query("SELECT * FROM highlights ORDER BY createdAt")
     public abstract LiveData<List<HighlightEntity>> observeHighlights();

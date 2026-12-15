@@ -60,9 +60,11 @@ public record Insights(
 
     /**
      * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 예전 TF-IDF 방식
+     * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
      */
     public static Insights compute(List<Article> articles, List<Highlight> highlights,
                                    Map<String, ScrapSummary> summaries, Map<String, ArticleSemantics> semantics,
+                                   List<Relation> userLinks,
                                    CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
         // ── 내 관심 키워드 + 추천 (전체 하이라이트 기준) ──
         StringBuilder text = new StringBuilder();
@@ -120,23 +122,32 @@ public record Insights(
         }
         if (mapArticles.size() > MAP_SIZE) mapArticles = new ArrayList<>(mapArticles.subList(0, MAP_SIZE));
 
-        // 버블 제목과 연결에 쓸 키워드·벡터 (제목 + 밑줄 문장. 밑줄이 없으면 제목만. 기사 본문은 쓰지 않는다)
+        // 버블 제목 = 기사 제목을 줄인 말 (10자 이내). 밑줄은 추천과 버블 연결에만 쓴다.
+        // 연결에 쓸 키워드·벡터 = 제목 + 밑줄 문장 (밑줄이 없으면 제목만. 기사 본문은 쓰지 않는다)
         Map<String, String> labels = new HashMap<>();
         Map<String, List<String>> keywordsOf = new HashMap<>();
+        Map<String, List<String>> titleWordsOf = new HashMap<>();
         Map<String, float[]> vectorOf = new HashMap<>();
         for (Article a : mapArticles) {
             List<Highlight> mine = byArticle.get(a.id());
             if (mine == null) mine = Collections.emptyList();
             ArticleSemantics sem = semantics.get(a.id());
-            if (mine.isEmpty() && a.isDemo() && sem == null) labels.put(a.id(), a.shortTitle());
-            else labels.put(a.id(), labelFor(a, mine, summaries.get(a.id()), sem, index));
-            if (sem != null && !sem.keywords().isEmpty()) keywordsOf.put(a.id(), words(sem.keywords()));
-            else keywordsOf.put(a.id(), mine.isEmpty() ? a.keywords() : highlightKeywords(mine, index));
+            labels.put(a.id(), labelFor(a, sem, index));
+            if (sem != null && !sem.keywords().isEmpty()) {
+                keywordsOf.put(a.id(), words(sem.keywords()));
+            } else {
+                // 분석 전: 기사 키워드(제목 기반) + 밑줄 키워드
+                List<String> kw = new ArrayList<>(a.keywords());
+                if (!mine.isEmpty()) kw.addAll(highlightKeywords(mine, index));
+                keywordsOf.put(a.id(), kw);
+            }
+            titleWordsOf.put(a.id(), sem != null && !sem.titleKeywords().isEmpty()
+                    ? words(sem.titleKeywords()) : a.keywords());
             if (sem != null && sem.vector() != null) vectorOf.put(a.id(), sem.vector());
         }
 
         return new Insights(index, interests, recommendations, mapArticles,
-                relations(mapArticles, keywordsOf, vectorOf), labels);
+                relations(mapArticles, keywordsOf, titleWordsOf, vectorOf, userLinks), labels);
     }
 
     /** 기사별 핵심 단어를 모아 '내 관심 키워드' (여러 기사에 나올수록 큼) */
@@ -168,11 +179,24 @@ public record Insights(
      * 버블 연결.
      * - 두 기사 모두 벡터가 있으면: 코사인 유사도 ≥ LINK_SIMILARITY (0.54↑ 굵게, 0.62↑ 더 굵게),
      *   또는 그 버블에게 가장 비슷한 버블이고 ≥ NEAREST_SIMILARITY 일 때
+     *   또는 제목의 핵심 단어가 같을 때 (예: 둘 다 'G20' 기사)
      * - 그 밖에는: 같은 키워드가 있을 때
      * 버블마다 가장 강한 연결 LINKS_PER_BUBBLE 개만 남긴다.
+     * 사용자가 직접 묶은 쌍(userLinks)은 그와 상관없이 모두 넣고, 가장 강하게(Relation.USER) 당긴다.
      */
     static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
-                                    Map<String, float[]> vectorOf) {
+                                    Map<String, List<String>> titleWordsOf, Map<String, float[]> vectorOf,
+                                    List<Relation> userLinks) {
+        // 지도에 있는 버블끼리의 사용자 묶음
+        Set<String> onMap = new HashSet<>();
+        for (Article a : articles) onMap.add(a.id());
+        Set<String> userPairs = new HashSet<>();
+        List<Relation> user = new ArrayList<>();
+        for (Relation r : userLinks) {
+            if (!onMap.contains(r.a()) || !onMap.contains(r.b())) continue;
+            if (userPairs.add(pairKey(r.a(), r.b()))) user.add(r);
+        }
+
         record Candidate(Relation relation, float score) {
         }
         // 버블마다 가장 비슷한 버블 (벡터가 있는 것끼리)
@@ -197,13 +221,18 @@ public record Insights(
             for (int j = i + 1; j < articles.size(); j++) {
                 String a = articles.get(i).id();
                 String b = articles.get(j).id();
+                if (userPairs.contains(pairKey(a, b))) continue; // 사용자가 묶은 쌍은 아래에서 따로
                 List<String> shared = sharedWords(keywordsOf.get(a), keywordsOf.get(b));
                 float[] va = vectorOf.get(a);
                 float[] vb = vectorOf.get(b);
                 if (va != null && vb != null) {
                     float sim = Vectors.dot(va, vb);
                     boolean mutualBest = b.equals(nearest.get(a)) || a.equals(nearest.get(b));
-                    if (sim < LINK_SIMILARITY && !(mutualBest && sim >= NEAREST_SIMILARITY)) continue;
+                    boolean sameTitleWord = !sharedWords(titleWordsOf.get(a), titleWordsOf.get(b)).isEmpty();
+                    if (sim < LINK_SIMILARITY && !(mutualBest && sim >= NEAREST_SIMILARITY) && !sameTitleWord) {
+                        continue;
+                    }
+                    if (sameTitleWord) sim = Math.max(sim, LINK_SIMILARITY);
                     int strength = sim >= 0.62f ? 3 : sim >= 0.54f ? 2 : 1;
                     all.add(new Candidate(new Relation(a, b, shared, strength), sim));
                 } else if (!shared.isEmpty()) {
@@ -225,7 +254,13 @@ public record Insights(
             degree.put(r.a(), da + 1);
             degree.put(r.b(), db + 1);
         }
-        return new ArrayList<>(keep);
+        List<Relation> result = new ArrayList<>(user);
+        result.addAll(keep);
+        return result;
+    }
+
+    private static String pairKey(String a, String b) {
+        return a.compareTo(b) < 0 ? a + '\u0000' + b : b + '\u0000' + a;
     }
 
     private static List<String> sharedWords(@Nullable List<String> a, @Nullable List<String> b) {
@@ -249,33 +284,16 @@ public record Insights(
     }
 
     /**
-     * 밑줄 친 기사의 버블 제목: 핵심 단어 두 개를 밑줄 문장에 나온 순서대로.
-     * Gemini Nano 자동 요약 → 형태소 분석·임베딩 분석 → 경량 요약 → TF-IDF 순으로 있는 것을 쓴다.
+     * 버블 제목: 기사 제목을 단어식으로 줄인 말 (10자 이내, 예: "푸틴 비판"). 밑줄과는 상관없다.
+     * 형태소 분석 결과(제목의 핵심 단어, 중요한 순)가 있으면 그것으로, 아직 없으면 TF-IDF,
+     * 그것도 안 되면 제목 앞부분을 자른다.
      */
-    static String labelFor(Article a, List<Highlight> mine, @Nullable ScrapSummary summary,
-                           @Nullable ArticleSemantics semantics, CorpusIndex index) {
-        List<WeightedKeyword> source = null;
-        boolean hasSummary = summary != null && !summary.keywords().isEmpty();
-        if (hasSummary && summary.engine() == SummaryEngine.GEMINI_NANO) source = summary.keywords();
-        else if (semantics != null && !semantics.keywords().isEmpty()) source = semantics.keywords();
-        else if (hasSummary) source = summary.keywords();
-        if (source == null) return KeywordEngine.bubbleLabel(a.title(), mine, index);
-
-        // 밑줄 문장 → 제목 순으로 나온 자리를 기준으로 정렬
-        StringBuilder all = new StringBuilder();
-        for (Highlight h : mine) all.append(h.text()).append(' ');
-        all.append(a.title());
-        String lower = all.toString().toLowerCase(Locale.ROOT);
-        List<String> picked = new ArrayList<>();
-        for (WeightedKeyword k : source) {
-            if (picked.size() >= 2) break;
-            picked.add(k.word());
+    static String labelFor(Article a, @Nullable ArticleSemantics semantics, CorpusIndex index) {
+        if (semantics != null && !semantics.titleKeywords().isEmpty()) {
+            String label = KeywordEngine.shortLabel(words(semantics.titleKeywords()));
+            if (label != null) return label;
         }
-        picked.sort(Comparator.comparingInt((String w) -> {
-            int i = lower.indexOf(w.toLowerCase(Locale.ROOT));
-            return i < 0 ? Integer.MAX_VALUE : i;
-        }));
-        return String.join("\n", picked);
+        return KeywordEngine.titleLabel(a.title(), index);
     }
 
     /** 한 기사에서 밑줄 친 문장들의 핵심 키워드 (분석 결과가 아직 없을 때 쓰는 TF-IDF 방식) */

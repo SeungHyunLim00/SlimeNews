@@ -183,29 +183,45 @@ public final class KeywordEngine {
         return result;
     }
 
+    /** 버블 제목 최대 글자 수 (띄어쓰기 포함) */
+    public static final int LABEL_MAX = 10;
+
     /**
-     * 맵 버블 라벨 (최대 2줄).
-     * 밑줄이 있으면 내가 밑줄 친 문장에서, 없으면 제목에서 핵심 단어 두 개를 뽑아 원래 어순대로 보여준다.
+     * 제목 요약 라벨 (버블 제목, 10자 이내): [속보]·(종합) 같은 머리말을 떼고 IDF 가 높은 단어 두 개.
+     * 형태소 분석 결과가 있으면 {@link #shortLabel} 을 먼저 쓰고, 이건 그 전의 대체 방식이다.
      */
-    public static String bubbleLabel(String title, List<Highlight> highlights, CorpusIndex index) {
-        if (!highlights.isEmpty()) {
-            List<Highlight> sorted = new ArrayList<>(highlights);
-            sorted.sort(Comparator.comparingLong(Highlight::createdAt));
-            List<String> texts = new ArrayList<>();
-            for (Highlight h : sorted) texts.add(h.text());
-            String label = pickLabelWords(String.join(" ", texts), index);
+    public static String titleLabel(String title, CorpusIndex index) {
+        String clean = cleanTitle(title);
+        String picked = pickLabelWords(clean, index);
+        if (picked != null) {
+            String label = shortLabel(java.util.Arrays.asList(picked.split("\n")));
             if (label != null) return label;
         }
-        return titleLabel(title, index);
+        String first = Texts.take(clean.split("[,…·]", -1)[0].trim(), LABEL_MAX);
+        return first.isEmpty() ? Texts.take(title, LABEL_MAX) : first;
     }
 
-    /** 제목 요약 라벨: [속보]·(종합) 같은 머리말을 떼고 IDF 가 높은 단어 두 개 */
-    public static String titleLabel(String title, CorpusIndex index) {
-        String clean = title.replaceAll("\\[[^\\]]*\\]|\\([^)]*\\)|<[^>]*>", " ").trim();
-        String picked = pickLabelWords(clean, index);
-        if (picked != null) return picked;
-        String first = Texts.take(clean.split("[,…·]", -1)[0].trim(), 10);
-        return first.isEmpty() ? Texts.take(title, 10) : first;
+    /**
+     * 핵심 단어(중요한 순)를 띄어쓰기로 이어 10자 이내 라벨로. 예) [푸틴, 비판, G20] → "푸틴 비판".
+     * 두 단어가 10자를 넘으면 첫 단어만. 쓸 단어가 없으면 null.
+     */
+    @Nullable
+    public static String shortLabel(List<String> words) {
+        List<String> picked = new ArrayList<>();
+        int length = -1;
+        for (String raw : words) {
+            String w = raw.trim();
+            if (w.isEmpty() || w.length() > LABEL_MAX || overlapsAny(picked, w)) continue;
+            if (length + 1 + w.length() > LABEL_MAX) continue;
+            picked.add(w);
+            length += 1 + w.length();
+            if (picked.size() == 2) break;
+        }
+        return picked.isEmpty() ? null : String.join(" ", picked);
+    }
+
+    private static String cleanTitle(String title) {
+        return title.replaceAll("\\[[^\\]]*\\]|\\([^)]*\\)|<[^>]*>", " ").trim();
     }
 
     @Nullable

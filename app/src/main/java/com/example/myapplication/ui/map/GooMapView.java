@@ -37,6 +37,8 @@ import java.util.Set;
  * - 한 손가락: 빈 곳을 끌면 지도 이동, 버블을 끌면 버블 이동 (연결이 늘어나다 툭 끊김)
  * - 두 손가락: 핀치로 확대/축소
  * - 탭: 기사 열기
+ * - 버블을 끌어 다른 버블 위에 놓기: 두 기사 묶기 (OnNodeDropListener)
+ * - 길게 누르기: 묶음 풀기·삭제 메뉴 (OnNodeLongClickListener)
  *
  * 버블 위치는 간단한 물리 시뮬레이션(중심 인력 + 서로 밀어내기 + 관련 기사끼리 스프링)으로 매 프레임 계산한다.
  *
@@ -53,6 +55,11 @@ public class GooMapView extends View {
     /** 버블을 길게 눌렀을 때 (삭제 등) */
     public interface OnNodeLongClickListener {
         void onNodeLongClick(String id);
+    }
+
+    /** 버블을 끌어다 다른 버블 위에 놓았을 때 (두 기사 묶기) */
+    public interface OnNodeDropListener {
+        void onNodeDrop(String draggedId, String targetId);
     }
 
     /** FPS·확대 상태가 바뀌면 알려준다 ('전체 보기' 버튼 표시용) */
@@ -167,6 +174,8 @@ public class GooMapView extends View {
     private OnNodeClickListener nodeClickListener;
     @Nullable
     private OnNodeLongClickListener nodeLongClickListener;
+    @Nullable
+    private OnNodeDropListener nodeDropListener;
     /** 길게 누르기가 이미 처리됐는지 (손을 떼도 탭으로 처리하지 않음) */
     private boolean longPressed = false;
     private final Runnable longPressCheck = () -> {
@@ -216,6 +225,10 @@ public class GooMapView extends View {
 
     public void setOnNodeLongClickListener(@Nullable OnNodeLongClickListener listener) {
         nodeLongClickListener = listener;
+    }
+
+    public void setOnNodeDropListener(@Nullable OnNodeDropListener listener) {
+        nodeDropListener = listener;
     }
 
     public void setOnHudChangeListener(@Nullable OnHudChangeListener listener) {
@@ -430,6 +443,25 @@ public class GooMapView extends View {
         b.placed = true;
     }
 
+    /**
+     * 끌고 있는 버블과 겹친 버블. 버블끼리는 평소 서로 밀어내 닿지 않으므로,
+     * 반지름 합의 85% 안까지 밀어 넣었으면 '위에 놓았다'고 본다.
+     */
+    @Nullable
+    private Body dropTarget(Body moving) {
+        Body best = null;
+        float bestD = Float.MAX_VALUE;
+        for (Body b : list) {
+            if (b == moving || !b.placed) continue;
+            float d = (float) Math.hypot(b.x - moving.x, b.y - moving.y);
+            if (d < (b.r + moving.r) * 0.85f && d < bestD) {
+                bestD = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
     /** 월드 좌표(dp)로 버블 찾기 */
     @Nullable
     private Body hit(float x, float y) {
@@ -547,6 +579,13 @@ public class GooMapView extends View {
             }
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(longPressCheck);
+                if (active && !longPressed && dragged != null && nodeDropListener != null) {
+                    Body target = dropTarget(dragged);
+                    if (target != null) {
+                        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                        nodeDropListener.onNodeDrop(dragged.id(), target.id());
+                    }
+                }
                 if (!active && !longPressed && nodeClickListener != null) {
                     Body tapped = hit(toWorldX(downX), toWorldY(downY));
                     if (tapped != null) {

@@ -21,6 +21,7 @@ import com.example.myapplication.ui.map.GooMapView;
 import com.example.myapplication.ui.map.MapEdge;
 import com.example.myapplication.ui.map.MapNodeSpec;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,7 +73,14 @@ public class MapTab {
         debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
 
         map.setOnNodeClickListener(navigator::openArticle);
-        map.setOnNodeLongClickListener(navigator::confirmRemoveBubble); // 길게 누르면 삭제
+        map.setOnNodeLongClickListener(navigator::confirmRemoveBubble); // 길게 누르면 묶음 풀기·삭제 메뉴
+        // 버블을 다른 버블 위에 끌어다 놓으면 두 기사를 묶는다 (저장되어 계속 붙어 있다)
+        map.setOnNodeDropListener((dragged, target) -> {
+            vm.linkBubbles(dragged, target);
+            Snackbar.make(root, "두 버블을 묶었어요", Snackbar.LENGTH_LONG)
+                    .setAction("실행취소", v -> vm.unlinkPair(dragged, target))
+                    .show();
+        });
         // FPS 는 0.5초마다 바뀌므로 이 작은 표시만 따로 갱신한다
         map.setOnHudChangeListener((fps, userAdjusted) -> {
             if (debuggable) {
@@ -111,7 +119,7 @@ public class MapTab {
         }
         List<MapEdge> edges = new ArrayList<>();
         for (Relation r : insights.mapRelations()) {
-            edges.add(new MapEdge(r.a(), r.b(), r.strength()));
+            edges.add(new MapEdge(r.a(), r.b(), r.strength())); // 사용자가 묶은 쌍은 strength 4 (가장 단단히)
         }
         bubbleCount = nodes.size();
         map.setData(nodes, edges);

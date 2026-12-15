@@ -62,6 +62,8 @@ public class NewsViewModel extends AndroidViewModel {
     private List<Article> articles = Collections.emptyList();
     private List<Highlight> highlights = Collections.emptyList();
     private Map<String, ScrapSummary> summaries = Collections.emptyMap();
+    /** 사용자가 지도에서 직접 묶은 버블 쌍 */
+    private List<Relation> userLinks = Collections.emptyList();
     private Insights insights = Insights.EMPTY;
     private boolean databaseLoaded = false;
     private RefreshState refreshState = RefreshState.IDLE;
@@ -112,6 +114,11 @@ public class NewsViewModel extends AndroidViewModel {
         autoSummarize();
         notifyChanged();
     };
+    private final Observer<List<Relation>> userLinksObserver = list -> {
+        userLinks = list;
+        recomputeInsights();
+        notifyChanged();
+    };
     private final Observer<AiEngineState> aiStateObserver = s -> {
         aiEngineState = s;
         notifyChanged();
@@ -133,6 +140,7 @@ public class NewsViewModel extends AndroidViewModel {
         repository.articles.observeForever(articlesObserver);
         repository.highlights.observeForever(highlightsObserver);
         repository.summaries.observeForever(summariesObserver);
+        repository.userLinks.observeForever(userLinksObserver);
         summarizer.getState().observeForever(aiStateObserver);
         aiExecutor.execute(summarizer::refreshStatus);
     }
@@ -261,6 +269,7 @@ public class NewsViewModel extends AndroidViewModel {
         final List<Article> a = articles;
         final List<Highlight> h = highlights;
         final Map<String, ScrapSummary> s = summaries;
+        final List<Relation> links = userLinks;
         final Map<String, ArticleSemantics> sem = new HashMap<>(semantics);
         final MapPeriod period = mapPeriod;
         computeExecutor.execute(() -> {
@@ -270,7 +279,7 @@ public class NewsViewModel extends AndroidViewModel {
                 index = CorpusIndex.of(a);
                 indexedArticles = a;
             }
-            Insights result = Insights.compute(a, h, s, sem, index, period,
+            Insights result = Insights.compute(a, h, s, sem, links, index, period,
                     System.currentTimeMillis(), java.time.ZoneId.systemDefault());
             mainHandler.post(() -> {
                 if (generation == insightsGeneration.get()) {
@@ -388,6 +397,29 @@ public class NewsViewModel extends AndroidViewModel {
         dbExecutor.execute(() -> repository.removeFromMap(articleId));
     }
 
+    /** 지도에서 버블을 다른 버블 위에 놓으면 두 기사를 묶는다 (DB 에 저장돼 계속 붙어 있다) */
+    public void linkBubbles(String a, String b) {
+        dbExecutor.execute(() -> repository.linkBubbles(a, b));
+    }
+
+    /** 방금 묶은 것 '실행취소' */
+    public void unlinkPair(String a, String b) {
+        dbExecutor.execute(() -> repository.unlinkPair(a, b));
+    }
+
+    /** 이 버블의 묶음을 모두 푼다 */
+    public void unlinkBubble(String articleId) {
+        dbExecutor.execute(() -> repository.unlinkBubble(articleId));
+    }
+
+    /** 사용자가 직접 묶은 버블이 있는지 (길게 누르기 메뉴에 '묶음 풀기'를 보여줄지) */
+    public boolean hasUserLinks(String articleId) {
+        for (Relation r : userLinks) {
+            if (r.a().equals(articleId) || r.b().equals(articleId)) return true;
+        }
+        return false;
+    }
+
     /** 다른 앱에서 공유한 웹 페이지를 기사로 등록하고, 끝나면 onReady(기사 id)를 메인 스레드에서 부른다 */
     public void importSharedPage(String url, String title, java.util.function.Consumer<String> onReady) {
         dbExecutor.execute(() -> {
@@ -489,6 +521,7 @@ public class NewsViewModel extends AndroidViewModel {
         repository.articles.removeObserver(articlesObserver);
         repository.highlights.removeObserver(highlightsObserver);
         repository.summaries.removeObserver(summariesObserver);
+        repository.userLinks.removeObserver(userLinksObserver);
         summarizer.getState().removeObserver(aiStateObserver);
         mainHandler.removeCallbacksAndMessages(null);
         networkExecutor.shutdownNow();
