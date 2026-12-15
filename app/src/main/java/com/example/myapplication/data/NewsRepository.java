@@ -45,7 +45,7 @@ public class NewsRepository {
     public final LiveData<List<Article>> articles;
     public final LiveData<List<Highlight>> highlights;
     public final LiveData<Map<String, ScrapSummary>> summaries;
-    /** 사용자가 직접 묶은 버블 쌍 (strength = Relation.USER) */
+    /** 사용자가 직접 묶은 버블 쌍 (strength = Relation.USER) / 떼어 놓은 쌍 (Relation.BLOCKED) */
     public final LiveData<List<Relation>> userLinks;
     /** 기사 id → 고정된 버블 제목 */
     public final LiveData<Map<String, String>> mapLabels;
@@ -81,7 +81,7 @@ public class NewsRepository {
         userLinks = Transformations.map(dao.observeUserLinks(), list -> {
             List<Relation> result = new ArrayList<>();
             for (UserLinkEntity e : list) {
-                result.add(new Relation(e.a, e.b, Collections.emptyList(), Relation.USER));
+                result.add(new Relation(e.a, e.b, Collections.emptyList(), e.blocked ? Relation.BLOCKED : Relation.USER));
             }
             return result;
         });
@@ -192,13 +192,13 @@ public class NewsRepository {
     /** 버블 두 개를 묶는다 (지도에서 끌어다 놓기) */
     public void linkBubbles(String a, String b) {
         if (a.equals(b)) return;
-        dao.insertUserLink(UserLinkEntity.of(a, b));
+        dao.insertUserLink(UserLinkEntity.of(a, b, false));
     }
 
-    /** 두 버블의 묶음 하나를 푼다 ('실행취소') */
+    /** 두 버블을 떼어 놓는다: 직접 묶은 것도 풀고, AI 도 다시 잇지 않게 기억한다 */
     public void unlinkPair(String a, String b) {
-        UserLinkEntity e = UserLinkEntity.of(a, b);
-        dao.deleteUserLink(e.a, e.b);
+        if (a.equals(b)) return;
+        dao.insertUserLink(UserLinkEntity.of(a, b, true));
     }
 
     /** 사용자가 직접 고친 버블 제목 */

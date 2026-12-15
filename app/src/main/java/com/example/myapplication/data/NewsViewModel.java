@@ -429,7 +429,7 @@ public class NewsViewModel extends AndroidViewModel {
         dbExecutor.execute(() -> repository.linkBubbles(a, b));
     }
 
-    /** 방금 묶은 것 '실행취소' */
+    /** 수정 모드에서 이어진 두 버블을 떼어 놓으면: 연결을 끊고 다시 잇지 않는다 */
     public void unlinkPair(String a, String b) {
         dbExecutor.execute(() -> repository.unlinkPair(a, b));
     }

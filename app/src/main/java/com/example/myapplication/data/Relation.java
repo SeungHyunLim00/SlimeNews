@@ -11,6 +11,8 @@ import java.util.List;
 public record Relation(String a, String b, List<String> shared, int strength) {
     /** 사용자가 직접 묶은 연결의 세기 (AI 연결 1~3 보다 강하게 당긴다) */
     public static final int USER = 4;
+    /** 사용자가 떼어 놓은 쌍 (잇지 않기). 지도에 그리지 않는다 */
+    public static final int BLOCKED = 0;
 
     public boolean isUserLink() {
         return strength >= USER;

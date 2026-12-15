@@ -50,7 +50,8 @@ public record Insights(
     static final float LINK_SIMILARITY = 0.48f;
     /** 버블마다 가장 비슷한 버블 하나는 이 값 이상이면 잇는다 (혼자 떨어진 버블을 줄임) */
     static final float NEAREST_SIMILARITY = 0.42f;
-    private static final int LINKS_PER_BUBBLE = 3;
+    /** 버블마다 AI 연결은 2개까지 (3개면 선이 너무 많아 덩어리가 아니라 거미줄처럼 보였다) */
+    private static final int LINKS_PER_BUBBLE = 2;
 
     public float interestTotalWeight() {
         float sum = 0f;
@@ -192,11 +193,11 @@ public record Insights(
         // 지도에 있는 버블끼리의 사용자 묶음
         Set<String> onMap = new HashSet<>();
         for (Article a : articles) onMap.add(a.id());
-        Set<String> userPairs = new HashSet<>();
+        Set<String> userPairs = new HashSet<>(); // 직접 묶었거나 떼어 놓은 쌍: AI 가 손대지 않는다
         List<Relation> user = new ArrayList<>();
         for (Relation r : userLinks) {
             if (!onMap.contains(r.a()) || !onMap.contains(r.b())) continue;
-            if (userPairs.add(pairKey(r.a(), r.b()))) user.add(r);
+            if (userPairs.add(pairKey(r.a(), r.b())) && r.isUserLink()) user.add(r);
         }
 
         record Candidate(Relation relation, float score) {

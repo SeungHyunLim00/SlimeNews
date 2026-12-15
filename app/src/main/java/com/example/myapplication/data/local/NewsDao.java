@@ -87,9 +87,6 @@ public abstract class NewsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     public abstract void insertUserLink(UserLinkEntity link);
 
-    @Query("DELETE FROM user_links WHERE a = :a AND b = :b")
-    public abstract void deleteUserLink(String a, String b);
-
     /** 이 버블의 묶음을 모두 푼다 */
     @Query("DELETE FROM user_links WHERE a = :articleId OR b = :articleId")
     public abstract void deleteUserLinksOf(String articleId);

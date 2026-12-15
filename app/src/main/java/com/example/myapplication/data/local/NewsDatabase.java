@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @Database(
         entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class,
                 MapLabelEntity.class},
-        version = 8,
+        version = 9,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class NewsDatabase extends RoomDatabase {
@@ -28,7 +28,7 @@ public abstract class NewsDatabase extends RoomDatabase {
             synchronized (NewsDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(), NewsDatabase.class, "news.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                             .build();
                 }
             }
@@ -64,6 +64,14 @@ public abstract class NewsDatabase extends RoomDatabase {
         public void migrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL("ALTER TABLE `articles` ADD COLUMN `readAt` INTEGER NOT NULL DEFAULT 0");
             db.execSQL("UPDATE `articles` SET `readAt` = `insertedAt` WHERE `isRead` = 1");
+        }
+    };
+
+    /** v8 → v9: 사용자가 떼어 놓은 버블 쌍 ('잇지 않기') */
+    static final Migration MIGRATION_8_9 = new Migration(8, 9) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `user_links` ADD COLUMN `blocked` INTEGER NOT NULL DEFAULT 0");
         }
     };
 

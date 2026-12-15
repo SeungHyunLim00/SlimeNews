@@ -69,8 +69,14 @@ public class GooMapView extends View {
 
     /** MapEdge 의 strength 가 이 이상이면 사용자가 직접 묶은 연결 */
     public static final int USER_LINK_STRENGTH = 4;
-    /** 묶은 버블에게서 반지름 합의 이 배수보다 멀리 떼어 놓으면 묶음을 푼다 */
-    private static final float DETACH_DISTANCE = 2.2f;
+    /**
+     * 연결(끈적한 다리)이 보이는 최대 거리 = 두 반지름 합의 이 배수.
+     * 이보다 멀어지면 다리가 툭 끊기고, 수정 모드에서 이만큼 떼어 놓으면 연결을 푼다.
+     * (예전 3.2 배는 콧물처럼 길게 늘어나 떼어 놓아도 붙어 보였다)
+     */
+    private static final float BRIDGE_REACH = 1.8f;
+    /** 묶인 덩어리 뒤에 깔리는 반투명 배경의 불투명도 (0~255) */
+    private static final int GROUP_HALO_ALPHA = 0x3A;
 
     /** FPS·확대 상태가 바뀌면 알려준다 ('전체 보기' 버튼 표시용) */
     public interface OnHudChangeListener {
@@ -143,6 +149,7 @@ public class GooMapView extends View {
     // ── 그리기 도구 ──
     private final float k; // density (dp → px)
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -411,11 +418,11 @@ public class GooMapView extends View {
 
                 // 관련 없는 기사끼리는 강하게 밀어내 화면 전체로 퍼지게, 관련 기사끼리는 약하게
                 float f = -(s > 0 ? REPULSION_LINKED : REPULSION) / Math.max(d2, 900f);
-                float minD = a.r + b.r + (s > 0 ? 8f : 18f);
+                float minD = a.r + b.r + (s > 0 ? 2f : 18f);
                 if (d < minD) f -= (minD - d) * 90f;
                 if (s > 0) {
-                    // 관련 기사끼리는 가까이(원 두 개 크기의 1.3~1.45배) 단단히 당긴다
-                    float rest = (a.r + b.r) * (1.45f - 0.05f * s);
+                    // 관련 기사끼리는 거의 맞닿게(원 두 개 크기의 1.05~1.15배) 붙여 한 덩어리처럼 보이게 한다
+                    float rest = (a.r + b.r) * (1.18f - 0.03f * s);
                     f += (d - rest) * (2.0f + 1.2f * s);
                 }
                 a.ax += ux * f;
@@ -501,13 +508,15 @@ public class GooMapView extends View {
             return;
         }
         if (nodeDetachListener == null) return;
+        // AI 가 이은 것이든 직접 묶은 것이든, 연결이 끊어질 만큼(BRIDGE_REACH) 떼어 놓으면 푼다
         for (Map.Entry<String, Integer> e : new ArrayList<>(moving.links.entrySet())) {
-            if (e.getValue() < USER_LINK_STRENGTH) continue;
             Body partner = bodies.get(e.getKey());
             if (partner == null) continue;
             float d = (float) Math.hypot(partner.x - moving.x, partner.y - moving.y);
-            if (d > (partner.r + moving.r) * DETACH_DISTANCE) {
+            if (d > (partner.r + moving.r) * BRIDGE_REACH) {
                 performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                moving.links.remove(partner.id());
+                partner.links.remove(moving.id());
                 nodeDetachListener.onNodeDetach(moving.id(), partner.id());
             }
         }
@@ -745,7 +754,10 @@ public class GooMapView extends View {
             canvas.drawCircle(b.x * k, b.y * k + shadowOffset, r * 1.02f, fill);
         }
 
-        // 2) 끈적한 메타볼 브리지
+        // 2) 이어진 버블 덩어리 뒤에 반투명 배경 하나 (선 여러 개가 아니라 한 덩어리로 보이게)
+        drawGroupHalos(canvas, t);
+
+        // 3) 끈적한 메타볼 브리지
         int pi = 0;
         for (MapEdge e : edges) {
             Body a = bodies.get(e.a());
@@ -759,10 +771,10 @@ public class GooMapView extends View {
             float cax = a.x * k, cay = a.y * k;
             float cbx = b.x * k, cby = b.y * k;
             float dist = (float) Math.hypot(cbx - cax, cby - cay);
-            float reach = (ra + rb) * 3.2f;
+            float reach = (ra + rb) * BRIDGE_REACH;
             if (dist >= reach || dist < 1f) continue;
 
-            float stretch = clamp((ra + rb) * 1.3f / dist, 0.25f, 1f);
+            float stretch = clamp((ra + rb) * 1.1f / dist, 0.25f, 1f);
             float snap = clamp((reach - dist) / (reach * 0.25f), 0f, 1f); // 끊어지기 직전엔 가늘게
             float grow = Math.min(a.appearClamped(), b.appearClamped());
             float neck = Math.min(ra, rb) * (0.08f + 0.05f * e.strength()) * stretch * snap * grow;
@@ -783,7 +795,7 @@ public class GooMapView extends View {
             }
         }
 
-        // 3) 버블
+        // 4) 버블
         boolean showLabels = zoom >= 0.45f; // 너무 작게 축소하면 글자는 생략
         for (Body b : list) {
             if (!b.placed || !visible(b, 24f, viewLeft, viewTop, viewRight, viewBottom)) continue;
@@ -921,6 +933,90 @@ public class GooMapView extends View {
         float c3 = c1 + 1f;
         float x = t - 1f;
         return 1f + c3 * x * x * x + c1 * x * x;
+    }
+
+    /**
+     * 연결이 이어져 있는 버블끼리(연결 요소) 뒤에 반투명한 덩어리 하나를 깐다.
+     * 한 레이어에 불투명하게 그린 뒤 레이어 전체를 한 번에 반투명하게 합치므로, 겹친 곳이 진해지지 않고
+     * 원 여러 개 + 굵은 선 여러 개가 하나의 매끈한 덩어리로 보인다.
+     * 색은 덩어리 안에서 가장 많은 분야 색.
+     */
+    private void drawGroupHalos(Canvas canvas, float t) {
+        Map<String, String> parent = new HashMap<>();
+        List<Body[]> pairs = new ArrayList<>();
+        for (MapEdge e : edges) {
+            Body a = bodies.get(e.a());
+            Body b = bodies.get(e.b());
+            if (a == null || b == null || !a.placed || !b.placed || !a.links.containsKey(b.id())) continue;
+            float ra = a.drawRadius(t);
+            float rb = b.drawRadius(t);
+            if (ra < 1f || rb < 1f) continue;
+            float d = (float) Math.hypot(b.x - a.x, b.y - a.y);
+            if (d >= (ra + rb) * BRIDGE_REACH) continue;
+            pairs.add(new Body[]{a, b});
+            String rootA = find(parent, a.id());
+            String rootB = find(parent, b.id());
+            if (!rootA.equals(rootB)) parent.put(rootA, rootB);
+        }
+        if (pairs.isEmpty()) return;
+
+        // 덩어리마다 색 투표 (진한 버블은 3표, 흐린 버블은 1표)
+        Set<Body> members = new HashSet<>();
+        for (Body[] p : pairs) {
+            members.add(p[0]);
+            members.add(p[1]);
+        }
+        Map<String, Map<Integer, Integer>> votes = new HashMap<>();
+        for (Body m : members) {
+            Map<Integer, Integer> v = votes.get(find(parent, m.id()));
+            if (v == null) {
+                v = new HashMap<>();
+                votes.put(find(parent, m.id()), v);
+            }
+            v.merge(m.spec.color(), m.spec.faded() ? 1 : 3, Integer::sum);
+        }
+        Map<String, Integer> groupColor = new HashMap<>();
+        for (Map.Entry<String, Map<Integer, Integer>> e : votes.entrySet()) {
+            int best = 0;
+            int bestVotes = -1;
+            for (Map.Entry<Integer, Integer> c : e.getValue().entrySet()) {
+                if (c.getValue() > bestVotes) {
+                    bestVotes = c.getValue();
+                    best = c.getKey();
+                }
+            }
+            groupColor.put(e.getKey(), best);
+        }
+
+        int save = canvas.saveLayerAlpha(null, GROUP_HALO_ALPHA);
+        haloPaint.setShader(null);
+        haloPaint.setStyle(Paint.Style.FILL);
+        for (Body m : members) {
+            haloPaint.setColor(groupColor.get(find(parent, m.id())));
+            canvas.drawCircle(m.x * k, m.y * k, m.drawRadius(t) * k * 1.3f, haloPaint);
+        }
+        haloPaint.setStyle(Paint.Style.STROKE);
+        haloPaint.setStrokeCap(Paint.Cap.ROUND);
+        for (Body[] p : pairs) {
+            haloPaint.setColor(groupColor.get(find(parent, p[0].id())));
+            haloPaint.setStrokeWidth(Math.min(p[0].drawRadius(t), p[1].drawRadius(t)) * k * 1.7f);
+            canvas.drawLine(p[0].x * k, p[0].y * k, p[1].x * k, p[1].y * k, haloPaint);
+        }
+        canvas.restoreToCount(save);
+    }
+
+    /** 합집합-찾기: 이 버블이 속한 덩어리의 대표 id */
+    private static String find(Map<String, String> parent, String id) {
+        String root = id;
+        while (parent.containsKey(root)) root = parent.get(root);
+        // 경로 압축
+        String cur = id;
+        while (!cur.equals(root)) {
+            String next = parent.get(cur);
+            parent.put(cur, root);
+            cur = next;
+        }
+        return root;
     }
 
     private static float clamp(float v, float min, float max) {
