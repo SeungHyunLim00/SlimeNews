@@ -313,22 +313,6 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     public void confirmRemoveBubble(String articleId) {
         Article article = vm.article(articleId);
         if (article == null) return;
-        if (vm.hasUserLinks(articleId)) {
-            // 직접 묶은 버블: 묶음 풀기 / 삭제 중에서 고른다
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(article.title())
-                    .setItems(new CharSequence[]{"묶음 풀기", "버블 삭제"}, (d, which) -> {
-                        if (which == 0) vm.unlinkBubble(articleId);
-                        else showRemoveDialog(article);
-                    })
-                    .show();
-            return;
-        }
-        showRemoveDialog(article);
-    }
-
-    private void showRemoveDialog(Article article) {
-        String articleId = article.id();
         int count = vm.highlightsFor(articleId).size();
         new MaterialAlertDialogBuilder(this)
                 .setTitle("버블을 지울까요?")

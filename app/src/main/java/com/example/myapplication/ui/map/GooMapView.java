@@ -37,8 +37,8 @@ import java.util.Set;
  * - 한 손가락: 빈 곳을 끌면 지도 이동, 버블을 끌면 버블 이동 (연결이 늘어나다 툭 끊김)
  * - 두 손가락: 핀치로 확대/축소
  * - 탭: 기사 열기
- * - 버블을 끌어 다른 버블 위에 놓기: 두 기사 묶기 (OnNodeDropListener)
- * - 길게 누르기: 묶음 풀기·삭제 메뉴 (OnNodeLongClickListener)
+ * - 길게 누르기: 삭제 확인 (OnNodeLongClickListener)
+ * - 수정 모드(setEditMode): 버블이 멈춘다. 다른 버블 위에 겹쳐 놓으면 묶기, 묶은 버블에게서 떼어 놓으면 풀기
  *
  * 버블 위치는 간단한 물리 시뮬레이션(중심 인력 + 서로 밀어내기 + 관련 기사끼리 스프링)으로 매 프레임 계산한다.
  *
@@ -57,10 +57,20 @@ public class GooMapView extends View {
         void onNodeLongClick(String id);
     }
 
-    /** 버블을 끌어다 다른 버블 위에 놓았을 때 (두 기사 묶기) */
+    /** 수정 모드에서 버블을 끌어다 다른 버블 위에 놓았을 때 (두 기사 묶기) */
     public interface OnNodeDropListener {
         void onNodeDrop(String draggedId, String targetId);
     }
+
+    /** 수정 모드에서 직접 묶은 버블을 멀리 떼어 놓았을 때 (묶음 풀기) */
+    public interface OnNodeDetachListener {
+        void onNodeDetach(String draggedId, String partnerId);
+    }
+
+    /** MapEdge 의 strength 가 이 이상이면 사용자가 직접 묶은 연결 */
+    public static final int USER_LINK_STRENGTH = 4;
+    /** 묶은 버블에게서 반지름 합의 이 배수보다 멀리 떼어 놓으면 묶음을 푼다 */
+    private static final float DETACH_DISTANCE = 2.2f;
 
     /** FPS·확대 상태가 바뀌면 알려준다 ('전체 보기' 버튼 표시용) */
     public interface OnHudChangeListener {
@@ -176,6 +186,9 @@ public class GooMapView extends View {
     private OnNodeLongClickListener nodeLongClickListener;
     @Nullable
     private OnNodeDropListener nodeDropListener;
+    @Nullable
+    private OnNodeDetachListener nodeDetachListener;
+    private boolean editMode = false;
     /** 길게 누르기가 이미 처리됐는지 (손을 떼도 탭으로 처리하지 않음) */
     private boolean longPressed = false;
     private final Runnable longPressCheck = () -> {
@@ -229,6 +242,25 @@ public class GooMapView extends View {
 
     public void setOnNodeDropListener(@Nullable OnNodeDropListener listener) {
         nodeDropListener = listener;
+    }
+
+    public void setOnNodeDetachListener(@Nullable OnNodeDetachListener listener) {
+        nodeDetachListener = listener;
+    }
+
+    /** 수정 모드: 버블이 멈추고, 겹쳐 놓으면 묶고 떼어 놓으면 푼다. 일반 모드: 물리 시뮬레이션으로 흘러다닌다 */
+    public void setEditMode(boolean on) {
+        if (editMode == on) return;
+        editMode = on;
+        for (Body b : list) {
+            b.vx = 0f;
+            b.vy = 0f;
+        }
+        invalidate();
+    }
+
+    public boolean isEditMode() {
+        return editMode;
     }
 
     public void setOnHudChangeListener(@Nullable OnHudChangeListener listener) {
@@ -334,6 +366,17 @@ public class GooMapView extends View {
             }
         }
         for (Body b : list) if (!b.placed) place(b, initial);
+
+        // 수정 모드: 버블이 흘러다니지 않게 멈춘다 (손으로 끈 버블만 움직인다)
+        if (editMode) {
+            for (Body b : list) {
+                b.r += (b.spec.radiusDp() - b.r) * Math.min(1f, dt * 5f);
+                b.appear = Math.min(1f, b.appear + dt * 1.8f);
+                b.vx = 0f;
+                b.vy = 0f;
+            }
+            return;
+        }
 
         float cx = worldWidth / 2f;
         float cy = worldHeight / 2f;
@@ -444,9 +487,33 @@ public class GooMapView extends View {
     }
 
     /**
-     * 끌고 있는 버블과 겹친 버블. 버블끼리는 평소 서로 밀어내 닿지 않으므로,
-     * 반지름 합의 85% 안까지 밀어 넣었으면 '위에 놓았다'고 본다.
+     * 수정 모드에서 버블을 놓았을 때.
+     * - 다른 버블 위에 겹쳐 놓으면: 두 기사 묶기
+     * - 아니면: 직접 묶어 둔 버블에게서 멀리 떼어 놓은 만큼 묶음 풀기
      */
+    private void editDrop(Body moving) {
+        Body target = dropTarget(moving);
+        if (target != null) {
+            if (nodeDropListener != null) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                nodeDropListener.onNodeDrop(moving.id(), target.id());
+            }
+            return;
+        }
+        if (nodeDetachListener == null) return;
+        for (Map.Entry<String, Integer> e : new ArrayList<>(moving.links.entrySet())) {
+            if (e.getValue() < USER_LINK_STRENGTH) continue;
+            Body partner = bodies.get(e.getKey());
+            if (partner == null) continue;
+            float d = (float) Math.hypot(partner.x - moving.x, partner.y - moving.y);
+            if (d > (partner.r + moving.r) * DETACH_DISTANCE) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                nodeDetachListener.onNodeDetach(moving.id(), partner.id());
+            }
+        }
+    }
+
+    /** 끌고 있는 버블과 겹친 버블 (수정 모드에서는 버블이 서로 밀어내지 않아 쉽게 겹친다) */
     @Nullable
     private Body dropTarget(Body moving) {
         Body best = null;
@@ -454,7 +521,7 @@ public class GooMapView extends View {
         for (Body b : list) {
             if (b == moving || !b.placed) continue;
             float d = (float) Math.hypot(b.x - moving.x, b.y - moving.y);
-            if (d < (b.r + moving.r) * 0.85f && d < bestD) {
+            if (d < (b.r + moving.r) * 0.7f && d < bestD) {
                 bestD = d;
                 best = b;
             }
@@ -579,13 +646,7 @@ public class GooMapView extends View {
             }
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(longPressCheck);
-                if (active && !longPressed && dragged != null && nodeDropListener != null) {
-                    Body target = dropTarget(dragged);
-                    if (target != null) {
-                        performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
-                        nodeDropListener.onNodeDrop(dragged.id(), target.id());
-                    }
-                }
+                if (editMode && active && !longPressed && dragged != null) editDrop(dragged);
                 if (!active && !longPressed && nodeClickListener != null) {
                     Body tapped = hit(toWorldX(downX), toWorldY(downY));
                     if (tapped != null) {

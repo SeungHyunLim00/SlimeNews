@@ -64,6 +64,9 @@ public class NewsViewModel extends AndroidViewModel {
     private Map<String, ScrapSummary> summaries = Collections.emptyMap();
     /** 사용자가 지도에서 직접 묶은 버블 쌍 */
     private List<Relation> userLinks = Collections.emptyList();
+    /** 한 번 정해 DB 에 저장한 버블 제목 */
+    private Map<String, String> mapLabels = Collections.emptyMap();
+    private final Set<String> labelSaving = new HashSet<>();
     private Insights insights = Insights.EMPTY;
     private boolean databaseLoaded = false;
     private RefreshState refreshState = RefreshState.IDLE;
@@ -114,6 +117,11 @@ public class NewsViewModel extends AndroidViewModel {
         autoSummarize();
         notifyChanged();
     };
+    private final Observer<Map<String, String>> mapLabelsObserver = map -> {
+        mapLabels = map;
+        recomputeInsights();
+        notifyChanged();
+    };
     private final Observer<List<Relation>> userLinksObserver = list -> {
         userLinks = list;
         recomputeInsights();
@@ -141,6 +149,7 @@ public class NewsViewModel extends AndroidViewModel {
         repository.highlights.observeForever(highlightsObserver);
         repository.summaries.observeForever(summariesObserver);
         repository.userLinks.observeForever(userLinksObserver);
+        repository.mapLabels.observeForever(mapLabelsObserver);
         summarizer.getState().observeForever(aiStateObserver);
         aiExecutor.execute(summarizer::refreshStatus);
     }
@@ -270,6 +279,7 @@ public class NewsViewModel extends AndroidViewModel {
         final List<Highlight> h = highlights;
         final Map<String, ScrapSummary> s = summaries;
         final List<Relation> links = userLinks;
+        final Map<String, String> fixedLabels = mapLabels;
         final Map<String, ArticleSemantics> sem = new HashMap<>(semantics);
         final MapPeriod period = mapPeriod;
         computeExecutor.execute(() -> {
@@ -279,7 +289,7 @@ public class NewsViewModel extends AndroidViewModel {
                 index = CorpusIndex.of(a);
                 indexedArticles = a;
             }
-            Insights result = Insights.compute(a, h, s, sem, links, index, period,
+            Insights result = Insights.compute(a, h, s, sem, links, fixedLabels, index, period,
                     System.currentTimeMillis(), java.time.ZoneId.systemDefault());
             mainHandler.post(() -> {
                 if (generation == insightsGeneration.get()) {
@@ -327,11 +337,28 @@ public class NewsViewModel extends AndroidViewModel {
                     semanticPending.remove(articleId + signature);
                     if (result == null) return;
                     semantics.put(articleId, result);
+                    saveLabelOnce(articleId, result, idx);
                     recomputeInsights();
                 });
             });
         }
         semantics.keySet().retainAll(wanted);
+    }
+
+    /**
+     * 버블 제목을 한 번만 정해 DB 에 저장한다.
+     * 기사 코퍼스(IDF)가 준비된 뒤의 분석 결과로만 정한다 (준비 전 결과는 단어 순위가 달라 이름이 바뀌었다).
+     */
+    private void saveLabelOnce(String articleId, ArticleSemantics result, CorpusIndex idx) {
+        if (idx == CorpusIndex.EMPTY || result.titleKeywords().isEmpty()) return;
+        if (mapLabels.containsKey(articleId) || !labelSaving.add(articleId)) return;
+        Article a = article(articleId);
+        if (a == null) return;
+        String label = Insights.labelFor(a, result, idx);
+        dbExecutor.execute(() -> {
+            repository.saveMapLabel(articleId, label);
+            mainHandler.post(() -> labelSaving.remove(articleId));
+        });
     }
 
     // ───────────── 새로고침 ─────────────
@@ -405,19 +432,6 @@ public class NewsViewModel extends AndroidViewModel {
     /** 방금 묶은 것 '실행취소' */
     public void unlinkPair(String a, String b) {
         dbExecutor.execute(() -> repository.unlinkPair(a, b));
-    }
-
-    /** 이 버블의 묶음을 모두 푼다 */
-    public void unlinkBubble(String articleId) {
-        dbExecutor.execute(() -> repository.unlinkBubble(articleId));
-    }
-
-    /** 사용자가 직접 묶은 버블이 있는지 (길게 누르기 메뉴에 '묶음 풀기'를 보여줄지) */
-    public boolean hasUserLinks(String articleId) {
-        for (Relation r : userLinks) {
-            if (r.a().equals(articleId) || r.b().equals(articleId)) return true;
-        }
-        return false;
     }
 
     /** 다른 앱에서 공유한 웹 페이지를 기사로 등록하고, 끝나면 onReady(기사 id)를 메인 스레드에서 부른다 */
@@ -522,6 +536,7 @@ public class NewsViewModel extends AndroidViewModel {
         repository.highlights.removeObserver(highlightsObserver);
         repository.summaries.removeObserver(summariesObserver);
         repository.userLinks.removeObserver(userLinksObserver);
+        repository.mapLabels.removeObserver(mapLabelsObserver);
         summarizer.getState().removeObserver(aiStateObserver);
         mainHandler.removeCallbacksAndMessages(null);
         networkExecutor.shutdownNow();

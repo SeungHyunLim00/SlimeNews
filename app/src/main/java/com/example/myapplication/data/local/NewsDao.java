@@ -59,8 +59,21 @@ public abstract class NewsDao {
         deleteHighlightsOf(articleId);
         deleteSummary(articleId);
         deleteUserLinksOf(articleId);
+        deleteMapLabel(articleId);
         setPinned(articleId, 0);
     }
+
+    // ── 버블 제목 (한 번 정하면 고정) ──
+
+    @Query("SELECT * FROM map_labels")
+    public abstract LiveData<List<MapLabelEntity>> observeMapLabels();
+
+    /** 이미 있으면 그대로 둔다 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public abstract void insertMapLabel(MapLabelEntity label);
+
+    @Query("DELETE FROM map_labels WHERE articleId = :articleId")
+    public abstract void deleteMapLabel(String articleId);
 
     // ── 사용자가 직접 묶은 버블 ──
 

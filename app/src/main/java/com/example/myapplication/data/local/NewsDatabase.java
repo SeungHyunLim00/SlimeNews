@@ -11,8 +11,9 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(
-        entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class},
-        version = 7,
+        entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class,
+                MapLabelEntity.class},
+        version = 8,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class NewsDatabase extends RoomDatabase {
@@ -27,7 +28,7 @@ public abstract class NewsDatabase extends RoomDatabase {
             synchronized (NewsDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(), NewsDatabase.class, "news.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                             .build();
                 }
             }
@@ -63,6 +64,15 @@ public abstract class NewsDatabase extends RoomDatabase {
         public void migrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL("ALTER TABLE `articles` ADD COLUMN `readAt` INTEGER NOT NULL DEFAULT 0");
             db.execSQL("UPDATE `articles` SET `readAt` = `insertedAt` WHERE `isRead` = 1");
+        }
+    };
+
+    /** v7 → v8: 한 번 정한 버블 제목 (이름이 왔다 갔다 하지 않게) */
+    static final Migration MIGRATION_7_8 = new Migration(7, 8) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `map_labels` (`articleId` TEXT NOT NULL, `label` TEXT NOT NULL, "
+                    + "PRIMARY KEY(`articleId`))");
         }
     };
 

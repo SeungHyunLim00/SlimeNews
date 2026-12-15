@@ -61,10 +61,11 @@ public record Insights(
     /**
      * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 예전 TF-IDF 방식
      * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
+     * @param fixedLabels 한 번 정해 저장한 버블 제목 (있으면 다시 계산하지 않는다)
      */
     public static Insights compute(List<Article> articles, List<Highlight> highlights,
                                    Map<String, ScrapSummary> summaries, Map<String, ArticleSemantics> semantics,
-                                   List<Relation> userLinks,
+                                   List<Relation> userLinks, Map<String, String> fixedLabels,
                                    CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
         // ── 내 관심 키워드 + 추천 (전체 하이라이트 기준) ──
         StringBuilder text = new StringBuilder();
@@ -132,7 +133,8 @@ public record Insights(
             List<Highlight> mine = byArticle.get(a.id());
             if (mine == null) mine = Collections.emptyList();
             ArticleSemantics sem = semantics.get(a.id());
-            labels.put(a.id(), labelFor(a, sem, index));
+            String fixed = fixedLabels.get(a.id());
+            labels.put(a.id(), fixed != null ? fixed : labelFor(a, sem, index));
             if (sem != null && !sem.keywords().isEmpty()) {
                 keywordsOf.put(a.id(), words(sem.keywords()));
             } else {

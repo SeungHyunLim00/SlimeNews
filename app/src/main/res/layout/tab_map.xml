@@ -24,6 +24,17 @@
             android:textAppearance="?attr/textAppearanceHeadlineSmall"
             android:textStyle="bold" />
 
+        <!-- 수정 모드: 버블을 멈추고 겹쳐서 묶기 / 떼어서 풀기 -->
+        <Button
+            android:id="@+id/map_edit"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="수정" />
+
         <!-- 기간 필터: 오늘 / 이번 주 -->
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/map_period"
@@ -156,7 +167,7 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="전체 보기"
+                android:text="화면 조정"
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>

@@ -10,6 +10,7 @@ import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.data.local.ArticleEntity;
 import com.example.myapplication.data.local.HighlightEntity;
+import com.example.myapplication.data.local.MapLabelEntity;
 import com.example.myapplication.data.local.NewsDao;
 import com.example.myapplication.data.local.NewsDatabase;
 import com.example.myapplication.data.local.SummaryEntity;
@@ -46,6 +47,8 @@ public class NewsRepository {
     public final LiveData<Map<String, ScrapSummary>> summaries;
     /** 사용자가 직접 묶은 버블 쌍 (strength = Relation.USER) */
     public final LiveData<List<Relation>> userLinks;
+    /** 기사 id → 고정된 버블 제목 */
+    public final LiveData<Map<String, String>> mapLabels;
 
     public NewsRepository(NewsDao dao, RssNewsSource source) {
         this.dao = dao;
@@ -68,6 +71,11 @@ public class NewsRepository {
         summaries = Transformations.map(dao.observeSummaries(), list -> {
             Map<String, ScrapSummary> result = new HashMap<>();
             for (SummaryEntity e : list) result.put(e.articleId, e.toDomain());
+            return result;
+        });
+        mapLabels = Transformations.map(dao.observeMapLabels(), list -> {
+            Map<String, String> result = new HashMap<>();
+            for (MapLabelEntity e : list) result.put(e.articleId, e.label);
             return result;
         });
         userLinks = Transformations.map(dao.observeUserLinks(), list -> {
@@ -193,9 +201,9 @@ public class NewsRepository {
         dao.deleteUserLink(e.a, e.b);
     }
 
-    /** 이 버블의 묶음을 모두 푼다 */
-    public void unlinkBubble(String articleId) {
-        dao.deleteUserLinksOf(articleId);
+    /** 버블 제목을 정한다 (이미 정해져 있으면 바꾸지 않는다) */
+    public void saveMapLabel(String articleId, String label) {
+        dao.insertMapLabel(MapLabelEntity.of(articleId, label));
     }
 
     /**
