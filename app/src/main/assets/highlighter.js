@@ -223,11 +223,18 @@
     return true;
   }
 
-  // 화면 좌표(CSS px)에 있는 하이라이트 id. 없으면 null (앱이 탭을 감지해 물어본다)
+  // 화면 좌표(CSS px)에 있는 하이라이트: { id, top, bottom } (탭한 줄의 위치, CSS px). 없으면 null
   function markAt(x, y) {
     var el = document.elementFromPoint(x, y);
     while (el && el !== document.body) {
-      if (el.nodeName === 'MARK' && el.hasAttribute('data-slime-id')) return el.getAttribute('data-slime-id');
+      if (el.nodeName === 'MARK' && el.hasAttribute('data-slime-id')) {
+        var top = y, bottom = y;
+        var rects = el.getClientRects();
+        for (var i = 0; i < rects.length; i++) {
+          if (y >= rects[i].top - 2 && y <= rects[i].bottom + 2) { top = rects[i].top; bottom = rects[i].bottom; break; }
+        }
+        return { id: Number(el.getAttribute('data-slime-id')), top: top, bottom: bottom };
+      }
       el = el.parentNode;
     }
     return null;

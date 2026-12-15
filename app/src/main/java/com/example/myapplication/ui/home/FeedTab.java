@@ -22,6 +22,7 @@ import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
+import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
 import com.example.myapplication.ui.common.Ui;
@@ -98,7 +99,11 @@ public class FeedTab {
     }
 
     public void render() {
-        List<Article> articles = vm.getArticles();
+        // 다른 앱에서 공유로 직접 가져온 글은 최신 뉴스에 넣지 않는다 (보관함·버블 지도에만)
+        List<Article> articles = new ArrayList<>();
+        for (Article a : vm.getArticles()) {
+            if (a.url().isEmpty() || NewsFeeds.isFeedSource(a.source())) articles.add(a);
+        }
         RefreshState state = vm.getRefreshState();
         refreshLayout.setRefreshing(state.isLoading() && state.userInitiated);
 
@@ -139,13 +144,13 @@ public class FeedTab {
         Set<Category> categories = new TreeSet<>();
         for (Article a : articles) categories.add(a.category());
         if (filter != null && !categories.contains(filter)) filter = null;
-        String key = articles.size() + categories.toString() + filter;
+        String key = categories.toString() + filter;
         if (key.equals(filterKey)) return;
         filterKey = key;
 
         filters.removeAllViews();
         Context c = filters.getContext();
-        filters.addView(filterChip(c, "전체 " + articles.size(), filter == null, () -> filter = null));
+        filters.addView(filterChip(c, "전체 분야", filter == null, () -> filter = null));
         for (Category cat : categories) {
             filters.addView(filterChip(c, cat.label, filter == cat, () -> filter = (filter == cat ? null : cat)));
         }
@@ -162,6 +167,7 @@ public class FeedTab {
 
         sourceFilters.removeAllViews();
         Context c = sourceFilters.getContext();
+        sourceFilters.addView(filterChip(c, "전체 언론사", selectedSources.isEmpty(), selectedSources::clear));
         for (String s : sources) {
             sourceFilters.addView(filterChip(c, s, selectedSources.contains(s), () -> {
                 if (!selectedSources.remove(s)) selectedSources.add(s);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 리스트 탭 맨 위: 제목 + LIVE + 추천 + 오류 배너 + 분야 필터 + 언론사 필터 -->
+<!-- 리스트 탭 맨 위: 제목 + LIVE + 추천 + 오류 배너 + 언론사 필터 + 분야 필터 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -86,6 +86,7 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- 1줄: 언론사 (여러 개 체크 가능, '전체 언론사' = 모두) -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -93,14 +94,14 @@
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
-            android:id="@+id/feed_filters"
+            android:id="@+id/feed_sources"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:chipSpacingHorizontal="8dp"
             app:singleLine="true" />
     </HorizontalScrollView>
 
-    <!-- 언론사 골라 보기 (여러 개 체크 가능, 아무것도 안 고르면 전체) -->
+    <!-- 2줄: 분야 ('전체 분야' = 모두) -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -108,7 +109,7 @@
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
-            android:id="@+id/feed_sources"
+            android:id="@+id/feed_filters"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:chipSpacingHorizontal="8dp"

@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @Database(
         entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class,
                 MapLabelEntity.class},
-        version = 9,
+        version = 10,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class NewsDatabase extends RoomDatabase {
@@ -28,7 +28,7 @@ public abstract class NewsDatabase extends RoomDatabase {
             synchronized (NewsDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(context.getApplicationContext(), NewsDatabase.class, "news.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                             .build();
                 }
             }
@@ -64,6 +64,17 @@ public abstract class NewsDatabase extends RoomDatabase {
         public void migrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL("ALTER TABLE `articles` ADD COLUMN `readAt` INTEGER NOT NULL DEFAULT 0");
             db.execSQL("UPDATE `articles` SET `readAt` = `insertedAt` WHERE `isRead` = 1");
+        }
+    };
+
+    /**
+     * v9 → v10: '인공', '지능' 처럼 쪼개진 키워드로 만든 경량 요약을 지운다.
+     * (형태소 분석이 붙은 명사를 합친 말로 고르도록 바뀌었다. 앱이 자동으로 다시 요약한다)
+     */
+    static final Migration MIGRATION_9_10 = new Migration(9, 10) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("DELETE FROM `summaries` WHERE `engine` = 'LIGHTWEIGHT'");
         }
     };
 

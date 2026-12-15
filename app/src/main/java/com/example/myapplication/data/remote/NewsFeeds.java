@@ -3,7 +3,9 @@ package com.example.myapplication.data.remote;
 import com.example.myapplication.data.Category;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 구독할 피드 목록. 여기만 바꾸면 다른 매체·섹션으로 교체할 수 있다.
@@ -39,4 +41,15 @@ public final class NewsFeeds {
             new FeedConfig("https://www.khan.co.kr/rss/rssdata/total_news.xml", null, "경향신문"),
             new FeedConfig("https://www.segye.com/Articles/RSSList/segye_recent.xml", null, "세계일보"),
             new FeedConfig("https://www.mediatoday.co.kr/rss/allArticle.xml", null, "미디어오늘"));
+
+    private static final Set<String> SOURCES = new HashSet<>();
+
+    static {
+        for (FeedConfig f : DEFAULT) SOURCES.add(f.source());
+    }
+
+    /** 구독 중인 언론사 이름인지 (아니면 다른 앱에서 공유로 직접 가져온 글) */
+    public static boolean isFeedSource(String source) {
+        return SOURCES.contains(source);
+    }
 }

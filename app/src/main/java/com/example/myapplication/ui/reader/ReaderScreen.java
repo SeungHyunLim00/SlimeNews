@@ -320,47 +320,97 @@ public class ReaderScreen {
         });
     }
 
-    /** 탭한 자리가 칠한 문장이면 색을 고르는 창을 띄운다 */
+    @Nullable
+    private android.widget.PopupWindow markPopup;
+
+    /** 탭한 자리가 칠한 문장이면 그 문장 바로 위에 작은 색 고르기·삭제 막대를 띄운다 */
     private void onPageTapped(float x, float y) {
         if (!onArticlePage || pageLoads == 0) return;
         float density = webView.getResources().getDisplayMetrics().density;
         String js = "window.__slime && window.__slime.markAt(" + (x / density) + "," + (y / density) + ")";
         webView.evaluateJavascript(js, result -> {
             if (result == null || "null".equals(result)) return;
-            long id;
             try {
-                id = Long.parseLong(result.replace("\"", ""));
-            } catch (NumberFormatException e) {
-                return;
+                JSONObject o = new JSONObject(result);
+                showMarkPopup(o.getLong("id"), o.getDouble("top") * density, o.getDouble("bottom") * density, x);
+            } catch (JSONException | NumberFormatException e) {
+                // 하이라이트가 아닌 곳
             }
-            showColorPicker(id);
         });
     }
 
-    private void showColorPicker(long highlightId) {
+    /**
+     * 색 점 3개 + 삭제 버튼 (아래 펜 고르기와 같은 크기).
+     *
+     * @param top    문장 줄의 위쪽 (WebView 안 픽셀)
+     * @param bottom 문장 줄의 아래쪽
+     * @param x      탭한 가로 위치
+     */
+    private void showMarkPopup(long highlightId, double top, double bottom, float x) {
         Highlight target = null;
         for (Highlight h : vm.highlightsFor(articleId)) {
             if (h.id() == highlightId) target = h;
         }
         if (target == null) return;
-        HighlightColor[] colors = HighlightColor.values();
-        CharSequence[] labels = new CharSequence[colors.length];
-        int checked = 0;
-        for (int i = 0; i < colors.length; i++) {
-            android.text.SpannableString s = new android.text.SpannableString("●  " + colors[i].label);
-            s.setSpan(new android.text.style.ForegroundColorSpan(colors[i].color), 0, 1,
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            labels[i] = s;
-            if (colors[i] == target.color()) checked = i;
+        if (markPopup != null) markPopup.dismiss();
+
+        LinearLayout bar = new LinearLayout(context);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int padH = Ui.dp(context, 8);
+        bar.setPadding(padH, Ui.dp(context, 6), padH, Ui.dp(context, 6));
+        bar.setBackground(Ui.rounded(Ui.themeColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh),
+                Ui.dp(context, 100)));
+        bar.setElevation(Ui.dp(context, 6));
+
+        android.widget.PopupWindow popup = new android.widget.PopupWindow(bar,
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setOutsideTouchable(true);
+        popup.setElevation(Ui.dp(context, 6));
+
+        int ring = Ui.withAlpha(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface), 0.7f);
+        for (HighlightColor c : HighlightColor.values()) {
+            boolean selected = c == target.color();
+            View dot = new View(context);
+            GradientDrawable bg = Ui.circle(c.color, 0);
+            if (selected) bg.setStroke(Ui.dp(context, 3), ring);
+            dot.setBackground(bg);
+            dot.setContentDescription(c.label + "으로 바꾸기");
+            dot.setOnClickListener(v -> {
+                if (!selected) vm.setHighlightColor(highlightId, c);
+                popup.dismiss();
+            });
+            int size = Ui.dp(context, 24);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            lp.setMargins(Ui.dp(context, 4), 0, Ui.dp(context, 4), 0);
+            bar.addView(dot, lp);
         }
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(root.getContext())
-                .setTitle("형광펜 색 바꾸기")
-                .setSingleChoiceItems(labels, checked, (d, which) -> {
-                    vm.setHighlightColor(highlightId, colors[which]);
-                    d.dismiss();
-                })
-                .setNegativeButton("취소", null)
-                .show();
+        ImageView delete = new ImageView(context);
+        delete.setImageResource(R.drawable.ic_delete);
+        delete.setColorFilter(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        delete.setContentDescription("하이라이트 삭제");
+        delete.setOnClickListener(v -> {
+            vm.removeHighlight(highlightId);
+            popup.dismiss();
+        });
+        int iconSize = Ui.dp(context, 24);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(iconSize, iconSize);
+        dlp.setMargins(Ui.dp(context, 8), 0, Ui.dp(context, 4), 0);
+        bar.addView(delete, dlp);
+
+        // 문장 위에 띄우되, 위쪽 공간이 모자라면 아래에
+        bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = bar.getMeasuredWidth();
+        int h = bar.getMeasuredHeight();
+        int[] loc = new int[2];
+        webView.getLocationInWindow(loc);
+        int gap = Ui.dp(context, 8);
+        int py = (int) (loc[1] + top) - h - gap;
+        if (top - h - gap < 0) py = (int) (loc[1] + bottom) + gap;
+        int px = (int) (loc[0] + x) - w / 2;
+        px = Math.max(loc[0] + gap, Math.min(px, loc[0] + webView.getWidth() - w - gap));
+        markPopup = popup;
+        popup.showAtLocation(webView, android.view.Gravity.NO_GRAVITY, px, py);
     }
 
     private final Runnable resync = () -> {

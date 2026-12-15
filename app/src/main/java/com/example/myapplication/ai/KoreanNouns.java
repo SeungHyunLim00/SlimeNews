@@ -55,14 +55,25 @@ public final class KoreanNouns {
         return counts;
     }
 
+    /**
+     * 붙어 있는 명사 묶음은 합친 말 하나만 후보로 넣는다 (인공 + 지능 → 인공지능).
+     * 나눠서도 넣었더니 키워드·태그가 '인공', '지능' 처럼 쪼개져 나왔다.
+     * 합친 말이 너무 길거나 쓸 수 없으면 그때만 낱말로 넣는다.
+     */
     private static void flush(List<Token> run, String text, Map<String, Integer> counts) {
         if (run.isEmpty()) return;
-        for (Token t : run) add(t.getMorph(), counts);
         if (run.size() > 1) {
             int begin = run.get(0).getBeginIndex();
             int end = run.get(run.size() - 1).getEndIndex();
-            if (begin >= 0 && end <= text.length() && end - begin <= 12) add(text.substring(begin, end), counts);
+            if (begin >= 0 && end <= text.length()) {
+                String joined = text.substring(begin, end).trim();
+                if (isUsable(joined)) {
+                    add(joined, counts);
+                    return;
+                }
+            }
         }
+        for (Token t : run) add(t.getMorph(), counts);
     }
 
     private static void add(String word, Map<String, Integer> counts) {
