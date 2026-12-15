@@ -62,6 +62,14 @@ public class BeaconService extends Service {
         return LIVE_RSSI;
     }
 
+    /** 지금 '연결됨(들어섬)' 상태인 비콘 MAC */
+    private static final MutableLiveData<java.util.Set<String>> INSIDE =
+            new MutableLiveData<>(java.util.Collections.emptySet());
+
+    public static LiveData<java.util.Set<String>> inside() {
+        return INSIDE;
+    }
+
     /** 비콘 하나의 상태 */
     private static final class Tracked {
         final Place place;
@@ -198,9 +206,11 @@ public class BeaconService extends Service {
         int threshold = t.threshold;
         if (!t.inside && t.avg >= threshold) {
             t.inside = true;
+            publishRssi();
             ContextEngine.onBeacon(this, t.place, true);
         } else if (t.inside && t.avg < threshold - HYSTERESIS) {
             t.inside = false;
+            publishRssi();
             ContextEngine.onBeacon(this, t.place, false);
         }
     }
@@ -229,6 +239,9 @@ public class BeaconService extends Service {
             if (!Float.isNaN(e.getValue().avg)) map.put(e.getKey(), Math.round(e.getValue().avg));
         }
         LIVE_RSSI.setValue(map);
+        java.util.Set<String> in = new java.util.HashSet<>();
+        for (Map.Entry<String, Tracked> e : tracked.entrySet()) if (e.getValue().inside) in.add(e.getKey());
+        INSIDE.setValue(in);
     }
 
     @Override
@@ -236,6 +249,7 @@ public class BeaconService extends Service {
         handler.removeCallbacks(tick);
         stopScan();
         LIVE_RSSI.setValue(Collections.emptyMap());
+        INSIDE.setValue(java.util.Collections.emptySet());
         super.onDestroy();
     }
 

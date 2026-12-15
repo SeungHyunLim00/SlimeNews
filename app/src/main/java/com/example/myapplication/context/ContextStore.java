@@ -22,12 +22,12 @@ import java.util.Map;
  */
 public final class ContextStore {
 
-    /** 기획안에 적힌 비콘 MAC (처음 실행할 때 '회사 출입구'로 등록해 둔다) */
+    /** 기획안에 적힌 비콘 MAC (처음 실행할 때 '집 현관'으로 등록해 둔다: 시연은 현관 비콘 하나로) */
     public static final String DEFAULT_BEACON_MAC = "F0:F8:F2:04:52:C2";
     /** 이 세기(dBm)보다 강하게 잡히면 '들어섬' (숫자가 클수록 가까움. -60 은 가까이, -90 은 멀리) */
     public static final int DEFAULT_RSSI_THRESHOLD = -75;
     /** 이 시간(초) 동안 한 번도 안 잡히면 '벗어남' */
-    public static final int DEFAULT_EXIT_SECONDS = 20;
+    public static final int DEFAULT_EXIT_SECONDS = 10;
 
     private static final String PREFS = "context";
     private static final String KEY_MODE = "mode";
@@ -50,10 +50,18 @@ public final class ContextStore {
 
     public ContextStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String homeDefault = new BeaconConfig(DEFAULT_BEACON_MAC, Place.HOME_DOOR, DEFAULT_RSSI_THRESHOLD).encode();
         if (!prefs.contains(KEY_BEACONS)) {
-            prefs.edit().putString(KEY_BEACONS,
-                    new BeaconConfig(DEFAULT_BEACON_MAC, Place.OFFICE_DOOR, DEFAULT_RSSI_THRESHOLD).encode()).apply();
+            prefs.edit().putString(KEY_BEACONS, homeDefault).apply();
+        } else if (!prefs.getBoolean("demo_home_door", false)) {
+            // 예전 기본값(회사 출입구)을 그대로 쓰고 있었다면 시연용 '집 현관'으로 바꾼다
+            String old = prefs.getString(KEY_BEACONS, "");
+            if (old.equals(DEFAULT_BEACON_MAC + "=" + Place.OFFICE_DOOR.name())
+                    || old.equals(DEFAULT_BEACON_MAC + "=" + Place.OFFICE_DOOR.name() + "=" + DEFAULT_RSSI_THRESHOLD)) {
+                prefs.edit().putString(KEY_BEACONS, homeDefault).apply();
+            }
         }
+        prefs.edit().putBoolean("demo_home_door", true).apply();
     }
 
     /** 모드·설정이 바뀌면 값이 바뀐다 (어느 스레드에서 바뀌어도 메인 스레드로 전달) */

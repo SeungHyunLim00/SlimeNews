@@ -102,6 +102,10 @@ public class ContextActivity extends AppCompatActivity {
 
         ContextStore.changes().observe(this, v -> refresh());
         BeaconService.liveRssi().observe(this, map -> renderRssi(map));
+        BeaconService.inside().observe(this, in -> {
+            Map<String, Integer> live = BeaconService.liveRssi().getValue();
+            renderRssi(live == null ? java.util.Collections.emptyMap() : live);
+        });
     }
 
     // ───────────── 지금 상황 ─────────────
@@ -135,18 +139,27 @@ public class ContextActivity extends AppCompatActivity {
 
     private final List<BeaconRow> beaconRows = new ArrayList<>();
     private LinearLayout beaconBox;
+    /** '고급'을 눌렀을 때만 보이는 것 (장소 고르기, 비콘 추가·삭제) */
+    private final List<View> advancedViews = new ArrayList<>();
+    private boolean advanced = false;
+    /** 큰 글씨: 비콘 연결됨 · 집 안 / 비콘 끊김 · 집 밖 */
+    private TextView doorStatus;
 
     private void buildBeaconSection() {
-        heading("비콘");
-        caption("비콘마다 MAC 주소와 붙일 장소, 들어섬 기준을 정해요. "
+        heading("현관 비콘");
+        caption("현관문에 붙인 비콘과 연결되면 '집 안', 끊기면 '집 밖'(출근길 세션 + 알림). "
                 + "문 앞에서 '실시간 신호'를 보고, 그 값보다 5~10 낮게 기준을 맞추세요.");
+        doorStatus = new TextView(this);
+        doorStatus.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        doorStatus.setTypeface(doorStatus.getTypeface(), Typeface.BOLD);
+        add(doorStatus, 8);
 
         beaconBox = new LinearLayout(this);
         beaconBox.setOrientation(LinearLayout.VERTICAL);
         add(beaconBox, 0);
         for (BeaconConfig b : store.beacons()) addBeaconRow(b);
         if (beaconRows.isEmpty()) {
-            addBeaconRow(new BeaconConfig(ContextStore.DEFAULT_BEACON_MAC, Place.OFFICE_DOOR,
+            addBeaconRow(new BeaconConfig(ContextStore.DEFAULT_BEACON_MAC, Place.HOME_DOOR,
                     ContextStore.DEFAULT_RSSI_THRESHOLD));
         }
 
@@ -161,7 +174,18 @@ public class ContextActivity extends AppCompatActivity {
         half.setMarginEnd(Ui.dp(this, 8));
         actions.addView(addButton, half);
         actions.addView(save, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        advancedViews.add(addButton);
         add(actions, 8);
+
+        MaterialButton toggle = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
+        toggle.setText("고급: 장소 바꾸기 · 비콘 추가");
+        toggle.setOnClickListener(v -> {
+            advanced = !advanced;
+            toggle.setText(advanced ? "고급 숨기기" : "고급: 장소 바꾸기 · 비콘 추가");
+            applyAdvanced();
+        });
+        add(toggle, 0);
+        applyAdvanced();
 
         TextView exitLabel = body("");
         add(exitLabel, 4);
@@ -217,6 +241,7 @@ public class ContextActivity extends AppCompatActivity {
             beaconBox.removeView(row.view);
         });
         top.addView(remove);
+        advancedViews.add(remove);
         box.addView(top);
 
         row.mac = new EditText(this);
@@ -238,6 +263,9 @@ public class ContextActivity extends AppCompatActivity {
             places.addView(chip);
         }
         box.addView(places);
+        advancedViews.add(places);
+        if (!advanced) places.setVisibility(View.GONE);
+        if (!advanced) remove.setVisibility(View.GONE);
 
         TextView label = body("");
         box.addView(label);
@@ -263,6 +291,10 @@ public class ContextActivity extends AppCompatActivity {
         beaconBox.addView(box, lp);
         Map<String, Integer> live = BeaconService.liveRssi().getValue();
         renderRssi(live == null ? java.util.Collections.emptyMap() : live);
+    }
+
+    private void applyAdvanced() {
+        for (View v : advancedViews) v.setVisibility(advanced ? View.VISIBLE : View.GONE);
     }
 
     private void saveBeacons() {
@@ -314,8 +346,22 @@ public class ContextActivity extends AppCompatActivity {
         return true;
     }
 
-    /** 비콘마다 실시간 신호 세기 */
+    /** 비콘마다 실시간 신호 세기 + 현관 비콘 연결 상태 */
     private void renderRssi(Map<String, Integer> map) {
+        if (doorStatus != null) {
+            boolean connected = false;
+            java.util.Set<String> in = BeaconService.inside().getValue();
+            if (in != null) {
+                for (BeaconConfig b : store.beacons()) {
+                    if (b.place() == Place.HOME_DOOR && in.contains(b.mac().toUpperCase(Locale.ROOT))) connected = true;
+                }
+            }
+            if (!store.isMonitoring()) doorStatus.setText("비콘 찾기 꺼짐");
+            else doorStatus.setText(connected ? "비콘 연결됨 · 집 안" : "비콘 끊김 · 집 밖");
+            doorStatus.setTextColor(Ui.themeColor(this, connected
+                    ? androidx.appcompat.R.attr.colorPrimary
+                    : com.google.android.material.R.attr.colorOnSurfaceVariant));
+        }
         if (rssiText != null) {
             rssiText.setText(store.isMonitoring() ? "비콘 찾는 중 (앱을 닫아도 계속)" : "비콘 찾기가 꺼져 있어요");
         }
@@ -414,7 +460,12 @@ public class ContextActivity extends AppCompatActivity {
 
     private void buildSimulateSection() {
         heading("가상 이벤트로 시험하기");
-        caption("비콘·태그 없이 하루 흐름을 눌러 볼 수 있어요 (기획안 순서)");
+        caption("시연: 현관 비콘과 연결 = 집 안, 끊김 = 집 밖(출근길 세션 + 알림)");
+        ChipGroup demo = new ChipGroup(this);
+        addSim(demo, "집 안 (비콘 연결됨)", () -> ContextEngine.onBeacon(this, Place.HOME_DOOR, true));
+        addSim(demo, "집 밖 (비콘 끊김)", () -> ContextEngine.onBeacon(this, Place.HOME_DOOR, false));
+        add(demo, 4);
+        caption("기획안의 하루 흐름 전체 (회사·식당·책상 태그)");
         ChipGroup chips = new ChipGroup(this);
         addSim(chips, "① 집 현관 벗어남", () -> ContextEngine.onBeacon(this, Place.HOME_DOOR, false));
         addSim(chips, "② 회사 출입구 들어섬", () -> ContextEngine.onBeacon(this, Place.OFFICE_DOOR, true));

@@ -16,8 +16,9 @@ import com.example.myapplication.R;
  * 비콘·NFC 이벤트 → 상황 모드 바꾸기 (기획안 '핵심 2. 언제'의 하루 흐름).
  *
  * <pre>
- * 집 현관 (B)     벗어나면  → 출근길 세션 열림      (HOME/COMMUTE_OUT → COMMUTE_IN)
- *                들어서면  → 집 (세션 닫힘)       (COMMUTE_OUT → HOME)
+ * 집 현관 (B)     벗어나면  → 출근길 세션 열림      (HOME → COMMUTE_IN)
+ *                들어서면  → 집 (세션 닫힘)       (근무 중이 아니면 → HOME)
+ *                (시연은 이 비콘 하나로: 연결됨 = 집 안, 끊김 = 집 밖)
  * 회사 출입구 (B)  들어서면  → 세션 닫힘            (COMMUTE_IN/HOME → OFFICE)
  *                벗어나면  → 퇴근길 세션 열림      (LEAVING → COMMUTE_OUT)
  * 내 책상 (N)     근무 태그 → 근무 모드·뉴스 잠김·알림 0 (→ WORK)
@@ -44,8 +45,9 @@ public final class ContextEngine {
         ContextMode next = null;
         switch (place) {
             case HOME_DOOR:
-                if (!entered && (mode == ContextMode.HOME || mode == ContextMode.COMMUTE_OUT)) next = ContextMode.COMMUTE_IN;
-                else if (entered && mode == ContextMode.COMMUTE_OUT) next = ContextMode.HOME;
+                // 시연: 현관 비콘과 연결되면 '집 안', 끊기면 '집 밖' → 출근길 세션 (근무 중에는 무시)
+                if (entered && mode != ContextMode.HOME && mode != ContextMode.WORK) next = ContextMode.HOME;
+                else if (!entered && mode == ContextMode.HOME) next = ContextMode.COMMUTE_IN;
                 break;
             case OFFICE_DOOR:
                 if (entered && (mode == ContextMode.COMMUTE_IN || mode == ContextMode.HOME)) next = ContextMode.OFFICE;
