@@ -31,7 +31,8 @@ interface ArchiveRow {
         }
     }
 
-    record Heading(String text) implements ArchiveRow {
+    /** @param slime 제목 옆에 안경 쓴 슬라임을 보여 줄지 */
+    record Heading(String text, boolean slime) implements ArchiveRow {
         @Override
         public String key() {
             return "heading";

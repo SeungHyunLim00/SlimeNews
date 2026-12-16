@@ -127,9 +127,9 @@ public class ArchiveTab {
         }
         if (query.isEmpty()) {
             rows.add(new ArchiveRow.Interests(insights.getInsights().interestKeywords()));
-            rows.add(new ArchiveRow.Heading("최근 메모와 스크랩"));
+            rows.add(new ArchiveRow.Heading("최근 메모와 스크랩", true));
         } else {
-            rows.add(new ArchiveRow.Heading("검색 결과 " + found.size() + "개"));
+            rows.add(new ArchiveRow.Heading("검색 결과 " + found.size() + "개", false));
         }
         rows.addAll(found);
         return rows;

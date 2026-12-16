@@ -61,6 +61,8 @@ class ArchiveAdapter extends ListAdapter<ArchiveRow, RecyclerView.ViewHolder> {
             return new ScrapViewHolder(view);
         } else if (viewType == R.layout.view_interest_card) {
             return new InterestsViewHolder(view);
+        } else if (viewType == R.layout.item_archive_heading) {
+            return new HeadingViewHolder(view);
         }
         return new RecyclerView.ViewHolder(view) {
         };
@@ -74,7 +76,7 @@ class ArchiveAdapter extends ListAdapter<ArchiveRow, RecyclerView.ViewHolder> {
         } else if (row instanceof ArchiveRow.Interests interests) {
             ((InterestsViewHolder) holder).bind(interests);
         } else if (row instanceof ArchiveRow.Heading heading) {
-            ((TextView) holder.itemView).setText(heading.text());
+            ((HeadingViewHolder) holder).bind(heading);
         }
     }
 
@@ -138,6 +140,23 @@ class ArchiveAdapter extends ListAdapter<ArchiveRow, RecyclerView.ViewHolder> {
             for (WeightedKeyword k : row.keywords()) {
                 chips.addView(Ui.keywordChip(context, k.word(), k.weight(), container, content));
             }
+        }
+    }
+
+    private static class HeadingViewHolder extends RecyclerView.ViewHolder {
+
+        private final TextView text;
+        private final View slime;
+
+        HeadingViewHolder(@NonNull View itemView) {
+            super(itemView);
+            text = itemView.findViewById(R.id.heading_text);
+            slime = itemView.findViewById(R.id.heading_slime);
+        }
+
+        void bind(ArchiveRow.Heading row) {
+            text.setText(row.text());
+            slime.setVisibility(row.slime() ? View.VISIBLE : View.GONE);
         }
     }
 

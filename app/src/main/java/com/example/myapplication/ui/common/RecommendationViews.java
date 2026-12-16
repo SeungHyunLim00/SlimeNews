@@ -64,11 +64,16 @@ public final class RecommendationViews {
         }
         box.addView(scroller);
 
+        SlimeView slime = new SlimeView(c);
+
         // 접기 / 펼치기 (다음에 열어도 기억)
         boolean[] collapsed = {prefs.getBoolean(KEY_COLLAPSED, false)};
         Runnable apply = () -> {
             scroller.setVisibility(collapsed[0] ? View.GONE : View.VISIBLE);
             toggle.setText(collapsed[0] ? "펼치기" : "접기");
+            // 슬라임이 제목 줄보다 커서, 접었을 때는 GONE이어야 아래에 빈자리가 남지 않는다.
+            slime.animate().cancel();
+            slime.setVisibility(collapsed[0] ? View.GONE : View.INVISIBLE);
         };
         apply.run();
         titleRow.setOnClickListener(v -> {
@@ -80,14 +85,12 @@ public final class RecommendationViews {
         // 손가락 든 슬라임이 가끔(3분마다) 오른쪽 벽에서 반쯤 빼꼼 나왔다 들어간다
         android.widget.FrameLayout outer = new android.widget.FrameLayout(c);
         outer.addView(box);
-        SlimeView slime = new SlimeView(c);
         slime.setImageResource(R.drawable.slime_recommend_side);
         slime.setContentDescription("추천 슬라임");
         android.widget.FrameLayout.LayoutParams slp = new android.widget.FrameLayout.LayoutParams(
-                Ui.dp(c, 76), Ui.dp(c, 76), Gravity.END | Gravity.BOTTOM);
+                Ui.dp(c, 132), Ui.dp(c, 140), Gravity.END | Gravity.BOTTOM);
         slp.bottomMargin = Ui.dp(c, 4);
         outer.addView(slime, slp);
-        slime.setVisibility(View.INVISIBLE);
         // 누르면 말랑하게 눌렸다가 튕긴다
         slime.setOnClickListener(v -> v.animate().scaleX(1.15f).scaleY(0.88f).setDuration(120)
                 .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(220)
@@ -96,7 +99,7 @@ public final class RecommendationViews {
             @Override
             public void run() {
                 if (!outer.isAttachedToWindow()) return; // 화면에서 사라지면 멈춤
-                if (outer.isShown()) peekOnce(slime);
+                if (outer.isShown() && !collapsed[0]) peekOnce(slime);
                 outer.postDelayed(this, PEEK_EVERY_MS);
             }
         };
