@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# 임베딩 모델 (179MB, GitHub 100MB 제한 초과 → 따로 복사)
+app/src/main/assets/models/embeddinggemma_seq256.tflite
