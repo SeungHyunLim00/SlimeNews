@@ -45,7 +45,13 @@ public final class AdBlocker {
             "interworksmedia.co.kr", "tenping.kr", "wisebirds.ai", "targetpush.co.kr", "adinc.co.kr",
             "adbinfo.co.kr", "exelbid.com", "mediawill.co.kr", "adtive.com", "netinsight.co.kr",
             "admixer.co.kr", "adlibr.com", "nasmedia.co.kr", "ad.about.co.kr", "ads.mtgroup.kr",
-            "click.mobon.net", "acrosspf.com", "adspider.co.kr"));
+            "click.mobon.net", "acrosspf.com", "adspider.co.kr",
+            // 쿠팡 파트너스 광고 (기사 옆·사이의 '쿠팡' 상품 광고)
+            "ads-partners.coupang.com", "partners.coupang.com", "link.coupang.com", "coupa.ng",
+            "coupangcdn.com",
+            // 그 밖에 국내 언론사에서 보이는 광고·제휴 광고
+            "adpopcorn.com", "adfork.co.kr", "linkprice.com", "lpweb.kr", "tg360tech.com",
+            "widerplanet.com", "adbrix.io", "aceplanet.co.kr", "aceproject.co.kr", "pltform.co.kr"));
 
     /** 남은 광고 자리 숨기기 (본문을 가리지 않도록 광고 전용 이름만) */
     private static final String HIDE_CSS =
@@ -55,7 +61,10 @@ public final class AdBlocker {
             + "iframe[src*='mediacategory'],iframe[src*='mobon'],iframe[src*='adfit'],iframe[id*='google_ads'],"
             + "[class~='ad_wrap'],[class~='ad-wrap'],[class~='ad_box'],[class~='ad-box'],[class~='adBox'],"
             + "[class~='ad_banner'],[class~='ad-banner'],[class~='banner_ad'],[class~='advertisement'],"
-            + "[id^='ad_'],[id^='AD_'],[class^='ad_area'],[class*='ad-container'],[class*='adsense']"
+            + "[id^='ad_'],[id^='AD_'],[class^='ad_area'],[class*='ad-container'],[class*='adsense'],"
+            // 쿠팡 파트너스: 위젯 틀·상품 링크 묶음
+            + "iframe[src*='coupang'],[id*='coupang'],[class*='coupang'],a[href*='link.coupang.com'],"
+            + "a[href*='coupa.ng'],ins[class*='coupang'],div:has(> iframe[src*='coupang'])"
             + "{display:none !important;height:0 !important;min-height:0 !important;}";
 
     /** 페이지에 넣을 스크립트 (광고 자리 숨기기). 나중에 늦게 붙는 광고도 숨기도록 style 태그로 */
