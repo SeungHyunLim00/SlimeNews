@@ -4,4 +4,6 @@
     <color name="white">#FFFFFFFF</color>
     <!-- 새 기사 표시 (빨간 점, NEW 배지, LIVE) -->
     <color name="new_red">#FFFF3B30</color>
+    <!-- 앱 아이콘 바탕 -->
+    <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>
