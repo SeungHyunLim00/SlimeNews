@@ -301,6 +301,10 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             importShared(intent);
         }
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            intent.setAction(null);
+            bottomNav.setSelectedItemId(R.id.tab_settings); // 노션에 로그인하고 돌아왔다. 결과는 토스트로 뜬다.
+        }
         if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_DIGEST, false)) {
             intent.removeExtra(ContextEngine.EXTRA_OPEN_DIGEST);
             digest.request();
@@ -321,7 +325,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         Matcher link = WEB_LINK.matcher(text);
         if (!link.find()) {
-            Toast.makeText(this, "공유한 내용에서 웹 주소를 찾지 못했어요", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "공유한 내용에 웹 주소 없음", Toast.LENGTH_LONG).show();
             return;
         }
         String url = link.group();
@@ -504,8 +508,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         int count = scraps.highlightsFor(articleId).size();
         new MaterialAlertDialogBuilder(this)
-                .setTitle("버블을 지울까요?")
-                .setMessage(count > 0 ? "하이라이트 " + count + "개도 함께 지워져요." : article.title())
+                .setTitle("슬라임 삭제")
+                .setMessage(count > 0 ? "하이라이트 " + count + "개도 함께 삭제" : article.title())
                 .setNegativeButton("취소", null)
                 .setPositiveButton("삭제", (dialog, which) -> {
                     insights.removeBubble(articleId);

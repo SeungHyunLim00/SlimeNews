@@ -27,7 +27,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:hint="버블 제목"
+        android:hint="슬라임 제목"
         app:counterEnabled="true">
 
         <com.google.android.material.textfield.TextInputEditText

@@ -109,7 +109,7 @@ public class BeaconService extends Service {
             startForegroundNotice();
         } catch (RuntimeException e) {
             // 권한이 빠졌거나(설정에서 끔) 백그라운드에서 시작이 막힌 경우
-            store.log("비콘 찾기를 시작하지 못했어요. 상황 설정에서 다시 시작해 주세요");
+            store.log("비콘 감지 시작 실패. 상황 설정에서 다시 시작");
             store.setMonitoring(false);
             stopSelf();
             return START_NOT_STICKY;
@@ -146,7 +146,7 @@ public class BeaconService extends Service {
         BluetoothManager bm = getSystemService(BluetoothManager.class);
         BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
         if (adapter == null || !adapter.isEnabled()) {
-            store.log("블루투스가 꺼져 있어 비콘을 찾을 수 없어요");
+            store.log("블루투스 꺼짐. 비콘 감지 불가");
             return;
         }
         scanner = adapter.getBluetoothLeScanner();
@@ -156,7 +156,7 @@ public class BeaconService extends Service {
         for (BeaconConfig b : beacons) {
             String mac = b.mac().toUpperCase(java.util.Locale.ROOT);
             if (!BluetoothAdapter.checkBluetoothAddress(mac)) {
-                store.log("MAC 형식이 맞지 않아요: " + mac);
+                store.log("MAC 형식 오류: " + mac);
                 continue;
             }
             tracked.put(mac, new Tracked(b.place(), b.threshold()));
@@ -167,9 +167,9 @@ public class BeaconService extends Service {
                 .build();
         try {
             scanner.startScan(filters, settings, callback);
-            store.log("비콘 찾기 시작 (" + filters.size() + "개)");
+            store.log("비콘 감지 시작 (" + filters.size() + "개)");
         } catch (SecurityException e) {
-            store.log("블루투스 권한이 없어 비콘을 찾을 수 없어요");
+            store.log("블루투스 권한 없음. 비콘 감지 불가");
         }
     }
 
@@ -193,7 +193,7 @@ public class BeaconService extends Service {
         @Override
         public void onScanFailed(int errorCode) {
             Log.w(TAG, "scan failed " + errorCode);
-            store.log("비콘 찾기 실패 (코드 " + errorCode + ")");
+            store.log("비콘 감지 실패 (코드 " + errorCode + ")");
         }
     };
 

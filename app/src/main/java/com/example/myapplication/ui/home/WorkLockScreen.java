@@ -73,7 +73,7 @@ public class WorkLockScreen {
     private void countTopics(View target) {
         insights.countGatheredTopics(countedFrom, topics -> {
             TextView count = target.findViewById(R.id.lock_count);
-            count.setText(topics > 0 ? "지금까지 토픽 " + topics + "개 모였어요" : "아직 모인 소식이 없어요");
+            count.setText(topics > 0 ? "모인 토픽 " + topics + "개" : "모인 소식 없음");
         });
     }
 

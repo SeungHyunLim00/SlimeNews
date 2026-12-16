@@ -83,7 +83,7 @@ public class ContextActivity extends AppCompatActivity {
     private final ActivityResultLauncher<String[]> permissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 if (!hasScanPermissions()) {
-                    Toast.makeText(this, "블루투스·위치 권한이 있어야 비콘을 찾을 수 있어요", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "비콘 감지에 블루투스·위치 권한 필요", Toast.LENGTH_LONG).show();
                     return;
                 }
                 askBackgroundLocationThenStart();
@@ -135,7 +135,7 @@ public class ContextActivity extends AppCompatActivity {
         modeText = body("");
         modeText.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
         add(modeText, 4);
-        caption("시험할 때 직접 바꿀 수도 있어요");
+        caption("눌러서 직접 변경");
         ChipGroup chips = new ChipGroup(this);
         for (ContextMode m : ContextMode.values()) {
             Chip chip = new Chip(this);
@@ -150,7 +150,7 @@ public class ContextActivity extends AppCompatActivity {
 
     private void buildBeaconSection() {
         heading("현관 비콘");
-        caption("현관문에 붙인 비콘과 연결되면 '집 안', 끊기면 '집 밖'(출근길).");
+        caption("비콘 연결: 집 안 / 비콘 끊김: 집 밖(출근길)");
         doorStatus = new TextView(this);
         doorStatus.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         doorStatus.setTypeface(doorStatus.getTypeface(), Typeface.BOLD);
@@ -176,7 +176,7 @@ public class ContextActivity extends AppCompatActivity {
         threshold.setStepSize(1f);
         threshold.setValue(clamp(current.threshold(), -100, -40));
         Runnable showThreshold = () -> thresholdLabel.setText("연결 기준: " + (int) threshold.getValue()
-                + " dBm 보다 강하면 (상주 알림 방식에서만 써요)");
+                + " dBm 이상 (상주 알림 방식만 해당)");
         showThreshold.run();
         threshold.addOnChangeListener((s, value, fromUser) -> showThreshold.run());
         add(threshold, 0);
@@ -188,7 +188,7 @@ public class ContextActivity extends AppCompatActivity {
         exit.setValueTo(60f);
         exit.setStepSize(5f);
         exit.setValue(clamp(store.exitSeconds(), 5, 60));
-        Runnable showExit = () -> exitLabel.setText("끊김 기준: " + (int) exit.getValue() + "초 동안 안 잡히면 (상주 알림 방식)");
+        Runnable showExit = () -> exitLabel.setText("끊김 기준: " + (int) exit.getValue() + "초 동안 신호 없음 (상주 알림 방식만 해당)");
         showExit.run();
         exit.addOnChangeListener((s, value, fromUser) -> {
             showExit.run();
@@ -212,12 +212,12 @@ public class ContextActivity extends AppCompatActivity {
     private void saveBeacon() {
         String mac = macInput.getText().toString().trim().toUpperCase(Locale.ROOT);
         if (!BluetoothAdapter.checkBluetoothAddress(mac)) {
-            Toast.makeText(this, "MAC 형식이 맞지 않아요 (예: F0:F8:F2:04:52:C2)", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "MAC 형식 오류 (예: F0:F8:F2:04:52:C2)", Toast.LENGTH_LONG).show();
             return;
         }
         saveBeaconSilently();
         store.log("현관 비콘 저장: " + mac + " (기준 " + (int) threshold.getValue() + ")");
-        Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "비콘 저장 완료", Toast.LENGTH_SHORT).show();
         if (store.isMonitoring()) BeaconWatcher.start(this); // 새 설정으로 다시
         restartPreview();
     }
@@ -237,12 +237,12 @@ public class ContextActivity extends AppCompatActivity {
             return;
         }
         new MaterialAlertDialogBuilder(this)
-                .setTitle("위치를 '항상 허용'으로 바꿔 주세요")
-                .setMessage("앱을 닫아 둬도 현관 비콘을 알아채려면 필요해요.\n"
-                        + "안 바꾸면 알림 영역에 '현관 비콘 확인 중'이 작게 떠 있는 방식으로 동작해요.")
-                .setPositiveButton("바꾸러 가기", (d, w) ->
+                .setTitle("위치 권한 '항상 허용' 필요")
+                .setMessage("항상 허용: 앱을 닫아도 알림 없이 비콘 감지\n"
+                        + "허용 안 함: '현관 비콘 확인 중' 알림을 띄우고 감지")
+                .setPositiveButton("설정 변경", (d, w) ->
                         backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
-                .setNegativeButton("이대로 쓸게요", (d, w) -> startMonitoring())
+                .setNegativeButton("그대로 사용", (d, w) -> startMonitoring())
                 .show();
     }
 
@@ -330,13 +330,13 @@ public class ContextActivity extends AppCompatActivity {
         doorStatus.setTextColor(Ui.themeColor(this, on && inside
                 ? androidx.appcompat.R.attr.colorPrimary
                 : com.google.android.material.R.attr.colorOnSurfaceVariant));
-        if (!hasScanPermissions()) rssiText.setText("실시간 신호: 권한이 필요해요 (아래 '감지 시작')");
+        if (!hasScanPermissions()) rssiText.setText("실시간 신호: 권한 필요 (아래 '감지 시작')");
         else if (previewRssi == null) rssiText.setText("실시간 신호: 안 잡힘");
         else rssiText.setText("실시간 신호: " + previewRssi + " dBm");
         String mode = store.scanMode();
         scanModeText.setText(!on ? "감지 방식: 꺼짐"
                 : BeaconWatcher.MODE_SYSTEM.equals(mode) ? "감지 방식: 시스템 감지 (알림 없음)"
-                : "감지 방식: 상주 알림 방식 (이 휴대폰은 시스템 감지를 못 쓰거나, 위치가 '항상 허용'이 아니에요)");
+                : "감지 방식: 상주 알림 (시스템 감지 미지원 또는 위치 '항상 허용' 아님)");
         monitorButton.setText(on ? "비콘 감지 중지" : "비콘 감지 시작 (앱을 닫아도 계속)");
     }
 
@@ -344,8 +344,8 @@ public class ContextActivity extends AppCompatActivity {
 
     private void buildNfcSection() {
         heading("NFC 책상 태그");
-        caption("버튼을 누른 뒤 태그를 휴대폰 뒷면에 1~2초 대세요. 태그에 원래 다른 내용이 있어도 덮어써요. "
-                + "써 두면 앱이 꺼져 있어도 태그만 대면 앱이 열려요.");
+        caption("버튼을 누르고 휴대폰 뒷면에 태그를 1~2초 접촉. 기존 내용은 덮어씀.\n"
+                + "쓰기를 마친 태그는 앱이 꺼져 있어도 인식.");
         nfcStatus = body("");
         add(nfcStatus, 4);
         for (TagRole role : TagRole.values()) {
@@ -364,11 +364,11 @@ public class ContextActivity extends AppCompatActivity {
 
     private void renderNfcStatus() {
         if (nfcStatus == null) return;
-        if (nfc == null) nfcStatus.setText("이 기기에는 NFC 가 없어요");
-        else if (!nfc.isEnabled()) nfcStatus.setText("NFC 가 꺼져 있어요. 설정 > 연결에서 켜 주세요");
-        else if (pendingWrite != null) nfcStatus.setText("지금 태그를 대세요 → '" + pendingWrite.label + "'로 써요");
-        else if (pendingRegister) nfcStatus.setText("지금 태그를 대세요 → 고유번호를 책상 태그로 등록해요");
-        else nfcStatus.setText("준비됨. 이 화면에서 태그를 대면 그 태그대로 세션이 바뀌어요");
+        if (nfc == null) nfcStatus.setText("NFC 미지원 기기");
+        else if (!nfc.isEnabled()) nfcStatus.setText("NFC 꺼짐. 설정 > 연결에서 켜기");
+        else if (pendingWrite != null) nfcStatus.setText("태그 접촉 대기: '" + pendingWrite.label + "' 쓰기");
+        else if (pendingRegister) nfcStatus.setText("태그 접촉 대기: 고유번호를 책상 태그로 등록");
+        else nfcStatus.setText("준비됨. 태그를 대면 세션 변경");
     }
 
     @Override
@@ -396,7 +396,7 @@ public class ContextActivity extends AppCompatActivity {
         String message;
         if (write != null) {
             String error = NfcTags.write(tag, write);
-            message = error == null ? "'" + write.label + "'를 썼어요" : error;
+            message = error == null ? "'" + write.label + "' 쓰기 완료" : error;
             if (error == null) {
                 pendingWrite = null;
                 store.log("태그 쓰기: " + write.uri() + " (" + NfcTags.uid(tag) + ")");
@@ -404,11 +404,11 @@ public class ContextActivity extends AppCompatActivity {
         } else if (pendingRegister) {
             store.registerTag(NfcTags.uid(tag), TagRole.DESK);
             pendingRegister = false;
-            message = "고유번호 " + NfcTags.uid(tag) + " 를 책상 태그로 등록했어요";
+            message = "고유번호 " + NfcTags.uid(tag) + " 책상 태그 등록 완료";
         } else {
             TagRole role = NfcTags.roleOf(tag, store);
             if (role == null) {
-                message = "모르는 태그예요 (" + NfcTags.uid(tag) + "). 위 버튼으로 쓰거나 등록해 주세요";
+                message = "등록 안 된 태그 (" + NfcTags.uid(tag) + "). 위 버튼으로 쓰기 또는 등록";
             } else {
                 ContextEngine.onTag(this, role);
                 message = role.label + " → " + store.mode().label;
@@ -424,7 +424,7 @@ public class ContextActivity extends AppCompatActivity {
 
     private void buildSimulateSection() {
         heading("가상 이벤트로 시험하기");
-        caption("비콘·태그 없이 하루 흐름을 눌러 볼 수 있어요");
+        caption("비콘·태그 없이 하루 흐름 시험");
         ChipGroup chips = new ChipGroup(this);
         addSim(chips, "① 집 밖 (비콘 끊김)", () -> ContextEngine.onBeacon(this, Place.HOME_DOOR, false));
         addSim(chips, "② 책상 태그 (업무 시작)", () -> ContextEngine.onTag(this, TagRole.DESK));
@@ -470,7 +470,7 @@ public class ContextActivity extends AppCompatActivity {
                 ? new SimpleDateFormat("HH:mm", Locale.KOREA).format(new Date(store.modeSince())) + "부터" : "";
         modeText.setText(mode.label + "  " + since);
         List<String> lines = store.log();
-        logText.setText(lines.isEmpty() ? "아직 기록이 없어요" : String.join("\n", lines));
+        logText.setText(lines.isEmpty() ? "기록 없음" : String.join("\n", lines));
         renderBeacon();
     }
 

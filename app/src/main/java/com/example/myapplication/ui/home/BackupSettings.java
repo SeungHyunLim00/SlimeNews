@@ -3,7 +3,6 @@ package com.example.myapplication.ui.home;
 import android.app.Activity;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.example.myapplication.R;
 import com.example.myapplication.backup.BackupStore;
@@ -93,7 +92,7 @@ class BackupSettings {
         }
         new MaterialAlertDialogBuilder(activity)
                 .setTitle("백업 파일")
-                .setMessage(store.fileName() + "\n\n그만 써도 파일은 지워지지 않아요.")
+                .setMessage(store.fileName() + "\n\n그만 써도 파일은 유지")
                 .setNeutralButton("취소", null)
                 .setNegativeButton("그만 쓰기", (dialog, which) -> {
                     store.setFile(null, "");
@@ -105,24 +104,19 @@ class BackupSettings {
 
     private void onNotionClick() {
         if (!store.hasNotion()) {
-            connectNotion();
+            NotionConnectDialog.show(activity, backup);
             return;
         }
         new MaterialAlertDialogBuilder(activity)
                 .setTitle("노션")
-                .setMessage("'" + store.notionTitle() + "' 페이지에 백업해요.\n\n연결을 끊어도 노션에 만든 페이지는 그대로 남아요.")
+                .setMessage("'" + store.notionTitle() + "' 페이지에 백업 중\n\n연결을 끊어도 노션 페이지는 유지")
                 .setNeutralButton("취소", null)
                 .setNegativeButton("연결 끊기", (dialog, which) -> {
-                    store.disconnectNotion();
+                    store.forgetNotionLogin();
                     BackupWorker.schedule(activity);
                 })
-                .setPositiveButton("다시 연결", (dialog, which) -> connectNotion())
+                .setPositiveButton("다시 연결", (dialog, which) -> NotionConnectDialog.show(activity, backup))
                 .show();
-    }
-
-    private void connectNotion() {
-        NotionConnectDialog.show(activity, backup, () -> Toast.makeText(activity,
-                "노션을 연결했어요. '지금 백업'이나 자동 백업을 눌러 주세요.", Toast.LENGTH_LONG).show());
     }
 
     private void chooseDays() {
@@ -146,7 +140,7 @@ class BackupSettings {
 
     private void backupNow() {
         backupNowButton.setEnabled(false);
-        backupNowButton.setText("백업하는 중…");
+        backupNowButton.setText("백업 중");
         backup.backupNow(true, true, message -> {
             backupNowButton.setEnabled(true);
             backupNowButton.setText("지금 백업");

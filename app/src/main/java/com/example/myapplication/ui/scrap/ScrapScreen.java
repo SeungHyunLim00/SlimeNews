@@ -60,7 +60,7 @@ public class ScrapScreen {
         // 오른쪽 위: 공유 = 칠한 문장을 글로 보내기, 휴지통 = 버블(이 기사) 삭제
         shareItem = toolbar.getMenu().add(0, MENU_SHARE, 0, "공유").setIcon(R.drawable.ic_share);
         shareItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        toolbar.getMenu().add(0, MENU_DELETE, 1, "버블 삭제").setIcon(R.drawable.ic_delete)
+        toolbar.getMenu().add(0, MENU_DELETE, 1, "슬라임 삭제").setIcon(R.drawable.ic_delete)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == MENU_SHARE) share();
@@ -102,7 +102,7 @@ public class ScrapScreen {
             TextView empty = new TextView(c);
             empty.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
             empty.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
-            empty.setText("칠한 문장이 없어요");
+            empty.setText("칠한 문장 없음");
             add(empty, 12);
             return;
         }

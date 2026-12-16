@@ -23,6 +23,7 @@ import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
 import com.example.myapplication.context.Story;
 import com.example.myapplication.data.Article;
+import com.example.myapplication.ui.common.SlimeView;
 import com.example.myapplication.ui.common.Ui;
 import com.example.myapplication.viewmodel.NewsViewModel;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -83,12 +84,12 @@ public final class DigestDialog {
         // 머리말: 슬라임 + 제목 + ✕
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView slime = new ImageView(context);
+        SlimeView slime = new SlimeView(context);
         slime.setImageResource(slimeOf(mode));
         slime.setScaleType(ImageView.ScaleType.FIT_CENTER);
         slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(context, 72), Ui.dp(context, 56));
-        slp.setMarginEnd(Ui.dp(context, 12));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(context, 108), Ui.dp(context, 80));
+        slp.setMarginEnd(Ui.dp(context, 8));
         header.addView(slime, slp);
         LinearLayout titles = new LinearLayout(context);
         titles.setOrientation(LinearLayout.VERTICAL);

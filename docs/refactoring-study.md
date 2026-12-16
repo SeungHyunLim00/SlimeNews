@@ -66,7 +66,7 @@ WorkManager의 주기 작업은 15분보다 자주 돌 수 없다. 화면을 보
 [Omni-Notes](https://github.com/federicoiosue/Omni-Notes)는 백업을 화면에서 떼어 helper에 모아 둔다.
 
 - 글을 만드는 일(`ScrapExport`), 파일로 쓰는 일(`ArchiveExporter`), 공유창을 띄우는 일(`ShareSheet`)이 따로다.
-- `ScrapExport`, `BackupFile`, `NotionSync`는 안드로이드 클래스를 쓰지 않는다. 그래서 폰 없이 단위 테스트가 된다.
+- `ScrapExport`, `BackupFile`, `NotionSync`, `NotionText`는 안드로이드 클래스를 쓰지 않는다. 그래서 폰 없이 단위 테스트가 된다.
 
 ### 5. Material Components → 버블 지도
 

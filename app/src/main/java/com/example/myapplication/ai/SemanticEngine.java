@@ -194,7 +194,7 @@ public final class SemanticEngine implements AutoCloseable {
     @Nullable
     private <T> T call(Callable<T> task) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            throw new IllegalStateException("SemanticEngine 은 메인 스레드에서 부르면 안 돼요");
+            throw new IllegalStateException("SemanticEngine 은 메인 스레드에서 호출 금지");
         }
         if (executor.isShutdown()) return null;
         try {

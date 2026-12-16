@@ -131,7 +131,7 @@ public final class SentencePieceTokenizer {
                 r.skip(wire); // trainer_spec, normalizer_spec 등은 위에 적은 값으로 고정
             }
         }
-        if (pieceList.isEmpty()) throw new IOException("sentencepiece.model 에 조각이 없어요");
+        if (pieceList.isEmpty()) throw new IOException("sentencepiece.model 에 조각 없음");
         return new SentencePieceTokenizer(pieceList, scoreList, typeList);
     }
 
@@ -154,13 +154,13 @@ public final class SentencePieceTokenizer {
             long result = 0;
             int shift = 0;
             while (shift < 64) {
-                if (pos >= end) throw new IOException("protobuf varint 가 잘렸어요");
+                if (pos >= end) throw new IOException("protobuf varint 잘림");
                 byte b = data[pos++];
                 result |= (long) (b & 0x7F) << shift;
                 if ((b & 0x80) == 0) return result;
                 shift += 7;
             }
-            throw new IOException("protobuf varint 가 너무 길어요");
+            throw new IOException("protobuf varint 길이 초과");
         }
 
         String string() throws IOException {

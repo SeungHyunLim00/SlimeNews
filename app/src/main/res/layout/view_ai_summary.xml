@@ -14,9 +14,9 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
-        <ImageView
-            android:layout_width="44dp"
-            android:layout_height="36dp"
+        <com.example.myapplication.ui.common.SlimeView
+            android:layout_width="104dp"
+            android:layout_height="72dp"
             android:importantForAccessibility="no"
             android:src="@drawable/slime_thinking" />
 

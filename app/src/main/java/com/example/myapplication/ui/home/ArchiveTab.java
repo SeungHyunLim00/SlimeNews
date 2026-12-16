@@ -18,7 +18,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.myapplication.R;
-import com.example.myapplication.ai.AiEngineState;
 import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.ScrapGroup;
@@ -106,8 +105,8 @@ public class ArchiveTab {
         searchBox.setVisibility(visibility);
         exportButton.setVisibility(visibility);
         countText.setText("기사 " + groups.size() + "개 · 하이라이트 " + scraps.getHighlights().size() + "개");
-        AiEngineState ai = insights.getAiEngineState();
-        aiStatus.setText("요약: " + ai.label + " — " + ai.description + "\n" + insights.getSemanticStatus().label);
+        aiStatus.setText("요약 모델 : " + insights.getAiEngineState().label
+                + " / 연결 모델 : " + insights.getSemanticStatus().label);
         adapter.submitList(toRows(groups));
     }
 
@@ -127,9 +126,9 @@ public class ArchiveTab {
         }
         if (query.isEmpty()) {
             rows.add(new ArchiveRow.Interests(insights.getInsights().interestKeywords()));
-            rows.add(new ArchiveRow.Heading("최근 메모와 스크랩"));
+            rows.add(new ArchiveRow.Heading("최근 메모와 스크랩", true));
         } else {
-            rows.add(new ArchiveRow.Heading("검색 결과 " + found.size() + "개"));
+            rows.add(new ArchiveRow.Heading("검색 결과 " + found.size() + "개", false));
         }
         rows.addAll(found);
         return rows;
@@ -172,7 +171,7 @@ public class ArchiveTab {
             } else if (new BackupStore(activity).hasNotion()) {
                 saveToNotion();
             } else {
-                NotionConnectDialog.show(activity, backup, this::saveToNotion);
+                NotionConnectDialog.show(activity, backup);
             }
             return true;
         });
@@ -192,7 +191,7 @@ public class ArchiveTab {
 
     private void onFileReady(@Nullable File file) {
         if (file == null) {
-            Toast.makeText(activity, "파일을 만들지 못했어요. 저장 공간을 확인해 주세요.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, "파일 만들기 실패. 저장 공간 확인", Toast.LENGTH_LONG).show();
         } else {
             ShareSheet.markdownFile(activity, file);
         }
@@ -200,7 +199,7 @@ public class ArchiveTab {
 
     private void saveToNotion() {
         exportButton.setEnabled(false);
-        Toast.makeText(activity, "노션에 저장하는 중이에요…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(activity, "노션에 저장 중", Toast.LENGTH_SHORT).show();
         backup.backupNow(false, true, message -> {
             exportButton.setEnabled(true);
             if (root.isAttachedToWindow()) {

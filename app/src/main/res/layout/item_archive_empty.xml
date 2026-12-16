@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:paddingVertical="48dp">
 
-    <ImageView
+    <com.example.myapplication.ui.common.SlimeView
         android:layout_width="180dp"
         android:layout_height="128dp"
         android:importantForAccessibility="no"
@@ -19,7 +19,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:gravity="center"
-        android:text="아직 하이라이트가 없어요\n기사를 읽다가 마음에 드는 문장에 밑줄을 그어 보세요"
+        android:text="하이라이트 없음\n기사에서 문장을 길게 눌러 하이라이트 추가"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

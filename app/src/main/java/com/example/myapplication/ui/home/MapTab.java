@@ -111,7 +111,7 @@ public class MapTab {
         boolean debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         fpsText.setVisibility(debuggable ? View.VISIBLE : View.GONE);
         map.setOnHudChangeListener((fps, userAdjusted) -> {
-            fpsText.setText(fps + "fps · 버블 " + bubbleCount + "개");
+            fpsText.setText(fps + "fps · 슬라임 " + bubbleCount + "개");
             fitButton.setVisibility(userAdjusted ? View.VISIBLE : View.GONE);
         });
         fitButton.setOnClickListener(v -> map.fitAll());
@@ -134,7 +134,7 @@ public class MapTab {
         MapPeriod period = insights.getMapPeriod();
         title.setText(period == MapPeriod.TODAY ? "오늘의 뉴스 지도" : "이번 주 뉴스 지도");
         emptyNotice.setVisibility(nodes.isEmpty() ? View.VISIBLE : View.GONE);
-        emptyText.setText(period.label + " 버블이 없어요");
+        emptyText.setText(period.label + " 슬라임 없음");
 
         renderLegend(result.mapArticles());
         renderNewPill();

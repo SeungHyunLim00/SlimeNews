@@ -50,7 +50,7 @@
                 android:layout_height="36dp"
                 android:layout_marginStart="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="버블 삭제"
+                android:contentDescription="슬라임 삭제"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_delete"
