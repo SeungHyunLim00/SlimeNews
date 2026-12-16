@@ -43,7 +43,6 @@ public final class DigestDialog {
 
     /** 닫을 때 한마디 (AI 같지 않게) */
     public static final String CLOSE_NOTE = "괜찮아요, 못 본 소식은 최신 뉴스에 그대로 있어요.";
-    private static final String DONE_NOTE = "오늘 모아 둔 소식은 여기까지예요. 새 소식은 최신 뉴스에서 이어서 볼 수 있어요.";
 
     private final Context context;
     private final NewsViewModel vm;
@@ -138,15 +137,6 @@ public final class DigestDialog {
         panel.setOrientation(LinearLayout.VERTICAL);
         card.addView(panel);
 
-        TextView note = new TextView(context);
-        note.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        note.setTextColor(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        note.setGravity(Gravity.CENTER);
-        note.setText("닫아도 돼요. 기사는 최신 뉴스에 그대로 있어요.");
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.topMargin = Ui.dp(context, 10);
-        card.addView(note, nlp);
 
         FrameLayout frame = new FrameLayout(context);
         int margin = Ui.dp(context, 14);
@@ -233,7 +223,6 @@ public final class DigestDialog {
             handler.postDelayed(() -> {
                 store.dismissDigest();
                 dialog.dismiss();
-                Toast.makeText(context, DONE_NOTE, Toast.LENGTH_LONG).show();
             }, bubbles.animationMs() + 700);
         }
     }
@@ -298,12 +287,11 @@ public final class DigestDialog {
         Toast.makeText(context, CLOSE_NOTE, Toast.LENGTH_LONG).show();
     }
 
-    /** 기사를 보고 돌아왔는데 다 읽었으면: 마지막 버블이 터진 걸 보여 주고 끝 인사 */
+    /** 기사를 보고 돌아왔는데 다 읽었으면 이번 세션의 모은 소식을 닫는다 */
     public static void finishIfDone(Context context, NewsViewModel vm, ContextStore store) {
         if (justRead != null) return; // 팝업을 다시 띄워 마지막 버블을 터뜨린 뒤에 끝낸다
         if (!store.mode().digest || store.isDigestDismissed() || store.digest().isEmpty()) return;
         if (hasUnread(vm, store)) return;
         store.dismissDigest();
-        Toast.makeText(context, DONE_NOTE, Toast.LENGTH_LONG).show();
     }
 }
