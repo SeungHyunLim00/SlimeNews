@@ -2,8 +2,6 @@ package com.example.myapplication;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,34 +19,33 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.myapplication.backup.Backup;
 import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.backup.BackupWorker;
-import com.example.myapplication.context.ContextActivity;
+import com.example.myapplication.context.BeaconWatcher;
+import com.example.myapplication.context.BreakingWorker;
 import com.example.myapplication.context.ContextEngine;
 import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
 import com.example.myapplication.context.NfcTags;
-import com.example.myapplication.context.TagRole;
-import com.example.myapplication.context.BeaconWatcher;
-import com.example.myapplication.context.BreakingWorker;
 import com.example.myapplication.context.SessionWorker;
-import com.example.myapplication.ui.digest.DigestDialog;
-import com.example.myapplication.ui.home.SettingsTab;
+import com.example.myapplication.context.TagRole;
 import com.example.myapplication.data.Article;
-import com.example.myapplication.data.NewsViewModel;
-import com.example.myapplication.data.RefreshState;
+import com.example.myapplication.data.refresh.RefreshState;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.ui.home.ArchiveTab;
 import com.example.myapplication.ui.home.FeedTab;
 import com.example.myapplication.ui.home.MapTab;
+import com.example.myapplication.ui.home.SettingsTab;
 import com.example.myapplication.ui.reader.ReaderScreen;
 import com.example.myapplication.ui.scrap.ScrapScreen;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -92,9 +89,11 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     private static final String KEY_SCRAP = "scrap";
     private static final String KEY_READER = "reader";
     private static final String KEY_READER_FOCUS = "readerFocus";
-    private static final long CHECK_INTERVAL_MS = 60_000;
 
-    private NewsViewModel vm;
+    private ViewModelProvider models;
+    private NewsViewModel news;
+    private ScrapViewModel scraps;
+    private InsightsViewModel insights;
 
     private FrameLayout homeContent;
     private BottomNavigationView bottomNav;
@@ -123,16 +122,6 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Nullable
     private ReaderScreen readerScreen;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    /** 화면이 보이는 동안에만 1분마다 확인하고, 마지막 업데이트 후 5분이 지났으면 RSS 를 새로 받기 */
-    private final Runnable periodicRefresh = new Runnable() {
-        @Override
-        public void run() {
-            vm.refreshIfStale();
-            handler.postDelayed(this, CHECK_INTERVAL_MS);
-        }
-    };
-
     //뒤로 가기
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
         @Override
@@ -152,7 +141,10 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-        vm = new ViewModelProvider(this).get(NewsViewModel.class);
+        models = new ViewModelProvider(this);
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
 
         homeContent = findViewById(R.id.home_content);
         bottomNav = findViewById(R.id.bottom_nav);
@@ -161,16 +153,16 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         Ui.padForSystemBars(homeContent, true, false);
 
         // 세 탭과 '불러오는 중' 화면은 한 번만 만들고 보이기/숨기기만 바꾼다 (버블 배치 유지)
-        mapTab = new MapTab(homeContent, vm, this);
-        feedTab = new FeedTab(homeContent, vm, this);
-        archiveTab = new ArchiveTab(this, homeContent, vm, this);
+        mapTab = new MapTab(homeContent, models, this);
+        feedTab = new FeedTab(homeContent, models, this);
+        archiveTab = new ArchiveTab(this, homeContent, models, this);
         emptyView = LayoutInflater.from(this).inflate(R.layout.view_empty_news, homeContent, false);
-        emptyView.findViewById(R.id.empty_retry).setOnClickListener(v -> vm.refresh(true));
-        emptyView.findViewById(R.id.empty_demo).setOnClickListener(v -> vm.loadDemoArticles());
+        emptyView.findViewById(R.id.empty_retry).setOnClickListener(v -> news.refreshNow());
+        emptyView.findViewById(R.id.empty_demo).setOnClickListener(v -> news.loadDemoArticles());
         homeContent.addView(mapTab.getRoot());
         homeContent.addView(feedTab.getRoot());
         homeContent.addView(archiveTab.getRoot());
-        settingsTab = new SettingsTab(this, homeContent, vm,
+        settingsTab = new SettingsTab(this, homeContent, models,
                 () -> backupFilePicker.launch("SlimeNews_보관함.md"));
         homeContent.addView(settingsTab.getRoot());
         homeContent.addView(emptyView);
@@ -192,7 +184,9 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         getOnBackPressedDispatcher().addCallback(this, backCallback);
 
         // ViewModel 의 데이터가 바뀔 때마다 화면을 다시 그린다
-        vm.changes().observe(this, version -> render());
+        news.changes().observe(this, version -> render());
+        scraps.changes().observe(this, version -> render());
+        insights.changes().observe(this, version -> render());
 
         // 상황 모드(비콘·NFC)가 바뀌어도 다시 그린다 (근무 모드 잠금, 업무 중 소식)
         contextStore = new ContextStore(this);
@@ -328,11 +322,11 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         if (lockView != null) {
             // 휴식·퇴근 때 '그동안 소식'에 나올 버블(토픽) 수와 같은 계산. 기사 목록이 바뀔 때만 다시 셈다
-            String key = System.identityHashCode(vm.getArticles()) + "/" + contextStore.workStart();
+            String key = System.identityHashCode(news.getArticles()) + "/" + contextStore.workStart();
             if (!key.equals(lockCountKey)) {
                 lockCountKey = key;
                 View lock = lockView;
-                vm.countGatheredTopics(contextStore.workStart(), topics -> {
+                insights.countGatheredTopics(contextStore.workStart(), topics -> {
                     if (lockView != lock) return; // 그사이 잠금이 풀렸음
                     ((TextView) lock.findViewById(R.id.lock_count)).setText(topics > 0
                             ? "지금까지 토픽 " + topics + "개 모였어요" : "아직 모인 소식이 없어요");
@@ -343,14 +337,14 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
 
         // 속보 알림을 눌러 열린 기사
-        if (pendingArticleId != null && vm.article(pendingArticleId) != null && !locked) {
+        if (pendingArticleId != null && news.article(pendingArticleId) != null && !locked) {
             String id = pendingArticleId;
             pendingArticleId = null;
             openArticle(id);
             return;
         }
 
-        if (!mode.digest || !vm.isDatabaseLoaded()) return;
+        if (!mode.digest || !news.isLoaded()) return;
         // 세션이 열렸는데 모은 소식이 없으면 (예: 예전 버전에서 넘어옴) 만들어 달라고 한 번 요청
         if (!contextStore.hasDigestForSession() && !digestRequestedFor.equals(contextStore.sessionKey())) {
             digestRequestedFor = contextStore.sessionKey();
@@ -368,11 +362,11 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             root.postDelayed(this::watchDigestClosed, 500);
             return;
         }
-        DigestDialog.finishIfDone(this, vm, contextStore);
+        DigestDialog.finishIfDone(this, news, contextStore);
         if (reopenDigest || digestRequested) {
             reopenDigest = false;
             digestRequested = false;
-            if (DigestDialog.showIfNeeded(this, vm, contextStore, (digest, articleId) -> {
+            if (DigestDialog.showIfNeeded(this, news, contextStore, (digest, articleId) -> {
                 digestShowing = false;
                 parkedDigest = digest; // 기사를 닫으면 이 팝업으로 돌아온다
                 reopenDigest = true;   // (화면이 다시 만들어져 parkedDigest 가 없어졌으면 새 팝업으로)
@@ -407,7 +401,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     /** 스와이프 해서 모은 소식 삭제  **/
     private void watchDigestClosed() {
         if (!digestShowing) return;
-        if (contextStore.isDigestDismissed() || !DigestDialog.hasUnread(vm, contextStore)) {
+        if (contextStore.isDigestDismissed() || !DigestDialog.hasUnread(news, contextStore)) {
             digestShowing = false;
             render();
             return;
@@ -443,7 +437,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         if (title.isEmpty()) title = url; // 제목은 페이지가 열리면 채워진다
         intent.setAction(null); // 화면 회전 등으로 다시 처리하지 않도록
 
-        vm.importSharedPage(url, title, id -> {
+        news.importSharedPage(url, title, id -> {
             pendingShareId = id;
             render();
         });
@@ -461,12 +455,12 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Override
     protected void onStart() {
         super.onStart();
-        handler.post(periodicRefresh);
+        news.startAutoRefresh();
     }
 
     @Override
     protected void onStop() {
-        handler.removeCallbacks(periodicRefresh);
+        news.stopAutoRefresh();
         super.onStop();
     }
 
@@ -481,7 +475,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     private void render() {
         // 공유로 등록한 글이 목록에 나타나면 바로 원문을 연다
-        if (pendingShareId != null && vm.article(pendingShareId) != null) {
+        if (pendingShareId != null && news.article(pendingShareId) != null) {
             String id = pendingShareId;
             pendingShareId = null;
             openReader(id, null);
@@ -489,7 +483,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         restoreScreensIfNeeded();
         renderHome();
         if (scrapScreen != null) {
-            if (vm.article(scrapScreen.articleId) == null && vm.isDatabaseLoaded()) closeScrap();
+            if (news.article(scrapScreen.articleId) == null && news.isLoaded()) closeScrap();
             else scrapScreen.render();
         }
         if (readerScreen != null) readerScreen.render();
@@ -498,7 +492,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     }
 
     private void renderHome() {
-        boolean noArticles = vm.getArticles().isEmpty();
+        boolean noArticles = news.getArticles().isEmpty();
         boolean showEmpty = tab != R.id.tab_archive && tab != R.id.tab_settings && noArticles;
         emptyView.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
         mapTab.getRoot().setVisibility(!showEmpty && tab == R.id.tab_map ? View.VISIBLE : View.GONE);
@@ -507,8 +501,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         settingsTab.getRoot().setVisibility(tab == R.id.tab_settings ? View.VISIBLE : View.GONE);
 
         // 리스트 탭을 보면 '새 기사' 표시를 지운다
-        if (tab == R.id.tab_feed && vm.getUnseenNewCount() > 0) vm.clearUnseen();
-        int unseen = vm.getUnseenNewCount();
+        if (tab == R.id.tab_feed && news.getUnseenCount() > 0) news.clearUnseen();
+        int unseen = news.getUnseenCount();
         if (unseen > 0) {
             BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.tab_feed);
             badge.setNumber(unseen);
@@ -526,25 +520,25 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     /** 첫 실행(기사 0개): 불러오는 중 / 실패 시 다시 시도 + 오프라인 데모 */
     private void renderEmpty() {
-        RefreshState state = vm.getRefreshState();
+        RefreshState state = news.getRefreshState();
         boolean error = state.isError();
         emptyView.findViewById(R.id.empty_progress).setVisibility(error ? View.GONE : View.VISIBLE);
         emptyView.findViewById(R.id.empty_icon).setVisibility(error ? View.VISIBLE : View.GONE);
         emptyView.findViewById(R.id.empty_retry).setVisibility(error ? View.VISIBLE : View.GONE);
         emptyView.findViewById(R.id.empty_demo).setVisibility(error ? View.VISIBLE : View.GONE);
         ((TextView) emptyView.findViewById(R.id.empty_text))
-                .setText(error ? state.message : "언론사 RSS에서 최신 기사를 불러오는 중…");
+                .setText(error ? state.error() : "언론사 RSS에서 최신 기사를 불러오는 중…");
     }
 
     /** 화면 회전·앱 재시작 뒤에 열려 있던 스크랩/원문 화면을 다시 만든다 (기사 데이터가 준비되면) */
     private void restoreScreensIfNeeded() {
         if (scrapArticleId != null && scrapScreen == null) {
-            if (vm.article(scrapArticleId) != null) showScrap(scrapArticleId, false);
-            else if (vm.isDatabaseLoaded()) scrapArticleId = null;
+            if (news.article(scrapArticleId) != null) showScrap(scrapArticleId, false);
+            else if (news.isLoaded()) scrapArticleId = null;
         }
         if (readerArticleId != null && readerScreen == null) {
-            if (vm.article(readerArticleId) != null) showReader(readerArticleId, readerFocusId, false);
-            else if (vm.isDatabaseLoaded()) readerArticleId = null;
+            if (news.article(readerArticleId) != null) showReader(readerArticleId, readerFocusId, false);
+            else if (news.isLoaded()) readerArticleId = null;
         }
     }
 
@@ -552,8 +546,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     @Override
     public void openArticle(String articleId) {
-        if (!vm.highlightsFor(articleId).isEmpty()) {
-            vm.markRead(articleId);
+        if (!scraps.highlightsFor(articleId).isEmpty()) {
+            news.markRead(articleId);
             openScrap(articleId);
         } else {
             openReader(articleId, null);
@@ -562,7 +556,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     @Override
     public void openReader(String articleId, @Nullable Long focusHighlightId) {
-        vm.markRead(articleId);
+        news.markRead(articleId);
         showReader(articleId, focusHighlightId, true);
     }
 
@@ -579,25 +573,25 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     @Override
     public void confirmRemoveBubble(String articleId) {
-        Article article = vm.article(articleId);
+        Article article = news.article(articleId);
         if (article == null) return;
-        int count = vm.highlightsFor(articleId).size();
+        int count = scraps.highlightsFor(articleId).size();
         new MaterialAlertDialogBuilder(this)
                 .setTitle("버블을 지울까요?")
                 .setMessage(count > 0 ? "하이라이트 " + count + "개도 함께 지워져요." : article.title())
                 .setNegativeButton("취소", null)
                 .setPositiveButton("삭제", (d, w) -> {
-                    vm.removeFromMap(articleId);
+                    insights.removeBubble(articleId);
                     if (scrapScreen != null && scrapScreen.articleId.equals(articleId)) closeScrap();
                 })
                 .show();
     }
 
     private void showScrap(String articleId, boolean animate) {
-        if (vm.article(articleId) == null) return;
+        if (news.article(articleId) == null) return;
         if (scrapScreen != null) scrapContainer.removeAllViews();
         scrapArticleId = articleId;
-        scrapScreen = new ScrapScreen(scrapContainer, vm, this, articleId, this::closeScrap);
+        scrapScreen = new ScrapScreen(scrapContainer, models, this, articleId, this::closeScrap);
         scrapContainer.addView(scrapScreen.getRoot());
         scrapScreen.render();
         scrapContainer.setVisibility(View.VISIBLE);
@@ -624,7 +618,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     }
 
     private void showReader(String articleId, @Nullable Long focusId, boolean animate) {
-        Article article = vm.article(articleId);
+        Article article = news.article(articleId);
         if (article == null) return;
         // 다른 기사를 열면 WebView 를 새로 만든다
         if (readerScreen != null) {
@@ -633,7 +627,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         readerArticleId = articleId;
         readerFocusId = focusId;
-        readerScreen = new ReaderScreen(readerContainer, vm, this, article, focusId, this::closeReader);
+        readerScreen = new ReaderScreen(readerContainer, models, this, article, focusId, this::closeReader);
         readerContainer.addView(readerScreen.getRoot(), new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         readerContainer.setVisibility(View.VISIBLE);

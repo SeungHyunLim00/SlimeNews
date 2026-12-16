@@ -1,12 +1,12 @@
 package com.example.myapplication.data;
 
+import com.example.myapplication.data.local.ArticleEntity;
+
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * 오프라인 데모용 가상 기사 데이터입니다. 실제 사건·수치가 아닌 데모 문장이에요.
- * 실제 기사는 {@link com.example.myapplication.data.remote.RssNewsSource} 가 RSS 로 받아옵니다.
- */
+/** 인터넷 없이 둘러볼 때 쓰는 가짜 기사. 사건과 숫자 모두 지어낸 것이다. */
 public final class MockNews {
     private MockNews() {
     }
@@ -24,7 +24,32 @@ public final class MockNews {
         return Arrays.asList(words);
     }
 
-    public static List<Article> initial(long now) {
+    /** 가짜 기사를 DB에 넣을 수 있는 모양으로 바꾼다. 진짜 기사와 섞이지 않게 id 앞에 demo-를 붙인다. */
+    static List<ArticleEntity> entities(long now) {
+        List<Article> articles = new ArrayList<>(initial(now));
+        List<Article> incoming = incoming();
+        for (int i = 0; i < incoming.size(); i++) {
+            articles.add(incoming.get(i).withPublishedAt(now - (3 + i * 4) * MIN));
+        }
+        List<ArticleEntity> result = new ArrayList<>();
+        for (Article a : articles) {
+            ArticleEntity e = new ArticleEntity();
+            e.id = "demo-" + a.id();
+            e.category = a.category().name();
+            e.title = a.title();
+            e.shortTitle = a.shortTitle();
+            e.source = "데모";
+            e.publishedAt = a.publishedAt();
+            e.paragraphs = a.paragraphs();
+            e.keywords = a.keywords();
+            e.isDemo = true;
+            e.insertedAt = now;
+            result.add(e);
+        }
+        return result;
+    }
+
+    private static List<Article> initial(long now) {
         return Arrays.asList(
                 demo("a1", Category.TECH,
                         "메모리 업계, 차세대 HBM4 양산 앞당긴다… AI 반도체 경쟁 가열",
@@ -112,8 +137,8 @@ public final class MockNews {
                         "학습 데이터를 어떻게 보관하고 활용할지를 둘러싼 개인정보 논란도 계속되고 있다. 교육 당국은 데이터 보호 지침을 강화하겠다고 밝혔다."));
     }
 
-    /** 데모 모드에서 '방금 들어온' 기사로 쓰는 추가 기사 (publishedAt 은 불러올 때 덮어씀) */
-    public static List<Article> incoming() {
+    /** 방금 들어온 것처럼 보일 기사. 시각은 entities()에서 채운다. */
+    private static List<Article> incoming() {
         return Arrays.asList(
                 demo("n1", Category.TECH,
                         "AI칩 선두 기업, 분기 매출 또 사상 최대… \"AI 수요 꺾이지 않았다\"",

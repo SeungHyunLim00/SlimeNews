@@ -10,13 +10,15 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.lifecycle.ViewModelProvider;
+
 import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.backup.BackupWorker;
 import com.example.myapplication.context.BreakingWorker;
 import com.example.myapplication.context.ContextActivity;
 import com.example.myapplication.context.ContextStore;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.viewmodel.BackupViewModel;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -32,7 +34,7 @@ public class SettingsTab {
     private static final int[] BACKUP_DAYS = {1, 3, 7, 14, 30};
 
     private final Activity activity;
-    private final NewsViewModel vm;
+    private final BackupViewModel backupModel;
     /** 백업할 파일을 고르는 시스템 창 열기 (결과는 MainActivity 가 받아 BackupStore 에 저장한다) */
     private final Runnable pickBackupFile;
     private final BackupStore backup;
@@ -43,9 +45,9 @@ public class SettingsTab {
     private final MaterialButton backupNow;
     private final TextView backupResult;
 
-    public SettingsTab(Activity activity, ViewGroup parent, NewsViewModel vm, Runnable pickBackupFile) {
+    public SettingsTab(Activity activity, ViewGroup parent, ViewModelProvider models, Runnable pickBackupFile) {
         this.activity = activity;
-        this.vm = vm;
+        backupModel = models.get(BackupViewModel.class);
         this.pickBackupFile = pickBackupFile;
         Context c = parent.getContext();
         backup = new BackupStore(c);
@@ -195,7 +197,7 @@ public class SettingsTab {
     }
 
     private void connectNotion() {
-        NotionConnectDialog.show(activity, vm, () ->
+        NotionConnectDialog.show(activity, backupModel, () ->
                 Toast.makeText(activity, "노션을 연결했어요. '지금 백업'이나 자동 백업을 눌러 주세요.", Toast.LENGTH_LONG).show());
     }
 
@@ -219,7 +221,7 @@ public class SettingsTab {
     private void runBackup() {
         backupNow.setEnabled(false);
         backupNow.setText("백업하는 중…");
-        vm.backupNow(true, true, message -> {
+        backupModel.backupNow(true, true, message -> {
             backupNow.setEnabled(true);
             backupNow.setText("지금 백업");
             renderBackup();

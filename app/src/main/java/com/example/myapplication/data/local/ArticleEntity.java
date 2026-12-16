@@ -5,16 +5,14 @@ import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
+import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * articles 테이블의 한 줄.
- * 주의: 컬럼 순서·이름·NOT NULL 여부를 바꾸면 기존 DB 와 스키마가 달라지므로 마이그레이션이 필요하다.
- */
+/** articles 테이블의 한 줄. 화면에는 이 클래스 대신 {@link Article}로 바꿔서 넘긴다. */
 @Entity(tableName = "articles")
 public class ArticleEntity {
     @PrimaryKey
@@ -48,7 +46,8 @@ public class ArticleEntity {
     public long pinnedAt;
 
     public Article toDomain() {
+        // 예전 버전은 '정치', '일반기사' 같은 분류 태그까지 키워드로 저장해 두어서 읽을 때 걸러낸다.
         return new Article(id, Category.fromName(category), title, shortTitle, source, publishedAt,
-                paragraphs, keywords, url, isRead, isDemo, readAt, pinnedAt);
+                paragraphs, KeywordEngine.cleanKeywords(keywords), url, isRead, isDemo, readAt, pinnedAt);
     }
 }

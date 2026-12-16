@@ -13,8 +13,9 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
 import com.example.myapplication.data.Article;
-import com.example.myapplication.data.NewsRepository;
+import com.example.myapplication.data.NewsReader;
 import com.example.myapplication.data.local.NewsDatabase;
+import com.example.myapplication.data.refresh.NewsRefresher;
 import com.example.myapplication.data.remote.NewsFeeds;
 
 import java.util.List;
@@ -57,13 +58,13 @@ public class BreakingWorker extends Worker {
         if (!store.breakingAlerts() || store.mode() == ContextMode.WORK) return Result.success();
         if (store.breakingSentToday() >= MAX_PER_DAY) return Result.success();
         try {
-            NewsRepository.refreshNow(context);
+            NewsRefresher.refresh(context);
         } catch (Exception e) {
             Log.w(TAG, "refresh failed", e);
             return Result.success();
         }
         long now = System.currentTimeMillis();
-        List<Article> articles = SessionWorker.loadArticles(NewsDatabase.get(context).newsDao()); // 최신순
+        List<Article> articles = NewsReader.articles(NewsDatabase.get(context)); // 최신순
         for (Article a : articles) {
             if (now - a.publishedAt() > FRESH_MS) break;
             if (!DigestBuilder.isBreaking(a) || !NewsFeeds.isFeedSource(a.source())) continue;

@@ -7,19 +7,23 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.lifecycle.ViewModelProvider;
+
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
 import com.example.myapplication.data.Insights;
 import com.example.myapplication.data.MapPeriod;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.Ui;
 import com.example.myapplication.ui.map.GooMapView;
 import com.example.myapplication.ui.map.MapEdge;
 import com.example.myapplication.ui.map.MapNodeSpec;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
@@ -35,7 +39,9 @@ import java.util.TreeSet;
 public class MapTab {
 
     private final View root;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
     private final GooMapView map;
     private final View newPill;
     private final TextView newPillText;
@@ -51,9 +57,11 @@ public class MapTab {
     private String legendKey = "";
     private int bubbleCount = 0;
 
-    public MapTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+    public MapTab(ViewGroup parent, ViewModelProvider models, Navigator navigator) {
         Context context = parent.getContext();
-        this.vm = vm;
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
         root = LayoutInflater.from(context).inflate(R.layout.tab_map, parent, false);
         map = root.findViewById(R.id.goo_map);
         newPill = root.findViewById(R.id.new_pill);
@@ -68,10 +76,10 @@ public class MapTab {
 
         // 기간 필터 (오늘 / 이번 주)
         periodToggle = root.findViewById(R.id.map_period);
-        periodToggle.check(vm.getMapPeriod() == MapPeriod.TODAY ? R.id.period_today : R.id.period_week);
+        periodToggle.check(insights.getMapPeriod() == MapPeriod.TODAY ? R.id.period_today : R.id.period_week);
         periodToggle.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
-            vm.setMapPeriod(checkedId == R.id.period_today ? MapPeriod.TODAY : MapPeriod.WEEK);
+            insights.setMapPeriod(checkedId == R.id.period_today ? MapPeriod.TODAY : MapPeriod.WEEK);
         });
         debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
 
@@ -84,8 +92,8 @@ public class MapTab {
         // 수정 모드: 버블이 멈추고, 겹쳐 놓으면 묶고(저장) 묶은 버블에게서 떼어 놓으면 푼다. 탭하면 제목 편집
         editButton = root.findViewById(R.id.map_edit);
         editButton.setOnClickListener(v -> setEditMode(!map.isEditMode()));
-        map.setOnNodeDropListener(vm::linkBubbles);
-        map.setOnNodeDetachListener(vm::unlinkPair);
+        map.setOnNodeDropListener(insights::linkBubbles);
+        map.setOnNodeDetachListener(insights::unlinkBubbles);
         // FPS 는 0.5초마다 바뀌므로 이 작은 표시만 따로 갱신한다
         map.setOnHudChangeListener((fps, userAdjusted) -> {
             if (debuggable) {
@@ -103,15 +111,15 @@ public class MapTab {
     }
 
     public void render() {
-        Insights insights = vm.getInsights();
-        Map<String, Integer> counts = vm.highlightCounts();
+        Insights result = insights.getInsights();
+        Map<String, Integer> counts = scraps.highlightCounts();
 
         List<MapNodeSpec> nodes = new ArrayList<>();
-        for (Article a : insights.mapArticles()) {
+        for (Article a : result.mapArticles()) {
             Integer c = counts.get(a.id());
             int count = c == null ? 0 : c;
             boolean pinnedOnly = count == 0; // 밑줄 없이 '버블에 추가'만 한 기사
-            String label = insights.mapLabels().get(a.id());
+            String label = result.mapLabels().get(a.id());
             nodes.add(new MapNodeSpec(
                     a.id(),
                     label != null ? label : a.shortTitle(),
@@ -123,24 +131,24 @@ public class MapTab {
                     pinnedOnly));
         }
         List<MapEdge> edges = new ArrayList<>();
-        for (Relation r : insights.mapRelations()) {
+        for (Relation r : result.mapRelations()) {
             edges.add(new MapEdge(r.a(), r.b(), r.strength())); // 사용자가 묶은 쌍은 strength 4 (가장 단단히)
         }
         bubbleCount = nodes.size();
         map.setData(nodes, edges);
 
-        MapPeriod period = vm.getMapPeriod();
+        MapPeriod period = insights.getMapPeriod();
         title.setText(period == MapPeriod.TODAY ? "오늘의 뉴스 지도" : "이번 주 뉴스 지도");
         emptyNotice.setVisibility(nodes.isEmpty() ? View.VISIBLE : View.GONE);
         emptyText.setText(period.label + " 버블이 없어요");
 
-        int unseen = vm.getUnseenNewCount();
+        int unseen = news.getUnseenCount();
         newPillText.setText("새 기사 " + unseen + "건 도착 · 보기");
         setPillVisible(unseen > 0);
 
         // 범례: 지도에 있는 분야만 (순서는 enum 순서)
         Set<Category> categories = new TreeSet<>();
-        for (Article a : insights.mapArticles()) categories.add(a.category());
+        for (Article a : result.mapArticles()) categories.add(a.category());
         String key = categories.toString();
         if (!key.equals(legendKey)) {
             legendKey = key;
@@ -151,10 +159,10 @@ public class MapTab {
 
     /** 수정 모드에서 버블을 탭하면: 기사 제목과 버블 제목을 직접 고친다 */
     private void editTitles(String articleId) {
-        Article article = vm.article(articleId);
+        Article article = news.article(articleId);
         if (article == null) return;
         Context c = root.getContext();
-        String currentLabel = vm.getInsights().mapLabels().get(articleId);
+        String currentLabel = insights.getInsights().mapLabels().get(articleId);
         if (currentLabel == null) currentLabel = article.shortTitle();
 
         android.widget.LinearLayout box = new android.widget.LinearLayout(c);
@@ -172,8 +180,8 @@ public class MapTab {
                 .setPositiveButton("저장", (d, w) -> {
                     String title = text(titleInput);
                     String label = text(labelInput);
-                    if (!title.isEmpty() && !title.equals(article.title())) vm.updateTitle(articleId, title);
-                    if (!label.isEmpty()) vm.setMapLabel(articleId, label);
+                    if (!title.isEmpty() && !title.equals(article.title())) news.updateTitle(articleId, title);
+                    if (!label.isEmpty()) insights.renameBubble(articleId, label);
                 })
                 .show();
     }

@@ -1,8 +1,8 @@
 package com.example.myapplication.ui.home;
 
 import android.animation.ObjectAnimator;
-import android.annotation.SuppressLint;
 import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -10,10 +10,12 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -22,20 +24,21 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.myapplication.R;
-import com.example.myapplication.data.Article;
-import com.example.myapplication.data.Category;
-import com.example.myapplication.data.NewsViewModel;
-import com.example.myapplication.data.RefreshState;
-import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.context.ContextEngine;
-import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
-import android.widget.LinearLayout;
+import com.example.myapplication.data.Article;
+import com.example.myapplication.data.Category;
+import com.example.myapplication.data.refresh.RefreshState;
+import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.util.Texts;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
@@ -54,7 +57,9 @@ public class FeedTab {
     }
 
     private final View root;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
     private final SwipeRefreshLayout refreshLayout;
     private final View header;
     private final View errorCard;
@@ -77,9 +82,11 @@ public class FeedTab {
     private Category filter = null;
     private String filterKey = "";
 
-    public FeedTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+    public FeedTab(ViewGroup parent, ViewModelProvider models, Navigator navigator) {
         Context context = parent.getContext();
-        this.vm = vm;
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
         root = LayoutInflater.from(context).inflate(R.layout.tab_feed, parent, false);
         refreshLayout = root.findViewById(R.id.feed_refresh);
         RecyclerView list = root.findViewById(R.id.feed_list);
@@ -99,7 +106,7 @@ public class FeedTab {
         this.navigator = navigator;
         digestCard.setOnClickListener(v -> navigator.showDigest());
         digestCard.setOnTouchListener(new SwipeRightToDismiss(contextStore::hideDigestCard));
-        header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
+        header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> news.refreshNow());
 
         // LIVE 점 깜빡임
         ObjectAnimator blink = ObjectAnimator.ofFloat(header.findViewById(R.id.live_dot), View.ALPHA, 0.25f, 1f);
@@ -111,7 +118,7 @@ public class FeedTab {
         articleAdapter = new ArticleAdapter(navigator);
         list.setAdapter(new ConcatAdapter(new HeaderAdapter(header), articleAdapter));
 
-        refreshLayout.setOnRefreshListener(() -> vm.refresh(true));
+        refreshLayout.setOnRefreshListener(() -> news.refreshNow());
     }
 
     public View getRoot() {
@@ -121,24 +128,24 @@ public class FeedTab {
     public void render() {
         // 다른 앱에서 공유로 직접 가져온 글은 최신 뉴스에 넣지 않는다 (보관함·버블 지도에만)
         List<Article> articles = new ArrayList<>();
-        for (Article a : vm.getArticles()) {
+        for (Article a : news.getArticles()) {
             if (a.url().isEmpty() || NewsFeeds.isFeedSource(a.source())) articles.add(a);
         }
-        RefreshState state = vm.getRefreshState();
-        refreshLayout.setRefreshing(state.isLoading() && state.userInitiated);
+        RefreshState state = news.getRefreshState();
+        refreshLayout.setRefreshing(state.isLoading() && state.byUser());
 
         errorCard.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
-        errorText.setText(state.message);
+        errorText.setText(state.error());
 
         renderContext();
         renderFilters(articles);
         renderSources(articles);
         renderRecommendations();
 
-        Map<String, Integer> counts = vm.highlightCounts();
+        Map<String, Integer> counts = scraps.highlightCounts();
         // 내 관심 키워드(최대 8개, 소문자 → 보여 줄 단어). 기사 키워드와 정확히 같을 때만 표시한다
         Map<String, String> interests = new java.util.HashMap<>();
-        for (com.example.myapplication.data.WeightedKeyword k : vm.getInsights().interestKeywords()) {
+        for (com.example.myapplication.data.WeightedKeyword k : insights.getInsights().interestKeywords()) {
             interests.put(k.word().toLowerCase(java.util.Locale.ROOT), k.word());
         }
         List<FeedItem> items = new ArrayList<>();
@@ -151,7 +158,7 @@ public class FeedTab {
                 interest = interests.get(kw.toLowerCase(java.util.Locale.ROOT));
                 if (interest != null) break;
             }
-            items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c, interest));
+            items.add(new FeedItem(a, news.isNew(a), c == null ? 0 : c, interest));
         }
         articleAdapter.submitList(items);
     }
@@ -171,7 +178,7 @@ public class FeedTab {
             contextText.setClickable(false);
         }
 
-        int left = DigestDialog.unpoppedCount(vm, contextStore);
+        int left = DigestDialog.unpoppedCount(news, contextStore);
         boolean show = left > 0 && !contextStore.isDigestCardHidden();
         String key = show ? contextStore.sessionKey() + "/" + left : "";
         if (key.equals(digestKey)) return;
@@ -285,13 +292,13 @@ public class FeedTab {
     /** 맨 위 '나를 위한 추천' 3개. 추천이 바뀔 때만 다시 만든다 (가로 스크롤 위치 유지) */
     private void renderRecommendations() {
         StringBuilder key = new StringBuilder();
-        for (com.example.myapplication.data.Recommendation r : vm.getInsights().recommendations()) {
+        for (com.example.myapplication.data.Recommendation r : insights.getInsights().recommendations()) {
             key.append(r.article().id()).append(Math.round(r.score() * 100)).append(r.matchedKeywords()).append('|');
         }
         if (key.toString().equals(recoKey)) return;
         recoKey = key.toString();
         recoBox.removeAllViews();
-        View section = RecommendationViews.section(recoBox, vm, navigator, 3);
+        View section = RecommendationViews.section(recoBox, insights.getInsights(), navigator, 3);
         recoBox.setVisibility(section == null ? View.GONE : View.VISIBLE);
         if (section != null) recoBox.addView(section);
     }

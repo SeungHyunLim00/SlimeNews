@@ -16,8 +16,8 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.example.myapplication.R;
 import com.example.myapplication.backup.BackupWorker;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.viewmodel.BackupViewModel;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /** 노션 연결 창. 토큰과 페이지가 맞는지 확인된 뒤에만 닫힌다 */
@@ -27,7 +27,7 @@ final class NotionConnectDialog {
 
     private static final String TOKENS_URL = "https://www.notion.so/developers/tokens";
 
-    static void show(Activity activity, NewsViewModel vm, Runnable onConnected) {
+    static void show(Activity activity, BackupViewModel backup, Runnable onConnected) {
         Context c = activity;
         View view = LayoutInflater.from(c).inflate(R.layout.dialog_notion, null, false);
         TextView token = view.findViewById(R.id.notion_token);
@@ -56,7 +56,7 @@ final class NotionConnectDialog {
                 return;
             }
             connect.setEnabled(false);
-            vm.connectNotion(t, page.getText().toString(), error -> {
+            backup.connectNotion(t, page.getText().toString(), error -> {
                 if (activity.isDestroyed()) return;
                 connect.setEnabled(true);
                 if (error != null) {

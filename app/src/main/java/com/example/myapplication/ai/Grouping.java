@@ -19,6 +19,8 @@ public final class Grouping {
     }
 
     public static final int STRONG = 3;
+    /** 한 그룹에 넣는 기사 수. 더 많으면 버블이 한 덩어리로 뭉개져 읽기 어렵다. */
+    public static final int MAX_GROUP = 6;
 
     /** 연결 하나 (strength: 1~3 = AI, userStrength 이상 = 사용자가 직접 묶음) */
     public record Link(String a, String b, int strength) {

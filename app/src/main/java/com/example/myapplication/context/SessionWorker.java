@@ -4,32 +4,25 @@ import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
-import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.ai.KoreanNouns;
-import com.example.myapplication.data.local.MapLabelEntity;
 import com.example.myapplication.data.Article;
-import com.example.myapplication.data.NewsRepository;
-import com.example.myapplication.data.local.ArticleEntity;
-import com.example.myapplication.data.local.NewsDao;
+import com.example.myapplication.data.NewsReader;
 import com.example.myapplication.data.local.NewsDatabase;
+import com.example.myapplication.data.refresh.NewsRefresher;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
 import java.util.List;
-import java.util.Set;
 
 /**
- * 세션이 열리면 (출근길·휴식·퇴근길): 최신 뉴스를 받아 '모은 소식'을 고르고, 출근길·퇴근길이면 알림.
- * 비콘이 앱이 꺼진 상태에서 감지돼도 끝까지 하도록 WorkManager 로 돌린다.
+ * 출근길, 휴식, 퇴근길이 시작되면 그동안 쌓인 소식을 골라 저장하고 알림을 띄운다.
+ *
+ * <p>현관 비콘은 앱이 꺼져 있을 때도 잡힌다. 그때도 끝까지 돌아야 해서 WorkManager를 쓴다.
  */
 public class SessionWorker extends Worker {
 
@@ -59,59 +52,50 @@ public class SessionWorker extends Worker {
         if (!mode.digest) return Result.success();
         String session = store.sessionKey();
 
-        // 1) 최신 뉴스 받기 (실패해도 가지고 있는 기사로)
+        // 인터넷이 안 되면 갖고 있던 기사로 만든다.
         try {
-            NewsRepository.refreshNow(context);
+            NewsRefresher.refresh(context);
         } catch (Exception e) {
             Log.w(TAG, "refresh failed", e);
         }
-        if (!session.equals(store.sessionKey())) return Result.success(); // 그사이 세션이 바뀜
+        if (!session.equals(store.sessionKey())) {
+            return Result.success(); // 받는 사이 다른 세션으로 넘어갔다
+        }
 
-        // 2) 모은 소식 고르기
-        long from;
-        long to = System.currentTimeMillis();
-        if (mode == ContextMode.COMMUTE_IN) {
-            from = store.homeSince();
-        } else {
-            from = store.workStart();
-            if (mode == ContextMode.COMMUTE_OUT && store.workEnd() > from) to = store.workEnd();
-        }
-        NewsDao dao = NewsDatabase.get(context).newsDao();
-        List<Article> articles = loadArticles(dao);
-        Map<String, String> fixedLabels = new HashMap<>();
-        for (MapLabelEntity e : dao.allMapLabels()) fixedLabels.put(e.articleId, e.label);
-        KoreanNouns nouns = null;
-        try {
-            nouns = new KoreanNouns(); // 버블 지도와 같은 형태소 분석 (사전을 읽느라 1~2초)
-        } catch (Throwable t) {
-            Log.w(TAG, "KOMORAN load failed", t);
-        }
-        List<Story> stories = DigestBuilder.build(articles, interestWords(dao, articles), from, to, nouns, fixedLabels);
+        NewsDatabase database = NewsDatabase.get(context);
+        List<Article> articles = NewsReader.articles(database);
+        List<Story> stories = DigestBuilder.build(articles,
+                DigestBuilder.interestWords(articles, NewsReader.highlights(database)),
+                startOf(mode, store), endOf(mode, store), loadNouns(), NewsReader.bubbleLabels(database));
         store.saveDigest(stories);
         int count = DigestBuilder.articleCount(stories);
         store.log(mode.digestTitle() + " " + count + "건 준비");
 
-        // 3) 알림 (출근길·퇴근길만). 0개여도 보낸다: 퇴근 태그의 "정리하고 있어요…" 알림을 끝맺어야 하므로
-        if (mode.notify) Notifier.session(context, mode, count, DigestBuilder.breakingCount(stories));
+        // 0건이어도 알린다. 안 그러면 태그를 댔을 때 띄운 "정리하고 있어요…" 알림이 그대로 남는다.
+        if (mode.notify) {
+            Notifier.session(context, mode, count, DigestBuilder.breakingCount(stories));
+        }
         return Result.success();
     }
 
-    /** DB 의 모든 기사 (최신순). 화면(레포지터리)과 같게 예전 분류 태그는 걸러서, 잠금 화면과 같은 토픽이 나오게 한다 */
-    static List<Article> loadArticles(NewsDao dao) {
-        List<Article> list = new ArrayList<>();
-        for (ArticleEntity e : dao.allArticles()) {
-            Article a = e.toDomain();
-            list.add(a.withKeywords(KeywordEngine.cleanKeywords(a.keywords())));
-        }
-        list.sort(Comparator.comparingLong(Article::publishedAt).reversed());
-        return list;
+    /** 출근길에는 어젯밤 집에 들어온 뒤부터, 휴식과 퇴근길에는 일을 시작한 뒤부터 모은다. */
+    private static long startOf(ContextMode mode, ContextStore store) {
+        return mode == ContextMode.COMMUTE_IN ? store.homeSince() : store.workStart();
     }
 
-    /** 내 관심 키워드: 하이라이트한 기사들의 키워드 + 제목 단어 */
-    static Set<String> interestWords(NewsDao dao, List<Article> articles) {
-        Set<String> ids = new HashSet<>(dao.highlightedArticleIds());
-        List<Article> highlighted = new ArrayList<>();
-        for (Article a : articles) if (ids.contains(a.id())) highlighted.add(a);
-        return DigestBuilder.interestWords(highlighted);
+    private static long endOf(ContextMode mode, ContextStore store) {
+        boolean workEnded = mode == ContextMode.COMMUTE_OUT && store.workEnd() > store.workStart();
+        return workEnded ? store.workEnd() : System.currentTimeMillis();
+    }
+
+    /** 형태소 분석기. 사전을 읽느라 1~2초 걸린다. 못 읽으면 null이고, 그때는 띄어쓰기로만 나눈다. */
+    @Nullable
+    private static KoreanNouns loadNouns() {
+        try {
+            return new KoreanNouns();
+        } catch (Throwable t) {
+            Log.w(TAG, "KOMORAN load failed", t);
+            return null;
+        }
     }
 }

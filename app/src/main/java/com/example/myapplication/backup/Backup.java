@@ -6,16 +6,9 @@ import android.util.Log;
 
 import androidx.annotation.WorkerThread;
 
-import com.example.myapplication.data.Article;
-import com.example.myapplication.data.Highlight;
+import com.example.myapplication.data.NewsReader;
 import com.example.myapplication.data.ScrapExport;
-import com.example.myapplication.data.ScrapGroup;
-import com.example.myapplication.data.ScrapSummary;
-import com.example.myapplication.data.local.ArticleEntity;
-import com.example.myapplication.data.local.HighlightEntity;
-import com.example.myapplication.data.local.NewsDao;
 import com.example.myapplication.data.local.NewsDatabase;
-import com.example.myapplication.data.local.SummaryEntity;
 import com.example.myapplication.util.Texts;
 
 import java.io.ByteArrayOutputStream;
@@ -29,9 +22,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 보관함 백업 실행: 정해 둔 .md 파일과 노션에 바뀐 것만 반영한다.
@@ -57,7 +48,7 @@ public final class Backup {
     public static Result run(Context context, boolean toFile, boolean toNotion) {
         synchronized (LOCK) {
             BackupStore store = new BackupStore(context);
-            List<ScrapExport.Entry> entries = load(NewsDatabase.get(context).newsDao());
+            List<ScrapExport.Entry> entries = NewsReader.scraps(NewsDatabase.get(context));
             Result result;
             if (entries.isEmpty()) {
                 result = new Result("아직 하이라이트가 없어요", false, false);
@@ -82,21 +73,6 @@ public final class Backup {
             store.setResult(result.message());
             return result;
         }
-    }
-
-    private static List<ScrapExport.Entry> load(NewsDao dao) {
-        Map<String, Article> articles = new HashMap<>();
-        for (ArticleEntity e : dao.allArticles()) articles.put(e.id, e.toDomain());
-        Map<String, ScrapSummary> summaries = new HashMap<>();
-        for (SummaryEntity e : dao.allSummaries()) summaries.put(e.articleId, e.toDomain());
-        List<Highlight> highlights = new ArrayList<>();
-        for (HighlightEntity e : dao.allHighlights()) highlights.add(e.toDomain());
-
-        List<ScrapExport.Entry> entries = new ArrayList<>();
-        for (ScrapGroup g : ScrapGroup.of(highlights, articles::get)) {
-            entries.add(new ScrapExport.Entry(g.article(), g.highlights(), summaries.get(g.article().id())));
-        }
-        return entries;
     }
 
     private static List<BackupItem> items(List<ScrapExport.Entry> entries) {

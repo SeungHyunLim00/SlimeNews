@@ -285,7 +285,7 @@ public record Insights(
      * 형태소 분석 결과(제목의 핵심 단어, 중요한 순)가 있으면 그것으로, 아직 없으면 TF-IDF,
      * 그것도 안 되면 제목 앞부분을 자른다.
      */
-    static String labelFor(Article a, @Nullable ArticleSemantics semantics, CorpusIndex index) {
+    public static String labelFor(Article a, @Nullable ArticleSemantics semantics, CorpusIndex index) {
         if (semantics != null && !semantics.titleKeywords().isEmpty()) {
             String label = KeywordEngine.shortLabel(words(semantics.titleKeywords()));
             if (label != null) return label;

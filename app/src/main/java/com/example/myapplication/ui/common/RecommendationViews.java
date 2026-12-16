@@ -14,7 +14,6 @@ import android.widget.TextView;
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Insights;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.Recommendation;
 import com.example.myapplication.ui.Navigator;
 import com.google.android.material.chip.ChipGroup;
@@ -34,8 +33,7 @@ public final class RecommendationViews {
     private static final String KEY_COLLAPSED = "reco_collapsed";
 
     /** 제목(누르면 접기/펼치기) + 가로로 넘기는 추천 카드들. 추천이 없으면 null */
-    public static View section(ViewGroup parent, NewsViewModel vm, Navigator navigator, int limit) {
-        Insights insights = vm.getInsights();
+    public static View section(ViewGroup parent, Insights insights, Navigator navigator, int limit) {
         List<Recommendation> recs = insights.recommendations();
         if (recs.isEmpty()) return null;
         Context c = parent.getContext();

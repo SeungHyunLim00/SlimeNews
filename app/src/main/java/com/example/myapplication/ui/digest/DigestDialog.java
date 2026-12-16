@@ -21,8 +21,8 @@ import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
 import com.example.myapplication.context.Story;
 import com.example.myapplication.data.Article;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.viewmodel.NewsViewModel;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.util.List;
@@ -44,7 +44,7 @@ public final class DigestDialog {
     }
 
     private final Context context;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
     private final ContextStore store;
     private final Host host;
     private final Dialog dialog;
@@ -59,9 +59,9 @@ public final class DigestDialog {
     @androidx.annotation.Nullable
     private static String justRead;
 
-    private DigestDialog(Context context, NewsViewModel vm, ContextStore store, Host host) {
+    private DigestDialog(Context context, NewsViewModel news, ContextStore store, Host host) {
         this.context = context;
-        this.vm = vm;
+        this.news = news;
         this.store = store;
         this.host = host;
         this.stories = store.digest();
@@ -123,7 +123,7 @@ public final class DigestDialog {
         Set<String> read = readIds();
         for (Story s : stories) {
             boolean justReadHere = justRead != null && s.articleIds().contains(justRead);
-            boolean popped = isPopped(s, read, vm) && !justReadHere;
+            boolean popped = isPopped(s, read, news) && !justReadHere;
             // 방금 읽고 돌아온 기사는 아직 버블에 남겨 두었다가, 팝업이 뜬 뒤 터뜨린다
             bubbles.addBubble(s.label(), popped ? 0 : s.articleIds().size(), s.breaking());
         }
@@ -154,34 +154,34 @@ public final class DigestDialog {
     }
 
     /** 지금 세션에 띄울 소식이 남아 있으면 팝업을 띄운다. 띄웠으면 true */
-    public static boolean showIfNeeded(Context context, NewsViewModel vm, ContextStore store, Host host) {
+    public static boolean showIfNeeded(Context context, NewsViewModel news, ContextStore store, Host host) {
         // 마지막 기사를 읽고 돌아온 경우에도 한 번 띄워서 마지막 버블이 터지는 걸 보여 준다
         boolean lastPop = justRead != null && store.mode().digest && !store.isDigestDismissed();
-        if (!hasUnread(vm, store) && !lastPop) return false;
-        DigestDialog d = new DigestDialog(context, vm, store, host);
+        if (!hasUnread(news, store) && !lastPop) return false;
+        DigestDialog d = new DigestDialog(context, news, store, host);
         d.dialog.show();
         d.handler.postDelayed(d::popJustRead, 450);
         return true;
     }
 
     /** 팝업을 띄울 게 남아 있는지 (✕ 로 닫았으면 false) */
-    public static boolean hasUnread(NewsViewModel vm, ContextStore store) {
-        return !store.isDigestDismissed() && hasUnpopped(vm, store);
+    public static boolean hasUnread(NewsViewModel news, ContextStore store) {
+        return !store.isDigestDismissed() && hasUnpopped(news, store);
     }
 
     /** 이번 세션에 아직 안 터진 버블(사건)이 있는지. ✕ 로 닫았는지는 보지 않는다 (리스트 탭 카드용) */
-    public static boolean hasUnpopped(NewsViewModel vm, ContextStore store) {
-        return unpoppedCount(vm, store) > 0;
+    public static boolean hasUnpopped(NewsViewModel news, ContextStore store) {
+        return unpoppedCount(news, store) > 0;
     }
 
     /** 아직 안 터진 버블 수 */
-    public static int unpoppedCount(NewsViewModel vm, ContextStore store) {
+    public static int unpoppedCount(NewsViewModel news, ContextStore store) {
         if (!store.mode().digest) return 0;
         List<Story> stories = store.digest();
         if (stories.isEmpty()) return 0;
-        Set<String> read = readIds(vm, store);
+        Set<String> read = readIds(news, store);
         int n = 0;
-        for (Story s : stories) if (!isPopped(s, read, vm)) n++;
+        for (Story s : stories) if (!isPopped(s, read, news)) n++;
         return n;
     }
 
@@ -189,22 +189,22 @@ public final class DigestDialog {
      * 사건의 기사를 하나라도 읽었으면 그 버블은 터진 것.
      * 기사가 모두 지워져 읽을 게 없어도 터진 것으로 본다 (하나만 지워진 건 아니다).
      */
-    private static boolean isPopped(Story s, Set<String> read, NewsViewModel vm) {
+    private static boolean isPopped(Story s, Set<String> read, NewsViewModel news) {
         boolean anyLeft = false;
         for (String id : s.articleIds()) {
             if (read.contains(id)) return true;
-            if (vm.article(id) != null) anyLeft = true;
+            if (news.article(id) != null) anyLeft = true;
         }
         return !anyLeft;
     }
 
     /** 팝업에서 읽은 기사 + 이번 세션에 리스트 등에서 읽은 기사 */
-    static Set<String> readIds(NewsViewModel vm, ContextStore store) {
+    static Set<String> readIds(NewsViewModel news, ContextStore store) {
         Set<String> read = store.digestRead();
         long since = store.modeSince();
         for (Story s : store.digest()) {
             for (String id : s.articleIds()) {
-                Article a = vm.article(id);
+                Article a = news.article(id);
                 if (a != null && a.isRead() && a.readAt() >= since) read.add(id);
             }
         }
@@ -212,13 +212,13 @@ public final class DigestDialog {
     }
 
     private Set<String> readIds() {
-        return readIds(vm, store);
+        return readIds(news, store);
     }
 
     private void updateProgress() {
         int popped = 0;
         Set<String> ids = readIds();
-        for (Story s : stories) if (isPopped(s, ids, vm)) popped++;
+        for (Story s : stories) if (isPopped(s, ids, news)) popped++;
         progressText.setText(popped + " / " + stories.size() + " 터뜨림");
         progress.setProgressCompat(popped, true);
     }
@@ -236,7 +236,7 @@ public final class DigestDialog {
             }
         }
         updateProgress();
-        if (!hasUnread(vm, store)) {
+        if (!hasUnread(news, store)) {
             // 다 터뜨렸으면 잠깐 보여 주고 끝 인사
             handler.postDelayed(() -> {
                 store.dismissDigest();
@@ -250,7 +250,7 @@ public final class DigestDialog {
         Set<String> read = readIds();
         List<String> unread = new java.util.ArrayList<>();
         for (String id : stories.get(index).articleIds()) {
-            if (!read.contains(id) && vm.article(id) != null) unread.add(id);
+            if (!read.contains(id) && news.article(id) != null) unread.add(id);
         }
         if (unread.size() == 1) readArticle(unread.get(0));
         else showStory(index);
@@ -268,7 +268,7 @@ public final class DigestDialog {
         panel.addView(head);
         Set<String> read = readIds();
         for (String id : story.articleIds()) {
-            Article a = vm.article(id);
+            Article a = news.article(id);
             if (a == null) continue;
             boolean done = read.contains(id);
             TextView row = new TextView(context);
@@ -321,10 +321,10 @@ public final class DigestDialog {
     }
 
     /** 기사를 보고 돌아왔는데 다 읽었으면 이번 세션의 모은 소식을 닫는다 */
-    public static void finishIfDone(Context context, NewsViewModel vm, ContextStore store) {
+    public static void finishIfDone(Context context, NewsViewModel news, ContextStore store) {
         if (justRead != null) return; // 팝업을 다시 띄워 마지막 버블을 터뜨린 뒤에 끝낸다
         if (!store.mode().digest || store.isDigestDismissed() || store.digest().isEmpty()) return;
-        if (hasUnread(vm, store)) return;
+        if (hasUnread(news, store)) return;
         store.dismissDigest();
     }
 }

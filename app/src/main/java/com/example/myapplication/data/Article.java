@@ -37,11 +37,6 @@ public record Article(
         return title + " " + String.join(" ", paragraphs);
     }
 
-    public Article withKeywords(List<String> newKeywords) {
-        return new Article(id, category, title, shortTitle, source, publishedAt, paragraphs, newKeywords,
-                url, isRead, isDemo, readAt, pinnedAt);
-    }
-
     public Article withPublishedAt(long time) {
         return new Article(id, category, title, shortTitle, source, time, paragraphs, keywords,
                 url, isRead, isDemo, readAt, pinnedAt);

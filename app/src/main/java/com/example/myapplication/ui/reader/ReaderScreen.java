@@ -23,16 +23,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.HighlightColor;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.ScrapWidgets;
 import com.example.myapplication.ui.common.Ui;
 import com.example.myapplication.util.ArticleUrls;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -63,7 +66,9 @@ public class ReaderScreen {
     private final Context context;
     /** 광고 가리기 (설정 탭에서 켜고 끔). 원문을 여는 순간의 설정을 쓴다 */
     private final boolean blockAds;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
     private final Navigator navigator;
     public final String articleId;
 
@@ -102,11 +107,13 @@ public class ReaderScreen {
     private View sheetView;
 
     @SuppressLint("SetJavaScriptEnabled") // 언론사 페이지 렌더링과 하이라이트 스크립트에 JS 필요
-    public ReaderScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, Article article,
+    public ReaderScreen(ViewGroup parent, ViewModelProvider models, Navigator navigator, Article article,
                         @Nullable Long focusHighlightId, Runnable onClose) {
         this.context = parent.getContext();
         this.blockAds = AdBlocker.isEnabled(context);
-        this.vm = vm;
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
         this.navigator = navigator;
         this.articleId = article.id();
         this.pendingFocus = focusHighlightId;
@@ -132,9 +139,9 @@ public class ReaderScreen {
         toolbar.getMenu().findItem(R.id.action_open_browser).setVisible(!article.isDemo());
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_pin) {
-                Article current = vm.article(articleId);
+                Article current = news.article(articleId);
                 boolean pin = current == null || current.pinnedAt() == 0L;
-                vm.setPinned(articleId, pin);
+                insights.setPinned(articleId, pin);
                 Snackbar.make(root, pin ? "메인 지도에 추가했어요" : "메인 지도에서 뺐어요", Snackbar.LENGTH_SHORT)
                         .setAnchorView(R.id.reader_bottom).show();
                 return true;
@@ -249,7 +256,7 @@ public class ReaderScreen {
                 if (landedUrl != null && !onArticlePage) return;
                 titleFixed = true;
                 toolbar.setTitle(title.trim());
-                vm.updateTitle(articleId, title.trim());
+                news.updateTitle(articleId, title.trim());
             }
         });
         ((ViewGroup) root.findViewById(R.id.reader_web_holder)).addView(webView,
@@ -282,7 +289,7 @@ public class ReaderScreen {
     /** 선택한 문장을 페이지 스크립트로 읽어 저장 */
     private void captureSelection() {
         if (!onArticlePage) return;
-        HighlightColor pen = vm.getPenColor();
+        HighlightColor pen = scraps.getPenColor();
         webView.evaluateJavascript(script + ";window.__slime.capture('" + pen.name() + "')", result -> {
             int tooLong = CapturedQuote.tooLongLength(result);
             if (tooLong > 0) {
@@ -293,13 +300,13 @@ public class ReaderScreen {
                 return;
             }
             CapturedQuote q = CapturedQuote.parse(result);
-            if (q != null) vm.addHighlight(articleId, q.text(), q.prefix(), q.suffix(), pen, q.mergedIds());
+            if (q != null) scraps.addHighlight(articleId, q.text(), q.prefix(), q.suffix(), pen, q.mergedIds());
         });
     }
 
     /** 저장된 하이라이트를 원문 페이지에 다시 칠한다 */
     private void sync() {
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
         lastSynced = highlights;
         JSONArray payload = new JSONArray();
         try {
@@ -361,7 +368,7 @@ public class ReaderScreen {
      */
     private void showMarkPopup(long highlightId, double top, double bottom, float x) {
         Highlight target = null;
-        for (Highlight h : vm.highlightsFor(articleId)) {
+        for (Highlight h : scraps.highlightsFor(articleId)) {
             if (h.id() == highlightId) target = h;
         }
         if (target == null) return;
@@ -390,7 +397,7 @@ public class ReaderScreen {
             dot.setBackground(bg);
             dot.setContentDescription(c.label + "으로 바꾸기");
             dot.setOnClickListener(v -> {
-                if (!selected) vm.setHighlightColor(highlightId, c);
+                if (!selected) scraps.setHighlightColor(highlightId, c);
                 popup.dismiss();
             });
             int size = Ui.dp(context, 24);
@@ -403,7 +410,7 @@ public class ReaderScreen {
         delete.setColorFilter(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
         delete.setContentDescription("하이라이트 삭제");
         delete.setOnClickListener(v -> {
-            vm.removeHighlight(highlightId);
+            scraps.removeHighlight(highlightId);
             popup.dismiss();
         });
         int iconSize = Ui.dp(context, 24);
@@ -442,7 +449,7 @@ public class ReaderScreen {
 
     /** 데이터(하이라이트 목록 등)가 바뀔 때마다 호출된다 */
     public void render() {
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
 
         // 저장·삭제로 목록이 바뀌면 다시 칠한다
         if (pageLoads > 0 && onArticlePage && !highlights.equals(lastSynced)) sync();
@@ -458,7 +465,7 @@ public class ReaderScreen {
     /** '메인에 추가' 버튼: 밑줄이 있는 기사는 이미 버블이라 숨긴다 */
     private void renderPinAction(boolean noHighlights) {
         android.view.MenuItem item = toolbar.getMenu().findItem(R.id.action_pin);
-        Article current = vm.article(articleId);
+        Article current = news.article(articleId);
         item.setVisible(noHighlights && current != null);
         if (current != null) item.setTitle(current.pinnedAt() > 0L ? "메인에서 빼기" : "메인에 추가");
     }
@@ -487,7 +494,7 @@ public class ReaderScreen {
 
     /** 형광펜 색 고르기 (선택된 색은 크게 + 테두리) */
     private void renderPens() {
-        HighlightColor current = vm.getPenColor();
+        HighlightColor current = scraps.getPenColor();
         penIcon.setColorFilter(current.color);
         pens.removeAllViews();
         int ring = Ui.withAlpha(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface), 0.7f);
@@ -499,7 +506,7 @@ public class ReaderScreen {
             dot.setBackground(bg);
             dot.setContentDescription(c.label + " 형광펜");
             dot.setOnClickListener(v -> {
-                vm.setPenColor(c);
+                scraps.setPenColor(c);
                 renderPens();
             });
             int size = Ui.dp(context, selected ? 30 : 24);
@@ -520,7 +527,7 @@ public class ReaderScreen {
             navigator.openScrap(articleId);
         });
         dialog.setContentView(sheetView);
-        renderSheet(vm.highlightsFor(articleId));
+        renderSheet(scraps.highlightsFor(articleId));
         dialog.show();
     }
 
@@ -536,7 +543,7 @@ public class ReaderScreen {
                         if (sheet != null) sheet.dismiss();
                         webView.evaluateJavascript("window.__slime && window.__slime.focus(" + h.id() + ")", null);
                     },
-                    () -> vm.removeHighlight(h.id()));
+                    () -> scraps.removeHighlight(h.id()));
             row.setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8));
             list.addView(row);
         }

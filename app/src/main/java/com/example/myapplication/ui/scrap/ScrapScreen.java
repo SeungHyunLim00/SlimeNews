@@ -8,15 +8,19 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.lifecycle.ViewModelProvider;
+
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.ScrapExport;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.ScrapWidgets;
 import com.example.myapplication.ui.common.ShareSheet;
 import com.example.myapplication.ui.common.Ui;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 
@@ -34,13 +38,17 @@ public class ScrapScreen {
 
     private final View root;
     private final LinearLayout content;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
     private final Navigator navigator;
     private final MenuItem shareItem;
     public final String articleId;
 
-    public ScrapScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, String articleId, Runnable onBack) {
-        this.vm = vm;
+    public ScrapScreen(ViewGroup parent, ViewModelProvider models, Navigator navigator, String articleId, Runnable onBack) {
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
         this.navigator = navigator;
         this.articleId = articleId;
         root = LayoutInflater.from(parent.getContext()).inflate(R.layout.screen_scrap, parent, false);
@@ -69,10 +77,10 @@ public class ScrapScreen {
     }
 
     public void render() {
-        Article article = vm.article(articleId);
+        Article article = news.article(articleId);
         if (article == null) return;
         Context c = content.getContext();
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
         shareItem.setVisible(!highlights.isEmpty());
         content.removeAllViews();
 
@@ -107,21 +115,21 @@ public class ScrapScreen {
         for (Highlight h : highlights) {
             quotes.addView(ScrapWidgets.highlightRow(quotes, h, false,
                     () -> navigator.openReader(articleId, h.id()),
-                    () -> vm.removeHighlight(h.id())));
+                    () -> scraps.removeHighlight(h.id())));
         }
         card.addView(quotes);
         add(card, 12);
 
-        add(ScrapWidgets.summaryBlock(content, vm.summaryOf(articleId), vm.isSummarizing(articleId)), 16);
+        add(ScrapWidgets.summaryBlock(content, insights.summaryOf(articleId), insights.isSummarizing(articleId)), 16);
     }
 
     /** 칠한 문장과 원문 링크, AI 요약을 메신저 등으로 보낸다 (기사 본문은 넣지 않는다) */
     private void share() {
-        Article article = vm.article(articleId);
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        Article article = news.article(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
         if (article == null || highlights.isEmpty()) return;
         String text = ScrapExport.shareText(
-                new ScrapExport.Entry(article, highlights, vm.summaryOf(articleId)), ZoneId.systemDefault());
+                new ScrapExport.Entry(article, highlights, insights.summaryOf(articleId)), ZoneId.systemDefault());
         ShareSheet.text(root.getContext(), article.title(), text);
     }
 

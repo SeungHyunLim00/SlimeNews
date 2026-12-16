@@ -8,11 +8,11 @@ import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.ai.KoreanNouns;
 import com.example.myapplication.ai.SemanticKeywords;
 import com.example.myapplication.data.Article;
+import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.Insights;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.data.WeightedKeyword;
 import com.example.myapplication.data.remote.NewsFeeds;
-import com.example.myapplication.ui.map.GooMapView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -92,7 +92,7 @@ public final class DigestBuilder {
         for (Article a : window) ids.add(a.id());
         List<Grouping.Link> links = new ArrayList<>();
         for (Relation r : relations) links.add(new Grouping.Link(r.a(), r.b(), r.strength()));
-        Grouping.Result groups = Grouping.group(ids, links, GooMapView.MAX_GROUP, Relation.USER);
+        Grouping.Result groups = Grouping.group(ids, links, Grouping.MAX_GROUP, Relation.USER);
 
         Map<String, Cluster> byGroup = new LinkedHashMap<>(); // 최신 기사가 있는 그룹부터
         for (Article a : window) {
@@ -158,11 +158,20 @@ public final class DigestBuilder {
         return a.title().contains("속보");
     }
 
-    /** 내 관심 키워드(소문자): 하이라이트한 기사들의 키워드 + 제목 단어. 워커와 잠금 화면이 같이 쓴다 */
-    public static Set<String> interestWords(List<Article> highlighted) {
+    /** 관심 있는 단어(소문자). 하이라이트한 기사의 키워드와 제목에서 모은다. */
+    public static Set<String> interestWords(List<Article> articles, List<Highlight> highlights) {
+        Set<String> highlightedIds = new HashSet<>();
+        for (Highlight h : highlights) {
+            highlightedIds.add(h.articleId());
+        }
         Set<String> words = new HashSet<>();
-        for (Article a : highlighted) {
-            for (String k : a.keywords()) words.add(k.toLowerCase(Locale.ROOT));
+        for (Article a : articles) {
+            if (!highlightedIds.contains(a.id())) {
+                continue;
+            }
+            for (String k : a.keywords()) {
+                words.add(k.toLowerCase(Locale.ROOT));
+            }
             words.addAll(KeywordEngine.tokenize(a.title()));
         }
         return words;

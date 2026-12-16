@@ -10,6 +10,12 @@ import androidx.room.TypeConverters;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
+/**
+ * 앱의 유일한 DB.
+ *
+ * <p>Entity의 컬럼을 하나라도 바꾸면 version을 올리고 아래에 Migration을 추가해야 한다. 빠뜨리면
+ * 이미 앱을 쓰던 사람은 켜자마자 앱이 죽는다.
+ */
 @Database(
         entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class,
                 MapLabelEntity.class},
@@ -18,7 +24,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @TypeConverters(Converters.class)
 public abstract class NewsDatabase extends RoomDatabase {
 
-    public abstract NewsDao newsDao();
+    public abstract ArticleDao articleDao();
+
+    public abstract ScrapDao scrapDao();
+
+    public abstract BubbleDao bubbleDao();
+
+    public abstract EmbeddingDao embeddingDao();
 
     private static volatile NewsDatabase instance;
 

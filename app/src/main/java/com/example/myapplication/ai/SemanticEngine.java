@@ -7,8 +7,8 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import com.example.myapplication.data.WeightedKeyword;
+import com.example.myapplication.data.local.EmbeddingDao;
 import com.example.myapplication.data.local.EmbeddingEntity;
-import com.example.myapplication.data.local.NewsDao;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +39,7 @@ public final class SemanticEngine implements AutoCloseable {
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final NewsDao dao;
+    private final EmbeddingDao dao;
     private volatile SemanticStatus status = SemanticStatus.LOADING;
 
     // ── 아래는 executor 스레드 전용 ──
@@ -54,7 +54,7 @@ public final class SemanticEngine implements AutoCloseable {
         }
     };
 
-    public SemanticEngine(Context context, NewsDao dao, StatusListener listener) {
+    public SemanticEngine(Context context, EmbeddingDao dao, StatusListener listener) {
         this.dao = dao;
         Context app = context.getApplicationContext();
         executor.execute(() -> {
@@ -79,7 +79,7 @@ public final class SemanticEngine implements AutoCloseable {
             } catch (Throwable t) {
                 Log.w(TAG, "EmbeddingGemma load failed, keywords only", t);
             }
-            dao.pruneEmbeddings(System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000);
+            dao.prune(System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000);
             status = embedder != null && nouns != null ? SemanticStatus.READY
                     : nouns != null ? SemanticStatus.NOUNS_ONLY : SemanticStatus.FAILED;
             listener.onStatusChanged(status);
@@ -176,7 +176,7 @@ public final class SemanticEngine implements AutoCloseable {
     private float[] vector(String key) throws Exception {
         float[] v = memoryCache.get(key);
         if (v != null) return v;
-        EmbeddingEntity saved = dao.embedding(key);
+        EmbeddingEntity saved = dao.load(key);
         if (saved != null) {
             v = Vectors.fromBytes(saved.vector);
         } else {
@@ -185,7 +185,7 @@ public final class SemanticEngine implements AutoCloseable {
             e.textKey = key;
             e.vector = Vectors.toBytes(v);
             e.createdAt = System.currentTimeMillis();
-            dao.putEmbedding(e);
+            dao.save(e);
         }
         memoryCache.put(key, v);
         return v;
