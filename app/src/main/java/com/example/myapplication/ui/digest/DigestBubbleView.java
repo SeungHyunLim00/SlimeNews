@@ -19,8 +19,8 @@ import java.util.Random;
 
 /**
  * '모은 소식' 팝업의 슬라임 버블들.
- * - 버블 하나 = 사건 하나 (키워드). 남은 기사가 많을수록 크다. 속보는 빨간 테두리.
- * - 기사를 하나 읽을 때마다 방울이 튀며 버블이 줄어들고, 다 읽으면 '퐁' 하고 터진다.
+ * - 버블 하나 = 사건 하나 (키워드). 기사가 많은 사건은 조금 더 크다. 속보는 빨간 테두리.
+ * - 그 사건의 기사를 하나라도 읽으면 방울이 튀며 버블이 '퐁' 하고 터진다.
  * - 버블들은 화면 안에서 천천히 떠다니며 서로 밀어낸다 (간단한 물리).
  */
 public class DigestBubbleView extends View {
@@ -61,7 +61,6 @@ public class DigestBubbleView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint badge = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Random random = new Random();
     private final float d; // density
     private long lastFrame = 0L;
@@ -79,10 +78,6 @@ public class DigestBubbleView extends View {
         text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setShadowLayer(3f, 0f, 1f, 0x40000000);
-        badge.setColor(0xFFFFFFFF);
-        badge.setTextSize(11 * getResources().getDisplayMetrics().scaledDensity);
-        badge.setTextAlign(Paint.Align.CENTER);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
     }
 
     public void setOnBubbleTapListener(@Nullable OnBubbleTapListener l) {
@@ -103,16 +98,15 @@ public class DigestBubbleView extends View {
         invalidate();
     }
 
-    /** 기사 하나를 읽었을 때: 방울이 튀고 버블이 줄어든다. 남은 게 없으면 터진다 */
+    /** 기사 하나를 읽었을 때: 방울이 튀며 버블이 터진다 */
     public void readOne(int index) {
         if (index < 0 || index >= bubbles.size()) return;
         Bubble b = bubbles.get(index);
         if (b.gone || b.popStart > 0) return;
-        b.remaining = Math.max(0, b.remaining - 1);
-        long now = System.currentTimeMillis();
-        burst(b, b.remaining == 0 ? 14 : 6);
-        if (b.remaining == 0) b.popStart = now;
-        else b.squishStart = now;
+        // 기사 하나만 읽어도 버블 전체가 터진다 (남은 기사가 있어도)
+        b.remaining = 0;
+        burst(b, 18);
+        b.popStart = System.currentTimeMillis();
         invalidate();
     }
 
@@ -132,7 +126,7 @@ public class DigestBubbleView extends View {
     }
 
     private float targetRadius(Bubble b) {
-        return (40f + 12f * Math.min(b.remaining, 3)) * d;
+        return (44f + 6f * Math.min(b.remaining, 3)) * d;
     }
 
     private void burst(Bubble b, int count) {
@@ -273,15 +267,6 @@ public class DigestBubbleView extends View {
             canvas.translate(b.x - layout.getWidth() / 2f, b.y - layout.getHeight() / 2f);
             layout.draw(canvas);
             canvas.restore();
-            // 남은 기사 수
-            if (b.popStart == 0) {
-                float bx = b.x + r * 0.68f;
-                float by = b.y - r * 0.68f;
-                fill.setColor(0xFF2B2B2B);
-                fill.setAlpha(200);
-                canvas.drawCircle(bx, by, 11f * d, fill);
-                canvas.drawText(String.valueOf(b.remaining), bx, by - (badge.ascent() + badge.descent()) / 2f, badge);
-            }
         }
 
         for (int i = drops.size() - 1; i >= 0; i--) {

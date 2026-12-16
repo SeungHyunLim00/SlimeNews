@@ -1,10 +1,14 @@
 package com.example.myapplication.ui.home;
 
 import android.animation.ObjectAnimator;
+import android.annotation.SuppressLint;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
@@ -24,8 +28,6 @@ import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
 import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.context.ContextEngine;
-import com.example.myapplication.context.DigestBuilder;
-import com.example.myapplication.context.Story;
 import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
@@ -95,6 +97,8 @@ public class FeedTab {
         digestList = header.findViewById(R.id.feed_digest_list);
         contextStore = new ContextStore(context);
         this.navigator = navigator;
+        digestCard.setOnClickListener(v -> navigator.showDigest());
+        digestCard.setOnTouchListener(new SwipeRightToDismiss(contextStore::hideDigestCard));
         header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
 
         // LIVE 점 깜빡임
@@ -143,7 +147,8 @@ public class FeedTab {
     }
 
     /**
-     * 지금 세션 한 줄 (휴식 중이면 '다시 업무로' 버튼) + 모은 소식 카드 (팝업을 닫았어도 다시 열 수 있게).
+     * 지금 세션 한 줄 (휴식 중이면 '다시 업무로' 버튼) + 모은 소식 한 줄 카드.
+     * 팝업을 ✕ 로 닫아도 카드는 남고(누르면 팝업 다시 열기), 오른쪽으로 밀거나 버블을 다 터뜨리면 사라진다.
      */
     private void renderContext() {
         ContextMode mode = contextStore.mode();
@@ -156,43 +161,115 @@ public class FeedTab {
             contextText.setClickable(false);
         }
 
-        List<Story> stories = contextStore.digest();
-        boolean show = mode.digest && !stories.isEmpty() && DigestDialog.hasUnread(vm, contextStore);
-        String key = show ? contextStore.sessionKey() + stories.size() : "";
+        int left = DigestDialog.unpoppedCount(vm, contextStore);
+        boolean show = left > 0 && !contextStore.isDigestCardHidden();
+        String key = show ? contextStore.sessionKey() + "/" + left : "";
         if (key.equals(digestKey)) return;
         digestKey = key;
         digestList.removeAllViews();
+        digestCard.animate().cancel();
+        digestCard.setTranslationX(0f); // 밀다 만 카드를 제자리로
+        digestCard.setAlpha(1f);
         digestCard.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
         Context c = digestList.getContext();
-        LinearLayout top = new LinearLayout(c);
-        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.ImageView slime = new android.widget.ImageView(c);
         slime.setImageResource(mode == ContextMode.COMMUTE_IN ? R.drawable.slime_sleep
                 : mode == ContextMode.BREAK ? R.drawable.slime_lunch : R.drawable.slime_happy);
         slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 40));
-        slp.setMarginEnd(Ui.dp(c, 10));
-        top.addView(slime, slp);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 30));
+        slp.setMarginEnd(Ui.dp(c, 8));
+        row.addView(slime, slp);
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        title.setText(mode.digestTitle() + " " + DigestBuilder.articleCount(stories) + "건");
-        top.addView(title);
-        digestList.addView(top);
-        // 사건마다 알약 모양 칩 하나 (어디까지가 한 단어인지 보이게). 속보는 빨간 글씨
-        ChipGroup words = new ChipGroup(c);
-        words.setChipSpacingHorizontal(Ui.dp(c, 6));
-        words.setChipSpacingVertical(Ui.dp(c, 6));
-        int surface = Ui.themeColor(c, com.google.android.material.R.attr.colorSurface);
-        int onSurface = Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurface);
-        for (Story s : stories) {
-            TextView chip = Ui.keywordChip(c, s.label(), 0.8f, surface, s.breaking() ? 0xFFE53935 : onSurface);
-            words.addView(chip);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setText(mode.digestTitle() + "  ·  토픽 " + left + "개");
+        row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView hint = new TextView(c);
+        hint.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelSmall);
+        hint.setAlpha(0.6f);
+        hint.setText("밀어서 지우기 →");
+        row.addView(hint);
+        digestList.addView(row);
+    }
+
+    /**
+     * 카드를 오른쪽으로 밀면 따라오다가, 너비의 35% 넘게(또는 빠르게) 밀고 놓으면 밖으로 나가며 지워진다.
+     * 가로로 밀기 시작하면 목록이 위아래로 스크롤되지 않게 막고, 살짝 누른 건 그대로 클릭으로 둔다.
+     */
+    private static final class SwipeRightToDismiss implements View.OnTouchListener {
+        private final Runnable onDismiss;
+        private float downX, downY;
+        private boolean dragging;
+        @Nullable
+        private VelocityTracker velocity;
+
+        SwipeRightToDismiss(Runnable onDismiss) {
+            this.onDismiss = onDismiss;
         }
-        words.setPadding(0, Ui.dp(c, 8), 0, 0);
-        digestList.addView(words);
-        digestCard.setOnClickListener(v -> navigator.showDigest());
+
+        @SuppressLint("ClickableViewAccessibility") // 클릭은 살짝 눌렀을 때 View 가 직접 처리한다
+        @Override
+        public boolean onTouch(View v, MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getRawX();
+                    downY = e.getRawY();
+                    dragging = false;
+                    v.animate().cancel();
+                    if (velocity != null) velocity.recycle();
+                    velocity = VelocityTracker.obtain();
+                    velocity.addMovement(e);
+                    return false; // 눌림 표시·클릭은 View 가 그대로
+                case MotionEvent.ACTION_MOVE: {
+                    if (velocity != null) velocity.addMovement(e);
+                    float dx = e.getRawX() - downX;
+                    float dy = e.getRawY() - downY;
+                    int slop = ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
+                    if (!dragging && dx > slop && Math.abs(dx) > Math.abs(dy)) {
+                        dragging = true;
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                        v.setPressed(false);
+                        v.cancelLongPress();
+                    }
+                    if (!dragging) return false;
+                    float tx = Math.max(0f, dx);
+                    v.setTranslationX(tx);
+                    v.setAlpha(1f - 0.7f * Math.min(1f, tx / Math.max(1, v.getWidth())));
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    if (!dragging) return false;
+                    dragging = false;
+                    float vx = 0f;
+                    if (velocity != null) {
+                        velocity.addMovement(e);
+                        velocity.computeCurrentVelocity(1000);
+                        vx = velocity.getXVelocity();
+                        velocity.recycle();
+                        velocity = null;
+                    }
+                    float tx = v.getTranslationX();
+                    float flingSpeed = 1000f * v.getResources().getDisplayMetrics().density;
+                    boolean gone = e.getActionMasked() == MotionEvent.ACTION_UP
+                            && (tx > v.getWidth() * 0.35f || (vx > flingSpeed && tx > 0f));
+                    if (gone) {
+                        v.animate().translationX(v.getWidth()).alpha(0f).setDuration(180)
+                                .withEndAction(onDismiss).start();
+                    } else {
+                        v.animate().translationX(0f).alpha(1f).setDuration(180).start();
+                    }
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
     }
 
     /** 맨 위 '나를 위한 추천' 3개. 추천이 바뀔 때만 다시 만든다 (가로 스크롤 위치 유지) */

@@ -51,7 +51,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 앱의 유일한 화면(Activity).
+ * 앱의 유일한 화면(Activity) 관리
  *
  * 화면 구조
  * - 홈(버블 / 리스트 / 보관함 탭)
@@ -60,25 +60,27 @@ import java.util.regex.Pattern;
  */
 public class MainActivity extends AppCompatActivity implements Navigator {
 
-    /** 상황 모드 (비콘·NFC). 근무 모드면 뉴스를 잠근다 */
+    // 상황 모드 (비콘·NFC). 근무 모드면 뉴스를 잠근다
     private ContextStore contextStore;
-    @Nullable
+    @Nullable // 이 값이 null일 수 있음 -> nfc 없어도 앱은 돌아감.
     private View lockView;
     @Nullable
     private android.nfc.NfcAdapter nfc;
     private SettingsTab settingsTab;
-    /** 알림을 눌러 열린 속보 기사 (기사 목록이 준비되면 연다) */
+    // 알림을 눌러 열린 속보 기사 (기사 목록이 준비되면 연다)
     @Nullable
     private String pendingArticleId;
-    /** 모은 소식 팝업에서 기사를 열었으면, 기사를 닫고 돌아왔을 때 팝업을 다시 띄운다 */
+    // 모은 소식 팝업에서 기사를 열었으면, 기사를 닫고 돌아왔을 때 팝업을 다시 띄움
     private boolean reopenDigest = false;
-    /** 팝업을 띄워 달라는 요청 (세션 알림을 눌렀을 때) */
+    // 세션 알림 누를 시 팝업을 띄워 달라는 요청
     private boolean digestRequested = false;
     private boolean digestShowing = false;
-    /** 이 세션의 모은 소식을 만들어 달라고 이미 요청했는지 */
+    //해당 기사는 요약 되었는지
     private String digestRequestedFor = "";
 
+    //하이라이트가 있다면 복원
     private static final String KEY_TAB = "tab";
+    //저장 기사 담기
     private static final String KEY_SCRAP = "scrap";
     private static final String KEY_READER = "reader";
     private static final String KEY_READER_FOCUS = "readerFocus";
@@ -104,7 +106,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Nullable
     private Long readerFocusId;
 
-    /** 공유로 받은 글: DB 에 등록되면 원문을 연다 */
+    /** 공유로 받은 글: DB 에 등록시 원문 열기 */
     @Nullable
     private String pendingShareId;
 
@@ -114,7 +116,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     private ReaderScreen readerScreen;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** 화면이 보이는 동안에만 1분마다 확인하고, 마지막 업데이트 후 5분이 지났으면 RSS 를 새로 받는다 */
+    /** 화면이 보이는 동안에만 1분마다 확인하고, 마지막 업데이트 후 5분이 지났으면 RSS 를 새로 받기 */
     private final Runnable periodicRefresh = new Runnable() {
         @Override
         public void run() {
@@ -123,7 +125,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
     };
 
-    /** 뒤로 가기: 원문(안에서 이전 페이지 → 닫기) → 스크랩 닫기 → 앱 종료 순 */
+    //뒤로 가기
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
@@ -206,7 +208,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         handleContextIntent(intent);
     }
 
-    /** NFC 태그로 앱이 열렸거나(slimenews://tag/...) 세션 알림을 눌러 열린 경우 */
+    /** NFC 태그로 앱이 열렸을 때(slimenews://tag/...) 세션 알림을 눌러 열린 경우 */
     private void handleContextIntent(@Nullable Intent intent) {
         if (intent == null) return;
         TagRole role = NfcTags.roleOf(intent);
@@ -274,7 +276,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
                 if (a.publishedAt() >= contextStore.workStart() && NewsFeeds.isFeedSource(a.source())) gathered++;
             }
             ((TextView) lockView.findViewById(R.id.lock_count)).setText(gathered > 0
-                    ? "지금까지 " + gathered + "건 모였어요" : "지금은 조용하네요");
+                    ? "지금까지 " + gathered + "건 모였어요" : "업데이트 된 기사가 없어요");
         }
 
         // 속보 알림을 눌러 열린 기사
@@ -286,13 +288,20 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
 
         if (!mode.digest || !vm.isDatabaseLoaded()) return;
-        // 세션이 열렸는데 모은 소식이 아직 없으면 (예: 예전 버전에서 넘어옴) 만들어 달라고 한 번 요청
+        // 세션이 열렸는데 모은 소식이 없으면 (예: 예전 버전에서 넘어옴) 만들어 달라고 한 번 요청
         if (!contextStore.hasDigestForSession() && !digestRequestedFor.equals(contextStore.sessionKey())) {
             digestRequestedFor = contextStore.sessionKey();
             SessionWorker.enqueueNow(this);
             return;
         }
         if (digestShowing || readerScreen != null || scrapScreen != null) return;
+        // 그동안 소식 → 기사 → 뒤로: 숨겨 둔 같은 팝업을 다시 보여 주고 그 버블을 터뜨린다
+        if (DigestDialog.resumeParked()) {
+            reopenDigest = false;
+            digestShowing = true;
+            root.postDelayed(this::watchDigestClosed, 500);
+            return;
+        }
         DigestDialog.finishIfDone(this, vm, contextStore);
         boolean auto = !contextStore.wasDigestAutoShown();
         if (reopenDigest || digestRequested || auto) {
@@ -311,7 +320,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
     }
 
-    /** 잠금 화면의 두 슬라임을 4초마다 부드럽게 바꿔 보여 준다 (일하는 중 ↔ 기사 모으는 중) */
+    /** 잠금 화면의 두 슬라임을 4초마다 바꿔 보여 주기 (일하는 중 ↔ 기사 모으는 중) */
     private void startLockSlimes(View lock) {
         View work = lock.findViewById(R.id.lock_slime_work);
         View compare = lock.findViewById(R.id.lock_slime_compare);
@@ -330,7 +339,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         lock.postDelayed(swap, 4000);
     }
 
-    /** 팝업이 사용자에 의해 닫혔는지 가볍게 확인 (닫히면 모은 소식 카드 갱신) */
+    /** 스와이프 해서 모은 소식 삭제  **/
     private void watchDigestClosed() {
         if (!digestShowing) return;
         if (contextStore.isDigestDismissed() || !DigestDialog.hasUnread(vm, contextStore)) {
@@ -341,10 +350,11 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         findViewById(R.id.root).postDelayed(this::watchDigestClosed, 500);
     }
 
-    /** 리스트 탭의 '모은 소식' 카드를 눌렀을 때 */
+    /** 모은 소식 */
     @Override
     public void showDigest() {
         if (digestShowing) return;
+        contextStore.reopenDigest(); // ✕ 로 닫았더라도 카드를 눌렀으면 다시 띄운다
         digestRequested = true;
         render();
     }
@@ -398,6 +408,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Override
     protected void onDestroy() {
         if (readerScreen != null) readerScreen.destroy();
+        DigestDialog.discardParked();
         super.onDestroy();
     }
 
@@ -544,6 +555,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             if (scrapScreen == null) scrapContainer.setVisibility(View.GONE);
         }).start();
         backCallback.setEnabled(readerScreen != null);
+        render(); // 그동안 소식에서 열었다면 팝업으로 돌아간다
     }
 
     private void showReader(String articleId, @Nullable Long focusId, boolean animate) {
@@ -582,5 +594,6 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             if (readerScreen == null) readerContainer.setVisibility(View.GONE);
         }).start();
         backCallback.setEnabled(scrapScreen != null);
+        render(); // 그동안 소식에서 열었다면 팝업으로 돌아간다 (예전에는 다음 변화가 올 때까지 미뤄졌다)
     }
 }

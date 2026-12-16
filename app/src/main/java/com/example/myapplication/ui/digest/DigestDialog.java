@@ -30,9 +30,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * '모은 소식' 팝업 (밤새 소식 / 일하는 동안 소식): 게임처럼 크게 띄우는 슬라임 버블.
- * 버블을 누르면 그 사건의 기사 1~3개가 아래에 나오고, 기사를 읽을 때마다 버블이 터진다.
- * ✕ 로 언제든 닫을 수 있다 (닫아도 기사는 최신 뉴스에 그대로 있다).
+ * '모은 소식' 팝업 (밤새 소식 / 그동안 소식): 게임처럼 크게 띄우는 슬라임 버블.
+ * 버블(사건)을 누르면 그 사건의 기사 1~3개가 아래에 나오고, 그중 하나라도 읽으면 버블이 터진다.
+ * ✕ 로 언제든 닫을 수 있다. 닫아도 리스트 탭에 한 줄 카드로 남고, 카드를 오른쪽으로 밀면 사라진다.
  */
 public final class DigestDialog {
 
@@ -42,7 +42,7 @@ public final class DigestDialog {
     }
 
     /** 닫을 때 한마디 (AI 같지 않게) */
-    public static final String CLOSE_NOTE = "괜찮아요, 못 본 소식은 최신 뉴스에 그대로 있어요.";
+    public static final String CLOSE_NOTE = "리스트 탭 맨 위에 남겨 두었어요. 오른쪽으로 밀면 지워져요.";
 
     private final Context context;
     private final NewsViewModel vm;
@@ -115,7 +115,7 @@ public final class DigestDialog {
         plp.topMargin = Ui.dp(context, 12);
         card.addView(progressText, plp);
         progress = new LinearProgressIndicator(context);
-        progress.setMax(Math.max(1, totalCount()));
+        progress.setMax(Math.max(1, stories.size()));
         card.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -123,11 +123,10 @@ public final class DigestDialog {
         bubbles = new DigestBubbleView(context);
         Set<String> read = readIds();
         for (Story s : stories) {
-            int remaining = 0;
-            for (String id : s.articleIds()) if (!read.contains(id)) remaining++;
+            boolean justReadHere = justRead != null && s.articleIds().contains(justRead);
+            boolean popped = isPopped(s, read, vm) && !justReadHere;
             // 방금 읽고 돌아온 기사는 아직 버블에 남겨 두었다가, 팝업이 뜬 뒤 터뜨린다
-            if (justRead != null && s.articleIds().contains(justRead)) remaining++;
-            bubbles.addBubble(s.label(), remaining, s.breaking());
+            bubbles.addBubble(s.label(), popped ? 0 : s.articleIds().size(), s.breaking());
         }
         bubbles.setOnBubbleTapListener(this::onBubbleTap);
         card.addView(bubbles, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -166,14 +165,38 @@ public final class DigestDialog {
         return true;
     }
 
-    /** 이번 세션에 아직 안 본 모은 소식이 있는지 (✕ 로 닫았으면 false) */
+    /** 팝업을 띄울 게 남아 있는지 (✕ 로 닫았으면 false) */
     public static boolean hasUnread(NewsViewModel vm, ContextStore store) {
-        if (!store.mode().digest || store.isDigestDismissed()) return false;
+        return !store.isDigestDismissed() && hasUnpopped(vm, store);
+    }
+
+    /** 이번 세션에 아직 안 터진 버블(사건)이 있는지. ✕ 로 닫았는지는 보지 않는다 (리스트 탭 카드용) */
+    public static boolean hasUnpopped(NewsViewModel vm, ContextStore store) {
+        return unpoppedCount(vm, store) > 0;
+    }
+
+    /** 아직 안 터진 버블 수 */
+    public static int unpoppedCount(NewsViewModel vm, ContextStore store) {
+        if (!store.mode().digest) return 0;
         List<Story> stories = store.digest();
-        if (stories.isEmpty()) return false;
+        if (stories.isEmpty()) return 0;
         Set<String> read = readIds(vm, store);
-        for (Story s : stories) for (String id : s.articleIds()) if (!read.contains(id)) return true;
-        return false;
+        int n = 0;
+        for (Story s : stories) if (!isPopped(s, read, vm)) n++;
+        return n;
+    }
+
+    /**
+     * 사건의 기사를 하나라도 읽었으면 그 버블은 터진 것.
+     * 기사가 모두 지워져 읽을 게 없어도 터진 것으로 본다 (하나만 지워진 건 아니다).
+     */
+    private static boolean isPopped(Story s, Set<String> read, NewsViewModel vm) {
+        boolean anyLeft = false;
+        for (String id : s.articleIds()) {
+            if (read.contains(id)) return true;
+            if (vm.article(id) != null) anyLeft = true;
+        }
+        return !anyLeft;
     }
 
     /** 팝업에서 읽은 기사 + 이번 세션에 리스트 등에서 읽은 기사 */
@@ -183,7 +206,7 @@ public final class DigestDialog {
         for (Story s : store.digest()) {
             for (String id : s.articleIds()) {
                 Article a = vm.article(id);
-                if (a == null || (a.isRead() && a.readAt() >= since)) read.add(id); // 지워진 기사도 읽은 것으로
+                if (a != null && a.isRead() && a.readAt() >= since) read.add(id);
             }
         }
         return read;
@@ -193,31 +216,27 @@ public final class DigestDialog {
         return readIds(vm, store);
     }
 
-    private int totalCount() {
-        int n = 0;
-        for (Story s : stories) n += s.articleIds().size();
-        return n;
-    }
-
     private void updateProgress() {
-        int read = 0;
+        int popped = 0;
         Set<String> ids = readIds();
-        for (Story s : stories) for (String id : s.articleIds()) if (ids.contains(id)) read++;
-        progressText.setText(read + " / " + totalCount() + " 읽음");
-        progress.setProgressCompat(read, true);
+        for (Story s : stories) if (isPopped(s, ids, vm)) popped++;
+        progressText.setText(popped + " / " + stories.size() + " 터뜨림");
+        progress.setProgressCompat(popped, true);
     }
 
-    /** 기사를 읽고 돌아왔을 때: 그 버블에서 방울이 튀며 줄어들고, 마지막 기사였으면 '퐁' 터진다 */
+    /** 기사를 읽고 돌아왔을 때: 남은 기사가 있어도 그 기사가 든 버블이 한 번에 '퐁' 터진다 */
     private void popJustRead() {
         String id = justRead;
         justRead = null;
         if (id == null) return;
+        panel.removeAllViews(); // 읽은 사건의 기사 목록은 버블과 함께 없앤다
         for (int i = 0; i < stories.size(); i++) {
             if (stories.get(i).articleIds().contains(id)) {
                 bubbles.readOne(i);
                 break;
             }
         }
+        updateProgress();
         if (!hasUnread(vm, store)) {
             // 다 터뜨렸으면 잠깐 보여 주고 끝 인사
             handler.postDelayed(() -> {
@@ -271,13 +290,39 @@ public final class DigestDialog {
         }
     }
 
-    /** 기사 하나 읽기: 바로 기사로 간다. 읽고 돌아오면 팝업이 다시 뜨면서 그 버블이 터진다 */
+    /**
+     * 기사 하나 읽기: 팝업을 닫지 않고 숨겨 둔 채(parked) 기사를 연다.
+     * 리스트 → 그동안 소식 → 기사 순서로 쌓이고, 기사에서 돌아오면 같은 팝업이 다시 보이며 그 버블이 터진다.
+     */
     private void readArticle(String articleId) {
         store.markDigestRead(articleId);
         justRead = articleId;
         closingForArticle = true;
-        dialog.dismiss();
+        parked = this;
+        dialog.hide();
         host.openFromDigest(articleId);
+    }
+
+    /** 기사를 열면서 숨겨 둔 팝업 (없으면 null) */
+    @androidx.annotation.Nullable
+    private static DigestDialog parked;
+
+    /** 기사를 닫고 돌아왔을 때: 숨겨 둔 팝업을 다시 보여 주고 그 버블을 터뜨린다. 보여 줬으면 true */
+    public static boolean resumeParked() {
+        DigestDialog d = parked;
+        if (d == null) return false;
+        parked = null;
+        d.closingForArticle = false;
+        d.dialog.show();
+        d.handler.postDelayed(d::popJustRead, 350);
+        return true;
+    }
+
+    /** 화면(Activity)이 없어질 때: 숨겨 둔 팝업을 정리한다 (다시 뜨면 새 팝업으로 대신한다) */
+    public static void discardParked() {
+        DigestDialog d = parked;
+        parked = null;
+        if (d != null) d.dialog.dismiss();
     }
 
     private void closeByUser() {

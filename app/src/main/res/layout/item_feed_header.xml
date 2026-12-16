@@ -54,7 +54,7 @@
         android:textAppearance="?attr/textAppearanceLabelLarge"
         android:textColor="?attr/colorPrimary" />
 
-    <!-- 모은 소식 (밤새 소식 / 일하는 동안 소식): 누르면 버블 팝업 -->
+    <!-- 모은 소식 한 줄 (밤새 소식 / 그동안 소식): 누르면 버블 팝업, 오른쪽으로 밀면 사라짐 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/feed_digest"
         style="@style/Widget.Material3.CardView.Filled"
@@ -71,7 +71,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="14dp" />
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp" />
     </com.google.android.material.card.MaterialCardView>
 
     <!-- 나를 위한 추천 (하이라이트가 있을 때만) -->

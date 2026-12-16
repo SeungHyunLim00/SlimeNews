@@ -90,6 +90,12 @@ public class GooMapView extends View {
     private static final float REPULSION_OTHER_GROUP = 2_600_000f;
     /** 다른 그룹 버블 사이에 남길 최소 간격 (dp) */
     private static final float GROUP_GAP = 46f;
+    /**
+     * 같은 그룹 버블을 그룹 중심으로 끌어당기는 세기 (거리에 비례).
+     * 연결 스프링만 있을 때는 다른 그룹 버블이 사이에 끼면 밀어내는 힘과 평형을 이뤄,
+     * 같은 그룹인데도 떨어진 채 멈춰 있었다 (손으로 끌어야 모였다).
+     */
+    private static final float GROUP_PULL = 1.0f;
     /** 한 그룹(덩어리)의 최대 버블 수 */
     public static final int MAX_GROUP = 6;
     private static final float MAX_SPEED = 700f;
@@ -415,6 +421,9 @@ public class GooMapView extends View {
 
     // ───────────────────────── 물리 시뮬레이션 ─────────────────────────
 
+    /** 그룹별 중심 계산용 (x 합, y 합, 개수). 매 프레임 새로 만들지 않고 다시 쓴다 */
+    private final Map<String, float[]> groupCenters = new HashMap<>();
+
     private void step(float dt) {
         time += dt;
         fpsFrames++;
@@ -457,6 +466,28 @@ public class GooMapView extends View {
             b.appear = Math.min(1f, b.appear + dt * 1.8f);
             b.ax = (cx - b.x) * GRAVITY + (float) Math.sin(time * 0.6f + b.phase) * 5f;
             b.ay = (cy - b.y) * GRAVITY * aspect * 0.7f + (float) Math.cos(time * 0.5f + b.phase * 1.3f) * 5f;
+        }
+
+        // 1-2) 같은 그룹은 그룹 중심으로 모인다 (직접 연결이 없는 버블끼리도).
+        //      멀수록 세게 당겨서, 다른 그룹 버블이 사이에 끼어 있어도 돌아서 모인다.
+        groupCenters.clear();
+        for (Body b : list) {
+            if (b.groupSize < 2) continue;
+            float[] c = groupCenters.get(b.group);
+            if (c == null) {
+                c = new float[3];
+                groupCenters.put(b.group, c);
+            }
+            c[0] += b.x;
+            c[1] += b.y;
+            c[2] += 1f;
+        }
+        for (Body b : list) {
+            if (b.groupSize < 2) continue;
+            float[] c = groupCenters.get(b.group);
+            if (c == null || c[2] < 2f) continue;
+            b.ax += (c[0] / c[2] - b.x) * GROUP_PULL;
+            b.ay += (c[1] / c[2] - b.y) * GROUP_PULL;
         }
 
         // 2) 모든 쌍: 반발력 + 겹침 방지, 관련 기사끼리는 스프링  (O(n²): 버블 수가 성능을 좌우)

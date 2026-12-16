@@ -52,6 +52,7 @@ public final class ContextStore {
     private static final String KEY_DIGEST_READ = "digest_read";
     private static final String KEY_DIGEST_DISMISSED = "digest_dismissed";
     private static final String KEY_DIGEST_SHOWN = "digest_shown";
+    private static final String KEY_DIGEST_CARD_HIDDEN = "digest_card_hidden";
     // 속보 알림
     private static final String KEY_BREAKING = "breaking_alerts";
     private static final String KEY_BREAKING_SENT = "breaking_sent";
@@ -130,7 +131,7 @@ public final class ContextStore {
         prefs.edit().putLong(KEY_WORK_END, time).apply();
     }
 
-    // ── 모은 소식 (밤새 소식 / 일하는 동안 소식) ──
+    // ── 모은 소식 (밤새 소식 / 그동안 소식) ──
 
     /** 지금 세션의 모은 소식 (아직 안 만들었으면 빈 목록) */
     public List<Story> digest() {
@@ -149,6 +150,7 @@ public final class ContextStore {
                 .remove(KEY_DIGEST_READ)
                 .putBoolean(KEY_DIGEST_DISMISSED, false)
                 .putBoolean(KEY_DIGEST_SHOWN, false)
+                .putBoolean(KEY_DIGEST_CARD_HIDDEN, false)
                 .apply();
         notifyChanged();
     }
@@ -165,13 +167,32 @@ public final class ContextStore {
         notifyChanged();
     }
 
-    /** ✕ 로 닫았거나 다 읽어서 이번 세션에는 더 안 띄운다 */
+    /** ✕ 로 닫았거나 다 읽어서 이번 세션에는 팝업을 저절로 다시 띄우지 않는다 (리스트 탭 한 줄 카드는 남는다) */
     public boolean isDigestDismissed() {
         return prefs.getBoolean(KEY_DIGEST_DISMISSED, false);
     }
 
     public void dismissDigest() {
         prefs.edit().putBoolean(KEY_DIGEST_DISMISSED, true).apply();
+        notifyChanged();
+    }
+
+    /** 리스트 탭 카드를 눌러 팝업을 다시 열 때: ✕ 로 닫은 상태를 푼다 */
+    public void reopenDigest() {
+        prefs.edit().putBoolean(KEY_DIGEST_DISMISSED, false).apply();
+        notifyChanged();
+    }
+
+    /** 리스트 탭의 '모은 소식' 한 줄 카드를 오른쪽으로 밀어 지웠는지 (세션이 바뀌면 다시 나온다) */
+    public boolean isDigestCardHidden() {
+        return prefs.getBoolean(KEY_DIGEST_CARD_HIDDEN, false);
+    }
+
+    public void hideDigestCard() {
+        prefs.edit()
+                .putBoolean(KEY_DIGEST_CARD_HIDDEN, true)
+                .putBoolean(KEY_DIGEST_DISMISSED, true) // 카드를 지웠으면 팝업도 다시 안 띄운다
+                .apply();
         notifyChanged();
     }
 

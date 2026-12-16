@@ -27,6 +27,7 @@
     <!-- NFC 태그 (근무 시작·퇴근) -->
     <uses-permission android:name="android.permission.NFC" />
 
+    <!-- 블루투스와 nfc 기능이 있는지 확인. 없어도 설치는 가능 -->
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />

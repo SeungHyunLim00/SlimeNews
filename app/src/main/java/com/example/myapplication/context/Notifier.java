@@ -29,7 +29,7 @@ final class Notifier {
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
     }
 
-    /** 출근길: "밤새 소식 8건 · 속보 1건" / 퇴근길: "일하는 동안 모인 소식 8건" */
+    /** 출근길: "밤새 소식 8건 · 속보 1건" / 퇴근길: "그동안 소식 8건" */
     static void session(Context context, ContextMode mode, int articles, int breaking) {
         String title;
         String text;
@@ -38,7 +38,7 @@ final class Notifier {
             text = "밤새 소식 " + articles + "건" + (breaking > 0 ? " · 속보 " + breaking + "건" : "");
         } else {
             title = "오늘도 고생 많으셨어요";
-            text = "일하는 동안 모인 소식 " + articles + "건, 퇴근길에 터뜨려 보세요";
+            text = "그동안 소식 " + articles + "건, 퇴근길에 터뜨려 보세요";
         }
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra(ContextEngine.EXTRA_OPEN_DIGEST, true)

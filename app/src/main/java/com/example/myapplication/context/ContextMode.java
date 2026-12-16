@@ -7,8 +7,8 @@ package com.example.myapplication.context;
  * 집      현관 비콘과 연결됨
  * 출근길  현관 비콘 연결이 끊김      → '밤새 소식' (집에 들어온 뒤 나온 기사, 속보 먼저) + 알림
  * 업무중  책상 NFC 첫 태그           → 뉴스 잠김, 알림 0 (조용히 소식을 모아 둔다)
- * 휴식    잠금 화면의 '휴식 시간'     → 지금까지 '일하는 동안 소식'
- * 퇴근길  업무중 기록이 있을 때 NFC 한 번 더 → '일하는 동안 소식' 전체 + 알림
+ * 휴식    잠금 화면의 '휴식 시간'     → 지금까지 '그동안 소식'
+ * 퇴근길  업무중 기록이 있을 때 NFC 한 번 더 → '그동안 소식' 전체 + 알림
  * </pre>
  *
  * @param label     화면에 보여 줄 이름
@@ -37,7 +37,7 @@ public enum ContextMode {
 
     /** 모은 소식 팝업 제목 */
     public String digestTitle() {
-        return this == COMMUTE_IN ? "밤새 소식" : "일하는 동안 소식";
+        return this == COMMUTE_IN ? "밤새 소식" : "그동안 소식";
     }
 
     public static ContextMode fromName(String name) {
