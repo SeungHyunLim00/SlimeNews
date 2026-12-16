@@ -263,6 +263,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             lockView = LayoutInflater.from(this).inflate(R.layout.view_work_lock, root, false);
             lockView.findViewById(R.id.lock_break).setOnClickListener(v -> ContextEngine.takeBreak(this));
             root.addView(lockView);
+            startLockSlimes(lockView);
         } else if (!locked && lockView != null) {
             root.removeView(lockView);
             lockView = null;
@@ -308,6 +309,25 @@ public class MainActivity extends AppCompatActivity implements Navigator {
                 root.postDelayed(this::watchDigestClosed, 500);
             }
         }
+    }
+
+    /** 잠금 화면의 두 슬라임을 4초마다 부드럽게 바꿔 보여 준다 (일하는 중 ↔ 기사 모으는 중) */
+    private void startLockSlimes(View lock) {
+        View work = lock.findViewById(R.id.lock_slime_work);
+        View compare = lock.findViewById(R.id.lock_slime_compare);
+        Runnable swap = new Runnable() {
+            boolean showWork = false;
+
+            @Override
+            public void run() {
+                if (lockView != lock) return; // 잠금 화면이 사라지면 멈춤
+                work.animate().alpha(showWork ? 1f : 0f).setDuration(700).start();
+                compare.animate().alpha(showWork ? 0f : 1f).setDuration(700).start();
+                showWork = !showWork;
+                lock.postDelayed(this, 4000);
+            }
+        };
+        lock.postDelayed(swap, 4000);
     }
 
     /** 팝업이 사용자에 의해 닫혔는지 가볍게 확인 (닫히면 모은 소식 카드 갱신) */

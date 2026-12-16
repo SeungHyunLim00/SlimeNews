@@ -39,6 +39,14 @@ public class SettingsTab {
         title.setText("설정");
         content.addView(title);
 
+        android.widget.ImageView logo = new android.widget.ImageView(c);
+        logo.setImageResource(com.example.myapplication.R.drawable.slime_logo_full);
+        logo.setContentDescription("SlimeNews");
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(c, 140), Ui.dp(c, 126));
+        llp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        llp.topMargin = Ui.dp(c, 16);
+        content.addView(logo, llp);
+
         // 알림
         content.addView(section(c, "알림"), lp(c, 20));
         breaking = new MaterialSwitch(c);

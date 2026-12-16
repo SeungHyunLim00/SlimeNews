@@ -76,9 +76,17 @@ public final class DigestDialog {
         card.setBackground(Ui.rounded(Ui.themeColor(context, com.google.android.material.R.attr.colorSurface),
                 Ui.dp(context, 28)));
 
-        // 머리말: 제목 + ✕
+        // 머리말: 슬라임 + 제목 + ✕
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView slime = new ImageView(context);
+        slime.setImageResource(mode == ContextMode.COMMUTE_IN ? R.drawable.slime_sleep
+                : mode == ContextMode.BREAK ? R.drawable.slime_lunch : R.drawable.slime_happy);
+        slime.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(context, 72), Ui.dp(context, 56));
+        slp.setMarginEnd(Ui.dp(context, 12));
+        header.addView(slime, slp);
         LinearLayout titles = new LinearLayout(context);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(context);

@@ -11,12 +11,28 @@
     android:orientation="vertical"
     android:padding="32dp">
 
-    <ImageView
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_bubbles"
-        app:tint="?attr/colorPrimary" />
+    <!-- 일하는 슬라임 ↔ 기사 모으는 슬라임 (몇 초마다 부드럽게 바뀐다) -->
+    <FrameLayout
+        android:layout_width="220dp"
+        android:layout_height="160dp">
+
+        <ImageView
+            android:id="@+id/lock_slime_work"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/slime_work" />
+
+        <ImageView
+            android:id="@+id/lock_slime_compare"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/slime_compare" />
+    </FrameLayout>
 
     <TextView
         android:layout_width="wrap_content"

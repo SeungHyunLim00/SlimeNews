@@ -14,12 +14,11 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:indeterminate="true"
-            app:indicatorSize="16dp"
-            app:trackThickness="2dp" />
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/slime_thinking" />
 
         <TextView
             android:layout_width="wrap_content"

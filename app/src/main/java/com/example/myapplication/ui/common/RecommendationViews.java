@@ -47,6 +47,12 @@ public final class RecommendationViews {
         LinearLayout titleRow = new LinearLayout(c);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView slime = new android.widget.ImageView(c);
+        slime.setImageResource(R.drawable.slime_recommend);
+        slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
+        slp.setMarginEnd(Ui.dp(c, 6));
+        titleRow.addView(slime, slp);
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
         title.setTypeface(title.getTypeface(), Typeface.BOLD);

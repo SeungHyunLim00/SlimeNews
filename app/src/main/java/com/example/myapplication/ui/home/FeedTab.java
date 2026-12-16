@@ -165,11 +165,21 @@ public class FeedTab {
         digestCard.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
         Context c = digestList.getContext();
+        LinearLayout top = new LinearLayout(c);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.ImageView slime = new android.widget.ImageView(c);
+        slime.setImageResource(mode == ContextMode.COMMUTE_IN ? R.drawable.slime_sleep
+                : mode == ContextMode.BREAK ? R.drawable.slime_lunch : R.drawable.slime_happy);
+        slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 40));
+        slp.setMarginEnd(Ui.dp(c, 10));
+        top.addView(slime, slp);
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         title.setText(mode.digestTitle() + " " + DigestBuilder.articleCount(stories) + "건");
-        digestList.addView(title);
+        top.addView(title);
+        digestList.addView(top);
         StringBuilder words = new StringBuilder();
         for (Story s : stories) {
             if (words.length() > 0) words.append("  ");

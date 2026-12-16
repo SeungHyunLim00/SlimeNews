@@ -153,10 +153,9 @@ public class ArchiveTab {
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(0, Ui.dp(c, 48), 0, Ui.dp(c, 48));
         ImageView icon = new ImageView(c);
-        icon.setImageResource(R.drawable.ic_bookmark);
-        icon.setColorFilter(Ui.themeColor(c, com.google.android.material.R.attr.colorOutline));
-        box.addView(icon, new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));
-        TextView msg = text(c, "아직 하이라이트가 없어요",
+        icon.setImageResource(R.drawable.slime_thinking);
+        box.addView(icon, new LinearLayout.LayoutParams(Ui.dp(c, 180), Ui.dp(c, 128)));
+        TextView msg = text(c, "아직 하이라이트가 없어요\n기사를 읽다가 마음에 드는 문장에 밑줄을 그어 보세요",
                 com.google.android.material.R.style.TextAppearance_Material3_BodyMedium, false,
                 Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
         msg.setGravity(Gravity.CENTER);
