@@ -16,7 +16,7 @@
         android:layout_width="220dp"
         android:layout_height="160dp">
 
-        <ImageView
+        <com.example.myapplication.ui.common.SlimeView
             android:id="@+id/lock_slime_work"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -24,7 +24,7 @@
             android:scaleType="fitCenter"
             android:src="@drawable/slime_work" />
 
-        <ImageView
+        <com.example.myapplication.ui.common.SlimeView
             android:id="@+id/lock_slime_compare"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

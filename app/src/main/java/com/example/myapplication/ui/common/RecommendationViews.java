@@ -80,7 +80,7 @@ public final class RecommendationViews {
         // 손가락 든 슬라임이 가끔(3분마다) 오른쪽 벽에서 반쯤 빼꼼 나왔다 들어간다
         android.widget.FrameLayout outer = new android.widget.FrameLayout(c);
         outer.addView(box);
-        android.widget.ImageView slime = new android.widget.ImageView(c);
+        SlimeView slime = new SlimeView(c);
         slime.setImageResource(R.drawable.slime_recommend_side);
         slime.setContentDescription("추천 슬라임");
         android.widget.FrameLayout.LayoutParams slp = new android.widget.FrameLayout.LayoutParams(

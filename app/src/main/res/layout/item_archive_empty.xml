@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:paddingVertical="48dp">
 
-    <ImageView
+    <com.example.myapplication.ui.common.SlimeView
         android:layout_width="180dp"
         android:layout_height="128dp"
         android:importantForAccessibility="no"
