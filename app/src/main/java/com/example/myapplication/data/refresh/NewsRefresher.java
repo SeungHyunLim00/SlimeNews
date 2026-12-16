@@ -51,22 +51,23 @@ public final class NewsRefresher {
         ArticleDao dao = NewsDatabase.get(context).articleDao();
         RssNewsSource.Result fetched = new RssNewsSource().fetchAll();
 
-        List<ArticleEntity> saved = dao.loadAll();
-        int inserted = insertNew(dao, saved, fetched.articles());
-
         long now = System.currentTimeMillis();
+        List<ArticleEntity> saved = dao.loadAll();
+        int inserted = insertNew(dao, saved, fetched.articles(), now);
         dao.prune(now - KEEP_UNREAD_MS, now - KEEP_READ_MS);
         return new Result(inserted, fetched.failedFeeds(), fetched.totalFeeds(), saved.isEmpty());
     }
 
-    private static int insertNew(ArticleDao dao, List<ArticleEntity> saved, List<RawArticle> fetched) {
+    private static int insertNew(ArticleDao dao, List<ArticleEntity> saved, List<RawArticle> fetched, long now) {
         Set<String> savedIds = new HashSet<>();
         for (ArticleEntity e : saved) {
             savedIds.add(e.id);
         }
         List<RawArticle> fresh = new ArrayList<>();
         for (RawArticle a : fetched) {
-            if (!savedIds.contains(a.id())) {
+            // 피드에는 며칠 지난 기사도 섞여 있다. 넣어도 곧바로 지워지는데 새 기사로 세어져 버린다.
+            boolean tooOld = a.publishedAt() < now - KEEP_UNREAD_MS;
+            if (!tooOld && !savedIds.contains(a.id())) {
                 fresh.add(a);
             }
         }
@@ -75,7 +76,6 @@ public final class NewsRefresher {
         }
 
         CorpusIndex index = indexOf(saved, fresh);
-        long now = System.currentTimeMillis();
         List<ArticleEntity> rows = new ArrayList<>();
         for (RawArticle a : fresh) {
             rows.add(toEntity(a, index, now));
