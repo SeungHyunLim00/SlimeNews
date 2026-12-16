@@ -22,7 +22,7 @@ public final class AppExecutors {
     private final Executor mainThread;
 
     private AppExecutors() {
-        // DB 쓰기는 스레드 하나로만 한다. 여러 개면 "칠하기 → 지우기"가 거꾸로 실행될 수 있다.
+        // DB 쓰기는 스레드 하나로만 한다. 여러 개면 칠하고 바로 지운 문장이 되살아날 수 있다.
         diskIO = Executors.newSingleThreadExecutor();
         networkIO = Executors.newFixedThreadPool(3);
         mainThread = new MainThreadExecutor();

@@ -39,9 +39,8 @@ public final class ScrapWidgets {
     }
 
     /**
-     * 자동 요약 영역 (하이라이트를 저장하면 ViewModel 이 자동으로 요약한다).
-     * 키워드 칩만 보여 준다. 경량 요약의 "‘…’ 이야기에 밑줄 N개" 문장과 핵심 문장 목록은
-     * 위의 하이라이트와 같은 내용이라 빼고, Gemini Nano 가 쓴 진짜 요약 문장만 한 줄 보여 준다.
+     * 요약 키워드와, Gemini Nano가 쓴 요약이면 그 문장 한 줄을 보여 준다. 경량 요약의 문장은 바로 위의
+     * 하이라이트와 같은 내용이라 뺀다.
      */
     public static View summaryBlock(ViewGroup parent, @Nullable ScrapSummary summary, boolean summarizing) {
         Context c = parent.getContext();

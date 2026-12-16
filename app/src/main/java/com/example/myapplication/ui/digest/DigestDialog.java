@@ -58,7 +58,7 @@ public final class DigestDialog {
     private final LinearProgressIndicator progress;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean closingForArticle = false;
-    /** 방금 팝업에서 열어 읽은 기사: 돌아와서 팝업을 다시 띄울 때 그 버블을 터뜨린다 */
+    /** 방금 팝업에서 열어 읽은 기사. 팝업을 다시 띄울 때 그 버블을 터뜨린다. */
     @Nullable
     private static String justRead;
 
@@ -297,8 +297,7 @@ public final class DigestDialog {
     }
 
     /**
-     * 기사 하나 읽기: 팝업을 닫지 않고 숨겨 둔 채(parked) 기사를 연다.
-     * 리스트 → 그동안 소식 → 기사 순서로 쌓이고, 기사에서 돌아오면 같은 팝업이 다시 보이며 그 버블이 터진다.
+     * 팝업을 닫지 않고 숨겨 둔 채 기사를 연다. 기사에서 돌아오면 같은 팝업이 다시 보이며 그 버블이 터진다.
      */
     private void readArticle(String articleId) {
         store.markDigestRead(articleId);

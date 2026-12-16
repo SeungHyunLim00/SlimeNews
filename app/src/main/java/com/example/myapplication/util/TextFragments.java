@@ -6,17 +6,17 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 웹 페이지의 특정 문장으로 바로 가는 링크 (Text Fragment, 크롬·사파리·엣지 지원).
- * 형식: {주소}#:~:text={앞문맥}-,{문장},-{뒤문맥}
+ * 웹 페이지의 특정 문장으로 바로 가는 링크를 만든다. 주소 뒤에 {@code #:~:text=앞문맥-,문장,-뒤문맥}을 붙이는
+ * Text Fragment 문법이고 크롬, 사파리, 엣지가 알아듣는다.
  *
- * 브라우저는 앞문맥의 시작과 뒤문맥의 끝이 단어 경계에 맞아야 문장을 찾는다.
- * 저장된 문맥은 32자에서 잘려 바깥쪽 단어가 토막 나 있을 수 있으므로 그 단어는 버린다.
+ * <p>브라우저는 앞문맥의 시작과 뒤문맥의 끝이 단어 경계에 맞아야 문장을 찾는다. 저장된 문맥은 32자에서 잘려 바깥쪽
+ * 단어가 토막 났을 수 있으므로 그 단어는 버린다.
  */
 public final class TextFragments {
     private TextFragments() {
     }
 
-    /** 이보다 긴 문장은 '처음 몇 단어,마지막 몇 단어' 로 줄인다 */
+    /** 이보다 긴 문장은 '처음 몇 단어,마지막 몇 단어'로 줄인다 */
     private static final int MAX_EXACT = 80;
     /** 줄일 때 앞뒤로 남기는 단어 수 */
     private static final int RANGE_WORDS = 4;
@@ -25,7 +25,7 @@ public final class TextFragments {
     /** 문맥이 이 길이 이상이면 32자에서 잘린 것으로 본다 (저장할 때 양끝 공백이 최대 2자 지워진다) */
     private static final int CUT_LENGTH = 30;
 
-    /** 짧은 링크: 이보다 단어가 많으면 '처음 3단어,마지막 2단어' 로 */
+    /** 짧은 링크: 이보다 단어가 많으면 '처음 3단어,마지막 2단어'로 */
     private static final int SHORT_MAX_WORDS = 5;
     /** 짧은 링크: 이보다 짧은 구절은 같은 말이 또 있을 수 있어 앞뒤 문맥을 붙인다 */
     private static final int SHORT_NEEDS_CONTEXT = 12;
@@ -132,13 +132,13 @@ public final class TextFragments {
 
     /**
      * 퍼센트 인코딩 (UTF-8). 영문자·숫자만 그대로 둔다.
-     * '-' ',' '&' 는 이 문법의 구분 기호이고, 끝의 '.' 이나 ')' 는 메신저가 링크에서 빼 버리기 때문이다.
+     * '-' ',' '&'는 이 문법의 구분 기호이고, 끝의 '.'이나 ')'는 메신저가 링크에서 빼 버리기 때문이다.
      */
     private static String encode(String s) {
         return encode(s, false);
     }
 
-    /** keepHangul 이면 한글 글자도 그대로 둔다 */
+    /** keepHangul이면 한글 글자도 그대로 둔다 */
     private static String encode(String s, boolean keepHangul) {
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < s.length(); ) {

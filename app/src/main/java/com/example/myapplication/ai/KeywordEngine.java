@@ -24,15 +24,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 모델 파일 없이 기기 안에서 도는 한국어 키워드 엔진.
- * - 간단한 조사·어미 제거 토크나이저 + TF-IDF
- * - 기사 키워드 추출, 스크랩 관심 키워드, 추천, 관계 계산에 공통으로 사용
+ * 모델 파일 없이 도는 한국어 키워드 엔진. 조사와 어미를 떼는 간단한 토크나이저에 TF-IDF를 얹었다.
+ *
+ * <p>기사 키워드, 관심 키워드, 추천, 기사 사이의 관계 계산이 모두 이 클래스를 쓴다.
  */
 public final class KeywordEngine {
     private KeywordEngine() {
     }
 
-    // 긴 조사부터 검사해야 "에서는" 이 "는" 보다 먼저 잘림
+    // 긴 조사부터 검사해야 "에서는" 이 "는"보다 먼저 잘림
     private static final List<String> PARTICLES = Arrays.asList(
             "에서는", "으로는", "에게서", "이라는", "에서도", "으로도", "까지는", "에서의", "으로서", "으로써",
             "에서", "으로", "에게", "까지", "부터", "보다", "처럼", "마다", "이나", "이며", "라는",
@@ -54,7 +54,7 @@ public final class KeywordEngine {
             "핵심", "핵심적", "덕분", "대표적", "수준", "차이", "크게", "다시", "상황", "과제", "이같이",
             "sbs", "뉴스", "기자", "사진", "영상", "취재", "보도", "앵커", "리포트", "연합뉴스", "오전", "오후",
             "그는", "그녀", "이에", "여기", "것으로", "것이", "것은", "것을",
-            // 제목에 흔한데 뜻이 없는 말 (2026-12 실제 로그: '최대', '필요', '어치' 가 버블 제목이 됐다)
+            // 제목에 흔한데 뜻이 없는 말 (2026-12 실제 로그: '최대', '필요', '어치'가 버블 제목이 됐다)
             "필요", "최대", "최소", "어치", "주요", "사실", "과정", "이유", "결과", "가능성", "입장",
             "확인", "강조", "언급", "진행"));
 
@@ -159,7 +159,7 @@ public final class KeywordEngine {
         return result;
     }
 
-    // SBS RSS 가 모든 기사에 붙이는 분류·프로그램 태그 (키워드로 쓰면 같은 섹션 기사가 전부 이어져 버림)
+    // SBS RSS가 모든 기사에 붙이는 분류·프로그램 태그 (키워드로 쓰면 같은 섹션 기사가 전부 이어져 버림)
     private static final Set<String> GENERIC_TAGS = new HashSet<>(Arrays.asList(
             "일반기사", "정치", "경제", "사회", "국제", "문화", "생활", "생활·문화", "연예", "스포츠", "과학",
             "it", "it·과학", "politics", "economy", "society", "international", "world", "culture", "life",
@@ -167,7 +167,7 @@ public final class KeywordEngine {
     private static final List<String> GENERIC_TAG_PARTS =
             Arrays.asList("sbs", "뉴스", "브리핑", "나이트라인", "모닝와이드", "기사", "리포트");
 
-    /** 기사 내용과 무관한 분류용 태그인지 (DB 에 이미 저장된 키워드를 거를 때도 사용) */
+    /** 기사 내용과 무관한 분류용 태그인지 (DB에 이미 저장된 키워드를 거를 때도 사용) */
     public static boolean isGenericTag(String tag) {
         String t = lower(tag.trim());
         if (GENERIC_TAGS.contains(t)) return true;
@@ -190,8 +190,8 @@ public final class KeywordEngine {
     public static final int LABEL_MAX = 10;
 
     /**
-     * 제목 요약 라벨 (버블 제목, 10자 이내): [속보]·(종합) 같은 머리말을 떼고 IDF 가 높은 단어 두 개.
-     * 형태소 분석 결과가 있으면 {@link #shortLabel} 을 먼저 쓰고, 이건 그 전의 대체 방식이다.
+     * 제목 요약 라벨 (버블 제목, 10자 이내): [속보]·(종합) 같은 머리말을 떼고 IDF가 높은 단어 두 개.
+     * 형태소 분석 결과가 있으면 {@link #shortLabel}을 먼저 쓰고, 이건 그 전의 대체 방식이다.
      */
     public static String titleLabel(String title, CorpusIndex index) {
         String clean = cleanTitle(title);
@@ -205,7 +205,7 @@ public final class KeywordEngine {
     }
 
     /**
-     * 핵심 단어(중요한 순)를 띄어쓰기로 이어 10자 이내 라벨로. 예) [푸틴, 비판, G20] → "푸틴 비판".
+     * 핵심 단어를 중요한 순서대로 이어 10자 이내 이름을 만든다. [푸틴, 비판, G20]이면 "푸틴 비판"이다.
      * 두 단어가 10자를 넘으면 첫 단어만. 쓸 단어가 없으면 null.
      */
     @Nullable
@@ -266,12 +266,12 @@ public final class KeywordEngine {
     public static List<WeightedKeyword> extractKeywords(String text, CorpusIndex index, int limit) {
         Map<String, Float> scores = new HashMap<>();
 
-        // 1) 기사 키워드 사전 매칭 (가중치 높음)
+        // 기사 키워드 사전에 있는 말에는 점수를 더 준다.
         for (String term : index.vocabulary) {
             int c = countOccurrences(text, term);
             if (c > 0) scores.merge(term, c * 1.5f * index.idf(term), Float::sum);
         }
-        // 2) 사전에 없는 자유 명사 토큰 (가중치 낮음)
+        // 사전에 없는 명사도 넣되 점수를 낮게 준다.
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String t : tokenize(text)) counts.merge(t, 1, Integer::sum);
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
@@ -301,7 +301,7 @@ public final class KeywordEngine {
         return result;
     }
 
-    /** 하이라이트만으로 만드는 추출 요약 (Gemini Nano 가 없을 때의 기본 엔진) */
+    /** 하이라이트만으로 만드는 추출 요약 (Gemini Nano가 없을 때의 기본 엔진) */
     public static ScrapSummary summarize(Article article, List<Highlight> highlights, CorpusIndex index) {
         List<String> texts = new ArrayList<>();
         texts.add(article.title()); // 1단계 요약 입력에는 기사 제목을 항상 넣는다

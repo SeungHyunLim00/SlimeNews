@@ -12,14 +12,14 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * 밑줄 친 문장 → 핵심 단어 고르기 (KeyBERT 방식).
+ * 밑줄 친 문장에서 핵심 단어를 고른다. KeyBERT와 같은 방식이다.
  *
- * 1) 후보: 형태소 분석기가 뽑은 명사 (KoreanNouns)
- * 2) 점수 = 0.6 × 문장과 뜻이 얼마나 가까운지(EmbeddingGemma 코사인) + 0.4 × 얼마나 드물고 자주 나왔는지(TF-IDF)
- *    (2026-12 측정: 한국어 단어 하나만으로는 임베딩이 '기준금리'를 4위로 매기는 등 흔들려서 TF-IDF 를 섞는다)
- * 3) 이미 고른 단어와 겹치거나(기준금리 ⊃ 금리) 뜻이 거의 같은 단어는 건너뛴다
+ * <p>후보는 {@link KoreanNouns}가 뽑은 명사다. 문장과 뜻이 가까운 정도(임베딩 코사인)에 0.6, 드물면서 자주 나온
+ * 정도(TF-IDF)에 0.4를 곱해 더한 점수로 줄을 세운다. 임베딩만 쓰지 않는 건 한국어 단어 하나로는 점수가 흔들려서다.
+ * 2026년 12월에 재 보니 '기준금리'가 4위로 밀렸다.
  *
- * 임베딩 모델이 없으면(embed 함수가 null) TF-IDF 만으로 고른다.
+ * <p>이미 고른 단어와 겹치거나(기준금리와 금리) 뜻이 거의 같은 단어는 건너뛴다. 임베딩 모델이 없으면 TF-IDF만으로
+ * 고른다.
  */
 public final class SemanticKeywords {
     private SemanticKeywords() {
@@ -35,9 +35,9 @@ public final class SemanticKeywords {
     }
 
     /**
-     * @param candidates  후보 단어 → 등장 횟수
+     * @param candidates  후보 단어와 등장 횟수
      * @param documentVec 문장 전체 벡터 (없으면 null)
-     * @param wordVector  후보 단어 → 벡터 (없으면 null 또는 null 을 돌려줌)
+     * @param wordVector  후보 단어의 벡터를 주는 함수. 모델이 없으면 null이고, 함수가 null을 돌려줘도 된다
      */
     public static List<WeightedKeyword> pick(Map<String, Integer> candidates, CorpusIndex index,
                                              @Nullable float[] documentVec,
@@ -45,7 +45,7 @@ public final class SemanticKeywords {
         List<WeightedKeyword> result = new ArrayList<>();
         if (candidates.isEmpty()) return result;
 
-        // 1) TF-IDF 로 1차 정렬
+        // 먼저 TF-IDF로 줄을 세운다.
         List<Scored> list = new ArrayList<>();
         for (Map.Entry<String, Integer> e : candidates.entrySet()) {
             float tfidf = (1f + (float) Math.log(e.getValue())) * index.idf(e.getKey());
@@ -54,7 +54,7 @@ public final class SemanticKeywords {
         list.sort(Comparator.comparingDouble((Scored s) -> s.tfidf).reversed());
         if (list.size() > MAX_EMBEDDED_CANDIDATES) list = new ArrayList<>(list.subList(0, MAX_EMBEDDED_CANDIDATES));
 
-        // 2) 임베딩 점수를 섞는다
+        // 임베딩 점수를 섞는다.
         boolean useEmbedding = documentVec != null && wordVector != null;
         float[] cos = new float[list.size()];
         float[][] vectors = new float[list.size()][];
@@ -80,7 +80,7 @@ public final class SemanticKeywords {
         }
         scored.sort(Comparator.comparingDouble((Scored s) -> s.score).reversed());
 
-        // 3) 겹치거나 같은 뜻인 단어는 건너뛰며 limit 개
+        // 겹치거나 뜻이 같은 단어는 건너뛰며 limit개를 채운다.
         List<Scored> picked = new ArrayList<>();
         for (Scored s : scored) {
             if (picked.size() >= limit) break;
@@ -99,7 +99,7 @@ public final class SemanticKeywords {
         return result;
     }
 
-    /** 0~1 로 늘이기 (모두 같으면 1) */
+    /** 0~1로 늘이기 (모두 같으면 1) */
     private static float[] minMax(float[] v) {
         float min = Float.MAX_VALUE;
         float max = -Float.MAX_VALUE;

@@ -16,8 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 노션 공식 API (마크다운으로 페이지 만들기·읽기·고치기). 백그라운드 스레드에서만 쓴다.
- * https://developers.notion.com/guides/data-apis/working-with-markdown-content
+ * 노션 공식 API로 페이지를 만들고 읽고 고친다. 백그라운드 스레드에서만 쓴다.
+ *
+ * @see <a href="https://developers.notion.com/guides/data-apis/working-with-markdown-content">마크다운으로 다루기</a>
  */
 public final class NotionClient implements NotionSync.Api {
 
@@ -144,7 +145,7 @@ public final class NotionClient implements NotionSync.Api {
         return new SetupException("노션 페이지를 찾을 수 없어요. 페이지 링크와 토큰의 권한을 확인해 주세요.");
     }
 
-    /** @param path 주소에 기사 내용은 넣지 않는다 (내용은 항상 body 로) */
+    /** @param path 주소에 기사 내용은 넣지 않는다 (내용은 항상 body로) */
     private JSONObject request(Connection.Method method, String path, JSONObject body) throws IOException {
         for (int attempt = 0; ; attempt++) {
             pause(lastRequest + INTERVAL_MS - System.currentTimeMillis());

@@ -25,15 +25,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 보관함 백업 실행: 정해 둔 .md 파일과 노션에 바뀐 것만 반영한다.
- * 내보내는 내용은 공유와 같다 (칠한 문장·제목·출처·링크·AI 요약만, 기사 본문은 없음).
+ * 보관함 백업. 정해 둔 .md 파일과 노션에 바뀐 기사만 반영한다.
+ *
+ * <p>나가는 내용은 공유와 같다. 칠한 문장, 제목, 출처, 링크, AI 요약만 있고 기사 본문은 없다.
  */
 public final class Backup {
     private Backup() {
     }
 
     private static final String TAG = "Backup";
-    /** 자동 백업과 '지금 백업' 이 겹쳐 같은 노션 페이지를 두 번 만들지 않게 */
+    /** 자동 백업과 '지금 백업'이 겹치면 같은 노션 페이지가 두 번 생긴다. */
     private static final Object LOCK = new Object();
 
     /**
@@ -81,7 +82,7 @@ public final class Backup {
         return items;
     }
 
-    // ───────────── 파일 ─────────────
+    // 파일
 
     private static Result writeFile(Context context, Uri uri, List<ScrapExport.Entry> entries) {
         File copy = new File(context.getFilesDir(), "backup_last.md");
@@ -128,7 +129,7 @@ public final class Backup {
         }
     }
 
-    // ───────────── 노션 ─────────────
+    // 노션
 
     private static Result syncNotion(BackupStore store, List<ScrapExport.Entry> entries) {
         NotionClient client = store.notion();

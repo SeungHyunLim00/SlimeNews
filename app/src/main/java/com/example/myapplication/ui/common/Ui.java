@@ -67,7 +67,7 @@ public final class Ui {
         return d;
     }
 
-    /** "● 경제" 처럼 색 점 + 분야 이름 */
+    /** "● 경제"처럼 색 점 + 분야 이름 */
     public static void bindCategoryTag(TextView view, Category category) {
         Context c = view.getContext();
         TextViewCompat.setTextAppearance(view, com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
@@ -110,7 +110,7 @@ public final class Ui {
 
     /**
      * 화면 가장자리까지 그리는(edge-to-edge) 앱에서 상태바·내비게이션바에 가리지 않도록 안쪽 여백을 더한다.
-     * 원래 XML 에 적힌 padding 은 유지한다.
+     * 원래 XML에 적힌 padding은 유지한다.
      */
     public static void padForSystemBars(View view, boolean top, boolean bottom) {
         final int left = view.getPaddingLeft();

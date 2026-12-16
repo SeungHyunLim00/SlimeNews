@@ -19,14 +19,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 세션·비콘·NFC·알림 설정을 SharedPreferences 에 보관한다 (작은 설정값이라 Room 대신).
- * 비콘 감지(백그라운드)와 화면이 같이 쓰므로 바뀔 때마다 {@link #changes()} 로 알린다.
+ * 세션·비콘·NFC·알림 설정을 SharedPreferences에 보관한다 (작은 설정값이라 Room 대신).
+ * 비콘 감지(백그라운드)와 화면이 같이 쓰므로 바뀔 때마다 {@link #changes()}로 알린다.
  */
 public final class ContextStore {
 
     /** 기획안에 적힌 비콘 MAC (현관 비콘) */
     public static final String DEFAULT_BEACON_MAC = "F0:F8:F2:04:52:C2";
-    /** 이 세기(dBm)보다 강하게 잡히면 '연결됨' (숫자가 클수록 가까움. -60 은 가까이, -90 은 멀리) */
+    /** 이 세기(dBm)보다 강하게 잡히면 '연결됨' (숫자가 클수록 가까움. -60은 가까이, -90은 멀리) */
     public static final int DEFAULT_RSSI_THRESHOLD = -75;
     /** 이 시간(초) 동안 한 번도 안 잡히면 '끊김' */
     public static final int DEFAULT_EXIT_SECONDS = 10;
@@ -80,7 +80,7 @@ public final class ContextStore {
         CHANGES.postValue(v == null ? 1 : v + 1);
     }
 
-    // ── 세션 ──
+    // 세션
 
     public ContextMode mode() {
         return ContextMode.fromName(prefs.getString(KEY_MODE, ContextMode.HOME.name()));
@@ -112,7 +112,7 @@ public final class ContextStore {
         return t > 0 ? t : System.currentTimeMillis() - DEFAULT_OVERNIGHT_MS;
     }
 
-    // ── 업무 시간 ──
+    // 업무 시간
 
     public long workStart() {
         return prefs.getLong(KEY_WORK_START, 0L);
@@ -130,7 +130,7 @@ public final class ContextStore {
         prefs.edit().putLong(KEY_WORK_END, time).apply();
     }
 
-    // ── 모은 소식 (밤새 소식 / 그동안 소식) ──
+    // 모은 소식 (밤새 소식 / 그동안 소식)
 
     /** 지금 세션의 모은 소식 (아직 안 만들었으면 빈 목록) */
     public List<Story> digest() {
@@ -195,7 +195,7 @@ public final class ContextStore {
     }
 
 
-    // ── 속보 알림 ──
+    // 속보 알림
 
     /** 속보 알림 받기 (기본 켜짐, 업무중에는 보내지 않는다) */
     public boolean breakingAlerts() {
@@ -236,7 +236,7 @@ public final class ContextStore {
                 .apply();
     }
 
-    // ── 비콘 ──
+    // 비콘
 
     public List<BeaconConfig> beacons() {
         List<BeaconConfig> list = new ArrayList<>();
@@ -293,7 +293,7 @@ public final class ContextStore {
         notifyChanged();
     }
 
-    // ── NFC 태그 (글을 쓸 수 없는 태그는 고유번호로 등록) ──
+    // NFC 태그 (글을 쓸 수 없는 태그는 고유번호로 등록)
 
     public Map<String, TagRole> tags() {
         Map<String, TagRole> map = new LinkedHashMap<>();
@@ -315,7 +315,7 @@ public final class ContextStore {
         log("태그 등록: " + uid + " → " + role.label);
     }
 
-    // ── 기록 (실제 비콘·태그로 시험할 때 무슨 일이 있었는지 보기) ──
+    // 기록 (실제 비콘·태그로 시험할 때 무슨 일이 있었는지 보기)
 
     public void log(String message) {
         String time = new SimpleDateFormat("HH:mm:ss", Locale.KOREA).format(new Date());

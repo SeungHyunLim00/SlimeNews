@@ -19,7 +19,7 @@ public record ScrapGroup(Article article, List<Highlight> highlights, long lates
      * 하이라이트를 기사별로 묶는다 (최근에 칠한 기사가 앞으로).
      *
      * @param highlights  칠한 순서대로 정렬된 목록
-     * @param articleById 기사 찾기. null 을 돌려주면 (이미 지워진 기사) 건너뛴다
+     * @param articleById 기사 찾기. null을 돌려주면 (이미 지워진 기사) 건너뛴다
      */
     public static List<ScrapGroup> of(List<Highlight> highlights, Function<String, Article> articleById) {
         Map<String, List<Highlight>> byArticle = new LinkedHashMap<>();

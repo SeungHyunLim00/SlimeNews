@@ -27,9 +27,9 @@ public final class ShareSheet {
     }
 
     /**
-     * 마크다운 파일 공유. text/markdown 을 모르는 앱도 많아서 text/plain 으로 받는 앱도 함께 보여 준다.
+     * 마크다운 파일 공유. text/markdown을 모르는 앱도 많아서 text/plain으로 받는 앱도 함께 보여 준다.
      *
-     * @param file cacheDir/export 안의 파일 (res/xml/file_paths.xml 에 등록된 폴더)
+     * @param file cacheDir/export 안의 파일 (res/xml/file_paths.xml에 등록된 폴더)
      */
     public static void markdownFile(Context context, File file) {
         Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
@@ -45,11 +45,11 @@ public final class ShareSheet {
                 .putExtra(Intent.EXTRA_SUBJECT, name)
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        send.setClipData(ClipData.newRawUri(name, uri)); // 읽기 권한은 ClipData 의 주소에 주어진다
+        send.setClipData(ClipData.newRawUri(name, uri)); // 읽기 권한은 ClipData의 주소에 주어진다
         return send;
     }
 
-    /** 이 앱도 '공유 → SlimeNews' 로 글을 받으므로 목록에서 자기 자신은 뺀다 */
+    /** 이 앱도 '공유 → SlimeNews'로 글을 받으므로 목록에서 자기 자신은 뺀다 */
     private static Intent chooser(Context context, Intent send, String title) {
         return Intent.createChooser(send, title)
                 .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,

@@ -20,7 +20,7 @@ import com.example.myapplication.data.Article;
 
 /**
  * 꼭 필요한 알림만: NFC 태그 결과 + 출근길·퇴근길 세션 + 백업 실패 + 고른 속보 (설정에서 끌 수 있음, 업무중에는 안 보냄).
- * 태그 결과와 세션 알림은 같은 자리(ID_SESSION)를 써서, 퇴근 태그 → 소식 준비가 한 알림에서 이어진다.
+ * 태그 결과와 세션 알림은 같은 자리(ID_SESSION)를 써서, 퇴근 태그를 찍은 알림이 그대로 소식 알림으로 바뀐다.
  */
 public final class Notifier {
     private Notifier() {

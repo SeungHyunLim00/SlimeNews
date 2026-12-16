@@ -11,10 +11,7 @@ import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
 
-/**
- * 글자를 길게 눌러 선택했을 때 뜨는 메뉴(복사·공유 …) 맨 앞에 "하이라이트" 항목을 끼워 넣는 WebView.
- * 항목을 누르면 onHighlightRequested 가 호출되고, 실제 선택 영역은 페이지 스크립트가 읽는다.
- */
+/** 글자를 길게 눌렀을 때 뜨는 메뉴 맨 앞에 '하이라이트'를 끼워 넣는 WebView. 무엇을 골랐는지는 페이지 스크립트가 읽는다. */
 @SuppressLint("ViewConstructor")
 public class HighlightWebView extends WebView {
 
@@ -51,7 +48,7 @@ public class HighlightWebView extends WebView {
                 return result;
             }
 
-            // Chromium 은 선택이 바뀔 때마다 메뉴를 비우고 다시 채우므로 여기서도 넣어 준다
+            // Chromium은 선택이 바뀔 때마다 메뉴를 비우고 다시 채우므로 여기서도 넣어 준다
             @Override
             public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
                 boolean changed = delegate.onPrepareActionMode(mode, menu);

@@ -11,7 +11,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 리스트를 DB 에 JSON 문자열로 저장하기 위한 변환기 */
+/** 리스트를 DB에 JSON 문자열로 저장하기 위한 변환기 */
 public class Converters {
 
     @TypeConverter

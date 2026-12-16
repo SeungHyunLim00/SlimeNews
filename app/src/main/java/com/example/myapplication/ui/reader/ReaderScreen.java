@@ -55,9 +55,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 기사 읽기 화면. 언론사 원문 페이지를 앱 안 브라우저(WebView)로 그대로 띄운다.
- * 글자를 길게 눌러 선택 → 메뉴의 "하이라이트" → 고른 문장만 앱에 저장.
- * 다시 열면 저장된 문장을 원문에서 찾아 형광펜을 복원하고, focusHighlightId 위치로 스크롤한다.
+ * 원문 읽기 화면. 언론사 페이지를 WebView로 그대로 띄운다.
+ *
+ * <p>글자를 길게 눌러 '하이라이트'를 고르면 그 문장만 저장한다. 다시 열면 저장한 문장을 페이지에서 찾아 칠한다. 이
+ * 일은 assets/highlighter.js가 하고, 이 클래스는 스크립트를 부르고 결과를 받는다.
  */
 public class ReaderScreen {
 
@@ -89,7 +90,7 @@ public class ReaderScreen {
     @Nullable
     private String landedUrl = null;
     private boolean onArticlePage = false;
-    /** 기사 페이지 로드가 끝난 횟수 (0 이면 아직 칠할 수 없음) */
+    /** 기사 페이지 로드가 끝난 횟수 (0이면 아직 칠할 수 없음) */
     private int pageLoads = 0;
     private Set<Long> missing = Collections.emptySet();
     @Nullable
@@ -171,7 +172,7 @@ public class ReaderScreen {
         settings.setAllowContentAccess(false);
         settings.setSupportMultipleWindows(false);
         webView.setOnHighlightRequested(this::captureSelection);
-        // 칠한 문장을 탭하면 색 바꾸기 창 (터치 자체는 그대로 WebView 가 처리)
+        // 칠한 문장을 탭하면 색 바꾸기 창 (터치 자체는 그대로 WebView가 처리)
         android.view.GestureDetector tapDetector = new android.view.GestureDetector(context,
                 new android.view.GestureDetector.SimpleOnGestureListener() {
                     @Override
@@ -183,7 +184,7 @@ public class ReaderScreen {
         webView.setOnTouchListener((v, e) -> {
             userTouched = true;
             tapDetector.onTouchEvent(e);
-            return false; // 터치는 그대로 WebView 가 처리
+            return false; // 터치는 그대로 WebView가 처리
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -191,7 +192,7 @@ public class ReaderScreen {
                 // 앱 설치 intent:// 같은 링크는 열지 않는다
                 String scheme = request.getUrl().getScheme();
                 if (!"http".equals(scheme) && !"https".equals(scheme)) return true;
-                // 사용자가 누르지 않았는데 페이지가 스스로 넘어가는 경우 (예: 세계일보 www → m. 모바일 주소)
+                // 사용자가 누르지 않았는데 페이지가 스스로 넘어가는 경우 (세계일보는 모바일 주소로 넘긴다)
                 if (request.isForMainFrame() && !request.hasGesture()) autoRedirect = true;
                 return false;
             }
@@ -247,7 +248,7 @@ public class ReaderScreen {
                 progress.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
             }
 
-            /** 공유로 가져온 글은 제목 대신 주소가 들어 있다 → 페이지 제목으로 바꾼다 */
+            /** 공유로 가져온 글은 제목 자리에 주소가 들어 있어서 페이지 제목으로 바꾼다. */
             @Override
             public void onReceivedTitle(WebView view, String title) {
                 if (titleFixed || !article.title().equals(article.url())) return;
@@ -284,7 +285,7 @@ public class ReaderScreen {
         return false;
     }
 
-    // ───────────────────────── 하이라이트 ─────────────────────────
+    // 하이라이트
 
     /** 선택한 문장을 페이지 스크립트로 읽어 저장 */
     private void captureSelection() {
@@ -445,7 +446,7 @@ public class ReaderScreen {
         handler.postDelayed(resync, 1500);
     }
 
-    // ───────────────────────── 화면 갱신 ─────────────────────────
+    // 화면 갱신
 
     /** 데이터(하이라이트 목록 등)가 바뀔 때마다 호출된다 */
     public void render() {
@@ -516,7 +517,7 @@ public class ReaderScreen {
         }
     }
 
-    // ───────────────────────── 하이라이트 목록 (아래에서 올라오는 시트) ─────────────────────────
+    // 하이라이트 목록 (아래에서 올라오는 시트)
 
     private void openSheet() {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
@@ -560,10 +561,9 @@ public class ReaderScreen {
         webView.destroy();
     }
 
-    // ───────────────────────── 도우미 ─────────────────────────
+    // 도우미
 
-    /** 쿼리·해시를 뺀 주소가 같으면 같은 기사 페이지로 본다 */
-    // 주소가 조금 달라도(쿼리·모바일 주소) 같은 기사면 true. 자세한 기준은 ArticleUrls
+    /** 쿼리나 모바일 주소처럼 조금 달라도 같은 기사면 true. 기준은 {@link ArticleUrls}에 있다. */
     private static boolean sameDocument(String a, @Nullable String b) {
         return ArticleUrls.sameDocument(a, b);
     }

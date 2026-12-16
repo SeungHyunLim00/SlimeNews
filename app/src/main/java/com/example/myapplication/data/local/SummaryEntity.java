@@ -11,7 +11,7 @@ import com.example.myapplication.data.WeightedKeyword;
 import java.util.ArrayList;
 import java.util.List;
 
-/** summaries 테이블의 한 줄 (기사별 AI 요약) */
+/** summaries 테이블의 한 줄. 기사마다 요약이 하나씩 있다. */
 @Entity(tableName = "summaries")
 public class SummaryEntity {
     @PrimaryKey

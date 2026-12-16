@@ -7,11 +7,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 노션 백업 규칙 (안드로이드·네트워크에 의존하지 않는다). 기사 하나 = 노션 페이지 하나.
- * - 새 기사: 페이지를 만든다
- * - 바뀐 기사: 페이지 내용을 바꾼다
- * - 노션에서 사용자가 고친 페이지: 덮어쓰지 않고 새로 칠한 문장만 끝에 덧붙인다
- * - 지난번과 같은 기사는 요청도 보내지 않는다
+ * 노션 백업 규칙. 기사 하나가 노션 페이지 하나다.
+ *
+ * <p>새 기사는 페이지를 만들고, 바뀐 기사는 페이지 내용을 바꾼다. 노션에서 사용자가 고친 페이지는 덮어쓰지 않고
+ * 새로 칠한 문장만 끝에 붙인다. 지난번과 같은 기사는 요청도 보내지 않는다.
+ *
+ * <p>실제 통신은 {@link Api}를 구현한 {@link NotionClient}가 한다. 덕분에 규칙만 따로 테스트할 수 있다.
  */
 public final class NotionSync {
     private NotionSync() {
@@ -90,7 +91,7 @@ public final class NotionSync {
 
     private static void create(BackupItem item, String content, Api api, States states) throws IOException {
         String id = api.create(item.title(), item.body());
-        // 바로 기억한다: 다음 요청이 실패해도 같은 페이지를 두 번 만들지 않게
+        // 여기서 바로 기억해 둔다. 다음 요청이 실패해도 같은 페이지를 두 번 만들지 않는다.
         states.put(item.key(), new State(id, content, "", item.quotes().keySet()));
         states.put(item.key(), new State(id, content, BackupItem.hash(api.read(id)), item.quotes().keySet()));
     }
@@ -107,7 +108,7 @@ public final class NotionSync {
                 String extra = BackupFile.newQuotes(item, old.ids());
                 if (!extra.isEmpty()) api.append(id, extra);
             }
-            // 사용자가 고친 페이지는 remote 를 그대로 두어 다음에도 덮어쓰지 않는다
+            // 사용자가 고친 페이지는 remote를 그대로 두어 다음에도 덮어쓰지 않는다
             Set<Long> ids = new LinkedHashSet<>(old.ids());
             ids.addAll(item.quotes().keySet());
             states.put(item.key(), new State(id, content, remote, ids));

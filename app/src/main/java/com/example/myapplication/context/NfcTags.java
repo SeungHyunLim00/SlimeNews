@@ -28,7 +28,7 @@ public final class NfcTags {
         return sb.toString();
     }
 
-    /** slimenews://tag/... 주소 → 역할 */
+    /** slimenews://tag/... 주소가 가리키는 역할 */
     @Nullable
     public static TagRole roleOf(@Nullable Uri uri) {
         if (uri == null || !TagRole.SCHEME.equals(uri.getScheme()) || !TagRole.HOST.equals(uri.getHost())) return null;
@@ -60,7 +60,7 @@ public final class NfcTags {
         return null;
     }
 
-    /** 앱이 켜져 있을 때 태그를 댄 경우: 적힌 주소 → 없으면 등록한 고유번호 */
+    /** 앱이 켜져 있을 때 댄 태그. 적힌 주소가 없으면 등록해 둔 고유번호로 찾는다. */
     @Nullable
     public static TagRole roleOf(Tag tag, ContextStore store) {
         Ndef ndef = Ndef.get(tag);

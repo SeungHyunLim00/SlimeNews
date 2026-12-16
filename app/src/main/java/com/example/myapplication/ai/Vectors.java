@@ -28,7 +28,7 @@ public final class Vectors {
         return sum;
     }
 
-    /** 여러 벡터의 평균 방향 (기사 하나의 하이라이트들 → 기사 벡터) */
+    /** 여러 벡터의 평균 방향. 기사 하나의 하이라이트들을 기사 벡터로 합칠 때 쓴다. */
     public static float[] meanNormalized(List<float[]> vectors) {
         if (vectors.isEmpty()) return new float[0];
         float[] sum = new float[vectors.get(0).length];

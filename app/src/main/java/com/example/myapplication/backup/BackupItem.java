@@ -14,10 +14,10 @@ import java.util.Map;
 /**
  * 백업할 기사 하나.
  *
- * @param key     기사를 가리키는 짧은 이름 (기사 id 의 해시)
+ * @param key     기사를 가리키는 짧은 이름 (기사 id의 해시)
  * @param heading 파일에 쓸 "## 제목" 줄
  * @param body    제목을 뺀 마크다운
- * @param quotes  하이라이트 id → 그 문장의 마크다운 (사용자가 고친 기사에 새 문장만 덧붙일 때 쓴다)
+ * @param quotes  하이라이트 id별 문장 마크다운. 사용자가 고친 기사에 새 문장만 덧붙일 때 쓴다
  */
 public record BackupItem(String key, String title, String heading, String body, Map<Long, String> quotes) {
 
@@ -38,7 +38,7 @@ public record BackupItem(String key, String title, String heading, String body, 
             }
             return out.toString();
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // SHA-256 은 모든 기기에 있다
+            throw new IllegalStateException(e); // SHA-256은 모든 기기에 있다
         }
     }
 }

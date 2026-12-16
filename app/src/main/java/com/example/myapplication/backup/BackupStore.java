@@ -21,7 +21,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** 백업 설정 (저장할 파일, 노션 연결, 주기, 마지막 결과). 노션 토큰은 휴대폰의 보안 키로 암호화해 둔다 */
+/** 백업 설정. 저장할 파일, 노션 연결, 주기, 마지막 결과를 기억한다. 노션 토큰은 휴대폰의 보안 키로 암호화해 둔다. */
 public final class BackupStore {
 
     private static final String TAG = "BackupStore";
@@ -67,7 +67,7 @@ public final class BackupStore {
         CHANGES.postValue((int) (System.nanoTime() & 0x7FFFFFFF));
     }
 
-    // ───────────── 주기 ─────────────
+    // 주기
 
     public boolean isAuto() {
         return prefs.getBoolean(KEY_AUTO, false);
@@ -87,7 +87,7 @@ public final class BackupStore {
         notifyChanged();
     }
 
-    // ───────────── 파일 ─────────────
+    // 파일
 
     @Nullable
     public Uri file() {
@@ -99,13 +99,13 @@ public final class BackupStore {
         return prefs.getString(KEY_FILE_NAME, "");
     }
 
-    /** uri = null 이면 파일 백업을 그만둔다 */
+    /** uri = null이면 파일 백업을 그만둔다 */
     public void setFile(@Nullable Uri uri, String name) {
         prefs.edit().putString(KEY_FILE, uri == null ? null : uri.toString()).putString(KEY_FILE_NAME, name).apply();
         notifyChanged();
     }
 
-    // ───────────── 노션 ─────────────
+    // 노션
 
     public boolean hasNotion() {
         return secret.contains(KEY_TOKEN) && prefs.contains(KEY_PARENT);
@@ -159,7 +159,7 @@ public final class BackupStore {
         };
     }
 
-    // ───────────── 마지막 결과 ─────────────
+    // 마지막 결과
 
     void setResult(String message) {
         prefs.edit().putString(KEY_RESULT, message).putLong(KEY_RESULT_AT, System.currentTimeMillis()).apply();
@@ -175,7 +175,7 @@ public final class BackupStore {
         return prefs.getLong(KEY_RESULT_AT, 0);
     }
 
-    // ───────────── 토큰 암호화 (Android Keystore, AES-GCM) ─────────────
+    // 토큰 암호화 (Android Keystore, AES-GCM)
 
     private static SecretKey key() throws GeneralSecurityException, java.io.IOException {
         KeyStore store = KeyStore.getInstance(KEYSTORE);

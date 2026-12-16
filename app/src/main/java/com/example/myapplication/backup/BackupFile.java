@@ -9,13 +9,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 백업 .md 파일 이어 쓰기 (안드로이드에 의존하지 않는다).
+ * 백업용 .md 파일을 이어 쓴다.
  *
- * 기사마다 화면에는 안 보이는 주석으로 감싸 두고, 다음 백업 때 그 구간만 고친다.
- * - 새 기사: 맨 위(머리말 아래)에 추가
- * - 바뀐 기사: 그 구간만 새 내용으로
- * - 사용자가 직접 고친 기사: 덮어쓰지 않고 새로 칠한 문장만 구간 끝에 덧붙인다
- * - 앱에서 지운 기사, 주석 밖에 적은 메모: 그대로 둔다
+ * <p>기사마다 화면에 안 보이는 주석으로 감싸 두고 다음 백업 때 그 구간만 고친다. 새 기사는 맨 위에 넣고,
+ * 바뀐 기사는 그 구간만 새로 쓴다. 사용자가 직접 고친 기사는 덮어쓰지 않고 새로 칠한 문장만 구간 끝에 붙인다.
+ * 앱에서 지운 기사나 주석 밖에 적은 메모는 건드리지 않는다.
+ *
+ * <p>글만 다루므로 안드로이드 없이 테스트할 수 있다.
  */
 public final class BackupFile {
     private BackupFile() {
@@ -41,7 +41,7 @@ public final class BackupFile {
             String content = item.heading() + item.body();
             Block old = find(text, item.key());
             if (old == null) {
-                if (text.contains(startMark(item.key()))) continue; // 끝 주석이 지워졌다: 어디까지인지 몰라 건드리지 않는다
+                if (text.contains(startMark(item.key()))) continue; // 끝 주석이 지워졌다. 어디까지가 이 기사인지 몰라 건드리지 않는다.
                 fresh.append('\n').append(wrap(item.key(), content, joinIds(item.quotes().keySet())));
                 added++;
             } else if (old.inner.equals(content)) {
@@ -54,7 +54,7 @@ public final class BackupFile {
                 if (extra.isEmpty()) continue;
                 Set<Long> ids = parseIds(old.ids);
                 ids.addAll(item.quotes().keySet());
-                // 해시는 그대로 둔다: 다음에도 '사용자가 고친 기사' 로 알아보게
+                // 해시를 새로 쓰면 다음 백업 때 사용자가 고친 기사인 줄 모르고 덮어쓴다.
                 text = old.replaceIn(text, startMark(item.key()) + old.hash + " " + joinIds(ids) + " -->\n"
                         + old.inner + extra + endMark(item.key()));
                 updated++;
@@ -90,7 +90,7 @@ public final class BackupFile {
         return ids;
     }
 
-    // ───────────── 주석으로 감싼 구간 ─────────────
+    // 주석으로 감싼 구간
 
     private static String startMark(String key) {
         return "<!-- slimenews:" + key + " ";

@@ -21,13 +21,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 기사·하이라이트가 바뀔 때마다 백그라운드에서 다시 계산하는 파생 데이터.
+ * 기사와 하이라이트에서 계산해 낸 값들. 둘 중 하나가 바뀌면 백그라운드에서 다시 계산한다.
  *
- * @param recommendations 내 관심 키워드와 겹치는, 아직 읽지 않은 기사
- * @param mapArticles     버블 지도에 올릴 기사 = 기간(오늘/이번 주) 안에 내가 읽은 기사.
- *                        하이라이트한 기사가 먼저(진한 버블), 그다음 읽기만 한 기사(흐린 버블)
- * @param mapRelations    버블 연결 (기사 벡터 = 제목 50% + 밑줄 평균 50% 의 임베딩 유사도, 벡터가 없으면 키워드)
- * @param mapLabels       버블 제목 (기사 제목의 핵심 단어. 한 번 정하면 map_labels 에 저장돼 바뀌지 않는다)
+ * @param recommendations 관심 키워드와 겹치는, 아직 읽지 않은 기사
+ * @param mapArticles     버블 지도에 올릴 기사. 하이라이트했거나 '버블에 추가'한 기사다
+ * @param mapRelations    버블 사이의 연결
+ * @param mapLabels       버블 제목. 한 번 정하면 map_labels에 저장해서 바뀌지 않는다
  */
 public record Insights(
         CorpusIndex index,
@@ -43,18 +42,17 @@ public record Insights(
     /** 관계 맵 버블 수. 16개 초과 시 지도가 넓어지고 처음엔 축소된 상태로 보인다 (확대해서 탐색) */
     private static final int MAP_SIZE = 40;
     /**
-     * 기사 벡터(제목 + 밑줄 문장 평균)가 이만큼 비슷하면 버블을 잇는다.
-     * 2026-12 실제 하이라이트 13기사 측정: 같은 주제 0.49~0.70, 무관 0.23~0.35.
-     * (예전 기준 0.68 은 밑줄만 비교했을 때 최댓값 0.46 보다 커서 연결이 하나도 없었다)
+     * 기사 벡터가 이만큼 비슷하면 버블을 잇는다. 2026년 12월에 실제로 하이라이트한 기사 13개로 재 보니
+     * 같은 주제는 0.49~0.70, 상관없는 기사는 0.23~0.35였다.
      */
     static final float LINK_SIMILARITY = 0.48f;
     /** 버블마다 가장 비슷한 버블 하나는 이 값 이상이면 잇는다 (혼자 떨어진 버블을 줄임) */
     static final float NEAREST_SIMILARITY = 0.42f;
-    /** 버블마다 AI 연결은 2개까지 (3개면 선이 너무 많아 덩어리가 아니라 거미줄처럼 보였다) */
+    /** 버블마다 AI 연결은 2개까지 (3개면 선이 많아 거미줄처럼 보인다) */
     private static final int LINKS_PER_BUBBLE = 2;
 
     /**
-     * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 예전 TF-IDF 방식
+     * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 TF-IDF로 대신한다
      * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
      * @param fixedLabels 한 번 정해 저장한 버블 제목 (있으면 다시 계산하지 않는다)
      */
@@ -62,7 +60,7 @@ public record Insights(
                                    Map<String, ArticleSemantics> semantics,
                                    List<Relation> userLinks, Map<String, String> fixedLabels,
                                    CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
-        // ── 내 관심 키워드 + 추천 (전체 하이라이트 기준) ──
+        // 내 관심 키워드 + 추천 (전체 하이라이트 기준)
         StringBuilder text = new StringBuilder();
         Set<String> scrapped = new HashSet<>();
         for (Highlight h : highlights) {
@@ -82,7 +80,7 @@ public record Insights(
         }
         List<Recommendation> recommendations = KeywordEngine.recommend(interests, candidates, now);
 
-        // ── 버블 지도: 기간 안에 밑줄 친 기사 + '버블에 추가'한 기사 ──
+        // 버블 지도: 기간 안에 밑줄 친 기사 + '버블에 추가'한 기사
         Map<String, List<Highlight>> byArticle = new HashMap<>();
         Map<String, Long> lastHighlightAt = new HashMap<>();
         for (Highlight h : highlights) {
@@ -173,13 +171,13 @@ public record Insights(
     }
 
     /**
-     * 버블 연결.
-     * - 두 기사 모두 벡터가 있으면: 코사인 유사도 ≥ LINK_SIMILARITY (0.54↑ 굵게, 0.62↑ 더 굵게),
-     *   또는 그 버블에게 가장 비슷한 버블이고 ≥ NEAREST_SIMILARITY 일 때
-     *   또는 제목의 핵심 단어가 같을 때 (예: 둘 다 'G20' 기사)
-     * - 그 밖에는: 같은 키워드가 있을 때
-     * 버블마다 가장 강한 연결 LINKS_PER_BUBBLE 개만 남긴다.
-     * 사용자가 직접 묶은 쌍(userLinks)은 그와 상관없이 모두 넣고, 가장 강하게(Relation.USER) 당긴다.
+     * 어느 버블끼리 이을지 정한다.
+     *
+     * <p>둘 다 벡터가 있으면 {@link #LINK_SIMILARITY} 이상으로 비슷하거나, 제목의 핵심 단어가 같을 때 잇는다. 혼자
+     * 남는 버블을 줄이려고, 가장 비슷한 짝은 {@link #NEAREST_SIMILARITY}만 넘어도 잇는다. 벡터가 없으면 같은
+     * 키워드가 있는지 본다. 이렇게 찾은 연결은 버블마다 {@link #LINKS_PER_BUBBLE}개까지만 남긴다.
+     *
+     * <p>사용자가 직접 묶은 쌍은 개수와 상관없이 모두 넣고 가장 세게 당긴다.
      */
     public static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
                                     Map<String, List<String>> titleWordsOf, Map<String, float[]> vectorOf,
@@ -187,7 +185,7 @@ public record Insights(
         // 지도에 있는 버블끼리의 사용자 묶음
         Set<String> onMap = new HashSet<>();
         for (Article a : articles) onMap.add(a.id());
-        Set<String> userPairs = new HashSet<>(); // 직접 묶었거나 떼어 놓은 쌍: AI 가 손대지 않는다
+        Set<String> userPairs = new HashSet<>(); // 직접 묶었거나 떼어 놓은 쌍: AI가 손대지 않는다
         List<Relation> user = new ArrayList<>();
         for (Relation r : userLinks) {
             if (!onMap.contains(r.a()) || !onMap.contains(r.b())) continue;
@@ -281,9 +279,9 @@ public record Insights(
     }
 
     /**
-     * 버블 제목: 기사 제목을 단어식으로 줄인 말 (10자 이내, 예: "푸틴 비판"). 밑줄과는 상관없다.
-     * 형태소 분석 결과(제목의 핵심 단어, 중요한 순)가 있으면 그것으로, 아직 없으면 TF-IDF,
-     * 그것도 안 되면 제목 앞부분을 자른다.
+     * 버블 제목. 기사 제목을 "푸틴 비판"처럼 10자 안으로 줄인 말이다. 밑줄은 보지 않는다.
+     *
+     * <p>형태소 분석 결과가 아직 없으면 TF-IDF로 고르고, 그것도 안 되면 제목 앞부분을 자른다.
      */
     public static String labelFor(Article a, @Nullable ArticleSemantics semantics, CorpusIndex index) {
         if (semantics != null && !semantics.titleKeywords().isEmpty()) {

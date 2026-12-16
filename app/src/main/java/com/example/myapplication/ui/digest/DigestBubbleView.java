@@ -18,10 +18,10 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * '모은 소식' 팝업의 슬라임 버블들.
- * - 버블 하나 = 사건 하나 (키워드). 기사가 많은 사건은 조금 더 크다. 속보는 빨간 테두리.
- * - 그 사건의 기사를 하나라도 읽으면 방울이 튀며 버블이 '퐁' 하고 터진다.
- * - 버블들은 화면 안에서 천천히 떠다니며 서로 밀어낸다 (간단한 물리).
+ * 모은 소식 팝업의 슬라임 버블들.
+ *
+ * <p>버블 하나가 사건 하나다. 기사가 많으면 조금 더 크고, 속보는 테두리가 빨갛다. 버블은 천천히 떠다니며 서로
+ * 밀어내다가, 그 사건의 기사를 하나라도 읽으면 방울이 튀며 터진다.
  */
 public class DigestBubbleView extends View {
 
@@ -82,7 +82,7 @@ public class DigestBubbleView extends View {
         listener = l;
     }
 
-    /** 버블 하나 추가 (remaining = 아직 안 읽은 기사 수, 0 이면 넣지 않음) */
+    /** 버블 하나 추가 (remaining = 아직 안 읽은 기사 수, 0이면 넣지 않음) */
     public void addBubble(String label, int remaining, boolean breaking) {
         Bubble b = new Bubble();
         b.label = label;

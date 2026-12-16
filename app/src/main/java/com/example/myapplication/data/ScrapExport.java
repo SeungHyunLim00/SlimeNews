@@ -11,10 +11,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 하이라이트를 다른 앱으로 내보낼 글 만들기 (안드로이드에 의존하지 않는다).
+ * 하이라이트를 다른 앱으로 내보낼 글로 만든다. 메신저용 글과 마크다운 두 가지가 있다.
  *
- * 저작권: 기사 본문은 내보내지 않는다. 내보내는 것은 칠한 문장 + 제목·언론사·날짜·원문 링크 + AI 요약·키워드뿐이다.
- * (Article.paragraphs 는 RSS 요약문이지만 이것도 넣지 않는다)
+ * <p>저작권 때문에 기사 본문은 절대 넣지 않는다. 칠한 문장, 제목, 언론사, 날짜, 원문 링크, AI 요약과 키워드만 나간다.
+ * {@link Article#paragraphs}는 RSS 요약이지만 이것도 넣지 않는다.
+ *
+ * <p>안드로이드 클래스를 쓰지 않아서 단위 테스트로 결과를 확인할 수 있다.
  */
 public final class ScrapExport {
     private ScrapExport() {
@@ -31,7 +33,7 @@ public final class ScrapExport {
     public record Entry(Article article, List<Highlight> highlights, ScrapSummary summary) {
     }
 
-    // ───────────── 메신저용 글 (기사 하나) ─────────────
+    // 메신저용 글 (기사 하나)
 
     /** 링크의 문장 표시 부분이 이보다 길어지면 나머지 문장은 링크에서 뺀다 (글에는 모두 들어간다) */
     private static final int MAX_FRAGMENT = 500;
@@ -76,7 +78,7 @@ public final class ScrapExport {
         return TextFragments.attach(a.url(), directives);
     }
 
-    // ───────────── 마크다운 파일 (보관함 전체) ─────────────
+    // 마크다운 파일 (보관함 전체)
 
     /** 예: SlimeNews_보관함_2026-12-16.md */
     public static String fileName(long now, ZoneId zone) {
@@ -132,7 +134,7 @@ public final class ScrapExport {
                 + (link.isEmpty() ? "" : "\n[원문에서 이 문장 보기](" + linkTarget(link) + ")\n");
     }
 
-    // ───────────── 공통 ─────────────
+    // 공통
 
     /** 언론사 · 분야 · 발행일 */
     private static String meta(Article a, ZoneId zone) {
@@ -159,7 +161,7 @@ public final class ScrapExport {
         return url.trim().replace(" ", "%20").replace("(", "%28").replace(")", "%29");
     }
 
-    // '~' 는 "3~5월, 7~9월" 이 취소선이 되는 것을 막고, '$' 는 노션에서 수식이 되는 것을 막는다. ']' 는 링크가 되는 "](" 모양일 때만 (예: [속보] 는 그대로)
+    // '~'는 "3~5월, 7~9월" 이 취소선이 되는 것을 막고, '$'는 노션에서 수식이 되는 것을 막는다. ']'는 링크가 되는 "](" 모양일 때만 (예: [속보]는 그대로)
     private static final Pattern INLINE = Pattern.compile("[\\\\`*_<~$]|](?=\\()");
     private static final Pattern LINE_START = Pattern.compile("^(?:(\\d{1,9})([.)])|([#>+=-]))");
 

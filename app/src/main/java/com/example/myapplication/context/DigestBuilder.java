@@ -26,15 +26,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 쌓인 뉴스 고르기 (밤새 소식 / 그동안 소식). 업무 중 잠금 화면의 '토픽 N개'도 같은 계산을 쓴다. 버블 지도와 같은 방법으로 묶고 이름 붙인다.
+ * 쌓인 뉴스에서 '모은 소식'에 넣을 사건을 고른다. 업무 중 잠금 화면의 '토픽 N개'도 이 계산을 쓴다.
  *
- * 1) 기간 안에 구독 언론사가 낸 기사만 (최근 것부터 최대 {@link #MAX_CANDIDATES}개)
- * 2) 버블 지도와 같은 관계 계산({@link Insights#relations}): 제목 명사가 겹치는 기사끼리 연결
- *    (지도는 임베딩 유사도도 쓰지만, 앱이 꺼진 채 백그라운드에서 돌 때는 무거운 모델 없이 형태소 분석만 쓴다)
- * 3) 버블 지도와 같은 그룹 나누기({@link Grouping}): 강한 연결부터, 그룹 최대 6개, 약한 사슬은 끊기
- * 4) 순서: 속보 → 여러 언론사가 다룬 사건 → 내 관심 키워드와 맞는 사건 → 최신
- * 5) 버블(사건) 최대 7개, 기사는 모두 합쳐 최대 10개 (사건마다 1~3개)
- * 6) 버블 이름: 버블 지도에 이미 정해진 이름이 있으면 그것, 없으면 지도와 같은 방법(제목 명사 → 10자 이내)
+ * <p>기간 안에 나온 기사를 버블 지도와 같은 방법({@link Insights#relations}, {@link Grouping})으로 묶는다.
+ * 다만 앱이 꺼진 채로도 돌아야 해서 무거운 임베딩 모델은 쓰지 않고 제목의 명사만 본다.
+ *
+ * <p>속보, 여러 언론사가 다룬 사건, 내 관심 키워드와 맞는 사건, 최신 순으로 고른다. 이름은 지도에서 이미 정한
+ * 버블 제목이 있으면 그대로 쓴다.
  */
 public final class DigestBuilder {
     private DigestBuilder() {
@@ -61,7 +59,7 @@ public final class DigestBuilder {
      * @param articles      모든 기사 (최신순)
      * @param interestWords 내 관심 키워드 (소문자)
      * @param nouns         형태소 분석기 (없으면 간단한 단어 나누기)
-     * @param fixedLabels   버블 지도에 이미 정해 둔 버블 이름 (기사 id → 이름)
+     * @param fixedLabels   버블 지도에서 이미 정한 이름. 키는 기사 id
      */
     public static List<Story> build(List<Article> articles, Set<String> interestWords, long from, long to,
                                     @Nullable KoreanNouns nouns, Map<String, String> fixedLabels) {
@@ -133,7 +131,7 @@ public final class DigestBuilder {
         return stories;
     }
 
-    /** 버블 이름: 지도에서 정한 이름 → 제목 명사 두 개(10자 이내) → 제목 앞부분 */
+    /** 지도에서 정한 이름이 없으면 제목의 명사 두 개, 그것도 없으면 제목 앞부분을 쓴다. */
     private static String label(Article a, @Nullable List<WeightedKeyword> keywords,
                                 Map<String, String> fixedLabels, CorpusIndex index) {
         String fixed = fixedLabels.get(a.id());
