@@ -68,7 +68,7 @@ public class TextFragmentsTest {
         StringBuilder text = new StringBuilder();
         for (int i = 1; i <= 30; i++) text.append("단어").append(i).append(' ');
         assertEquals(URL + "#:~:text=단어1 단어2 단어3 단어4,단어27 단어28 단어29 단어30",
-                decoded(TextFragments.link(URL, text.toString(), "앞", "뒤")));
+                decoded(TextFragments.link(URL, text.toString(), "앞", "”라고 말했다")));
     }
 
     @Test
@@ -94,5 +94,38 @@ public class TextFragmentsTest {
         assertEquals("", TextFragments.link("", "x", "", ""));
         assertEquals("", TextFragments.link(null, "x", "", ""));
         assertEquals("", TextFragments.link(URL, " \n ", "", ""));
+    }
+
+    @Test
+    public void longSentenceEndingInsideWordNeedsSuffix() throws Exception {
+        // "강화" 까지만 칠했고 원문은 "강화하려는": 뒤문맥이 없으면 브라우저가 못 찾는다
+        StringBuilder text = new StringBuilder();
+        for (int i = 1; i <= 30; i++) text.append("단어").append(i).append(' ');
+        assertEquals(URL + "#:~:text=단어1 단어2 단어3 단어4,단어28 단어29 단어30 강화,-하려는",
+                decoded(TextFragments.link(URL, text + "강화", "앞", "하려는 움직임이")));
+    }
+
+    @Test
+    public void shortDirectiveKeepsHangulReadable() {
+        assertEquals("러시아의%20군사적%20위협이,기능을%20강화,-하려는",
+                TextFragments.shortDirective("러시아의 군사적 위협이 고조되는 가운데 정보기관을 신설하거나 기능을 강화", "기자입니다. 구독", "하려는 움직임이"));
+        // 문장 부호로 끝나면 뒤문맥이 필요 없다
+        assertEquals("가나다라%20마바사아%20자차카타%2E",
+                TextFragments.shortDirective("가나다라 마바사아 자차카타.", "앞", "뒤 문맥"));
+        // 짧은 구절은 같은 말이 또 있을 수 있어 앞뒤 한 단어씩
+        assertEquals("밝혔다%2E-,공사%20구간은,-모두", TextFragments.shortDirective("공사 구간은", "15일 밝혔다.", "모두 12km"));
+    }
+
+    @Test
+    public void shortRangeEndIsUniqueInsideSentence() {
+        // 마지막 두 단어 "늘고 있다" 가 문장 안에 두 번: 한 번만 나올 때까지 늘린다
+        assertEquals("수출이%20크게%20늘고,수입도%20늘고%20있다%2E",
+                TextFragments.shortDirective("수출이 크게 늘고 또 늘고 있다. 그리고 수입도 늘고 있다.", "", ""));
+    }
+
+    @Test
+    public void attachesSeveralDirectives() {
+        assertEquals(URL + "#:~:text=a&text=b", TextFragments.attach(URL, java.util.Arrays.asList("a", "b")));
+        assertEquals("", TextFragments.attach("", java.util.Arrays.asList("a", "b")));
     }
 }

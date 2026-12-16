@@ -81,19 +81,32 @@ public class ScrapExportTest {
     @Test
     public void shareTextIsPlainAndSigned() {
         String text = ScrapExport.shareText(entry(article("a", "Title", "https://e.com/1"),
-                summary("a", "한 줄 요약", "수출"), "first *별*"), KST);
+                summary("a", "한 줄 요약", "수출"), "first *별*", "둘째 문장"), KST);
         assertEquals("""
                 Title
                 가상일보 · 경제 · 2026-12-16
-                원문: https://e.com/1
 
-                “first *별*”
-                원문에서 이 문장 보기: https://e.com/1#:~:text=first%20%2A%EB%B3%84%2A
+                • first *별*
+                • 둘째 문장
 
                 AI 요약 (Gemini Nano): 한 줄 요약
                 키워드: 수출
 
+                원문에서 밑줄 친 곳 보기
+                https://e.com/1#:~:text=first%20%2A별%2A&text=둘째%20문장
+
                 — SlimeNews 에서 밑줄 친 문장""", text);
+    }
+
+    @Test
+    public void shareLinkStaysShortWithManyHighlights() {
+        String[] many = new String[40];
+        for (int i = 0; i < many.length; i++) many[i] = "문장" + i + " 가나다라 마바사아 자차카타 파하";
+        String text = ScrapExport.shareText(entry(article("a", "t", "https://e.com/1"), null, many), KST);
+        assertTrue(text.contains("• 문장39 "));
+        for (String line : text.split("\n")) {
+            if (line.startsWith("https://")) assertTrue("" + line.length(), line.length() < 700);
+        }
     }
 
     @Test

@@ -33,29 +33,47 @@ public final class ScrapExport {
 
     // ───────────── 메신저용 글 (기사 하나) ─────────────
 
-    /** 메신저에서 그대로 읽히도록 마크다운 기호 없이 */
+    /** 링크의 문장 표시 부분이 이보다 길어지면 나머지 문장은 링크에서 뺀다 (글에는 모두 들어간다) */
+    private static final int MAX_FRAGMENT = 500;
+
+    /**
+     * 메신저에서 그대로 읽히도록 마크다운 기호 없이.
+     * 링크는 하나만: 원문을 열면 칠한 문장이 모두 표시된다.
+     */
     public static String shareText(Entry entry, ZoneId zone) {
         Article a = entry.article();
         StringBuilder out = new StringBuilder();
         out.append(Texts.collapseSpaces(a.title())).append('\n');
-        out.append(meta(a, zone)).append('\n');
-        if (!Texts.isBlank(a.url())) out.append("원문: ").append(a.url().trim()).append('\n');
-
+        out.append(meta(a, zone)).append("\n\n");
         for (Highlight h : entry.highlights()) {
-            out.append("\n“").append(Texts.collapseSpaces(h.text())).append("”\n");
-            String link = TextFragments.link(a.url(), h.text(), h.prefix(), h.suffix());
-            if (!link.isEmpty()) out.append("원문에서 이 문장 보기: ").append(link).append('\n');
+            out.append("• ").append(Texts.collapseSpaces(h.text())).append('\n');
         }
 
         ScrapSummary s = entry.summary();
         if (s != null) {
-            out.append('\n');
-            out.append("AI 요약 (").append(s.engine().label).append("): ")
+            out.append("\nAI 요약 (").append(s.engine().label).append("): ")
                     .append(Texts.collapseSpaces(s.headline())).append('\n');
             String keywords = keywords(s);
             if (!keywords.isEmpty()) out.append("키워드: ").append(keywords).append('\n');
         }
+
+        String link = linkToAll(a, entry.highlights());
+        if (!link.isEmpty()) out.append("\n원문에서 밑줄 친 곳 보기\n").append(link).append('\n');
         return out.append('\n').append(SIGNATURE).toString();
+    }
+
+    /** 칠한 문장을 모두 표시하는 링크 하나 */
+    private static String linkToAll(Article a, List<Highlight> highlights) {
+        List<String> directives = new ArrayList<>();
+        int length = 0;
+        for (Highlight h : highlights) {
+            String d = TextFragments.shortDirective(h.text(), h.prefix(), h.suffix());
+            if (d.isEmpty()) continue;
+            length += d.length();
+            if (!directives.isEmpty() && length > MAX_FRAGMENT) break;
+            directives.add(d);
+        }
+        return TextFragments.attach(a.url(), directives);
     }
 
     // ───────────── 마크다운 파일 (보관함 전체) ─────────────
