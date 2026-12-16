@@ -86,6 +86,7 @@
       if (from > 0) t = t.splitText(from);
       var m = document.createElement('mark');
       m.setAttribute('data-slime-id', String(id));
+      m.setAttribute('data-slime-color', String(color));
       m.style.cssText = 'background:' + c[0] + ' !important;color:inherit !important;padding:0 !important;' +
         'border-bottom:2px solid ' + c[1] + ' !important;border-radius:2px;';
       t.parentNode.insertBefore(m, t);
@@ -189,13 +190,39 @@
     return result;
   }
 
-  // 저장된 하이라이트 목록으로 다시 칠한다. 위치를 못 찾은 id 목록을 돌려준다
+  // found 가 이미 그대로 칠해져 있고 다른 칠은 없는지
+  function isPainted(found) {
+    var marks = document.querySelectorAll('mark[data-slime-id]'), texts = {}, colors = {}, count = 0;
+    for (var i = 0; i < marks.length; i++) {
+      var id = marks[i].getAttribute('data-slime-id');
+      if (!(id in texts)) { texts[id] = ''; colors[id] = marks[i].getAttribute('data-slime-color'); count++; }
+      texts[id] += marks[i].textContent;
+    }
+    if (count !== found.length) return false;
+    for (var j = 0; j < found.length; j++) {
+      var h = found[j].h;
+      // 공백만 있는 조각은 칠하지 않으므로 공백을 빼고 비교한다
+      if (!(h.id in texts) || colors[h.id] !== h.color ||
+        texts[h.id].replace(/\s+/g, '') !== String(h.text).replace(/\s+/g, '')) return false;
+    }
+    return true;
+  }
+
+  // 저장된 하이라이트 목록으로 다시 칠한다. 위치를 못 찾은 id 목록을 돌려준다.
+  // 페이지를 불러오는 동안 여러 번 불린다. 달라진 것이 없으면 건드리지 않아야 고르던 글자의 선택이 풀리지 않는다
   function sync(list) {
-    unpaintAll();
-    var ix = buildIndex(), found = [], missing = [];
+    var found = [], missing = [];
+    if (!document.body) return { missing: list.map(function (h) { return h.id; }) };
+    var ix = buildIndex();
     for (var i = 0; i < list.length; i++) {
       var span = locate(ix, list[i]);
       if (span) found.push({ h: list[i], s: span[0], e: span[1] }); else missing.push(list[i].id);
+    }
+    if (isPainted(found)) return { missing: missing };
+    if (document.querySelector('mark[data-slime-id]')) {
+      // 칠을 지우면 텍스트 노드가 다시 합쳐지므로 색인도 새로 만든다. 글자는 그대로라 찾아 둔 위치는 계속 맞다
+      unpaintAll();
+      ix = buildIndex();
     }
     found.sort(function (a, b) { return b.s - a.s; });
     var limit = Infinity;
@@ -223,6 +250,14 @@
     return true;
   }
 
+  // 하이라이트가 화면 밖으로 밀려났으면 다시 가운데로 (위쪽 광고나 사진이 늦게 떠서 본문이 내려간 경우)
+  function keepInView(id) {
+    var m = document.querySelector('mark[data-slime-id="' + id + '"]');
+    if (!m) return;
+    var r = m.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) m.scrollIntoView({ block: 'center' });
+  }
+
   // 화면 좌표(CSS px)에 있는 하이라이트: { id, top, bottom } (탭한 줄의 위치, CSS px). 없으면 null
   function markAt(x, y) {
     var el = document.elementFromPoint(x, y);
@@ -240,5 +275,5 @@
     return null;
   }
 
-  window.__slime = { capture: capture, sync: sync, focus: focus, markAt: markAt };
+  window.__slime = { capture: capture, sync: sync, focus: focus, keepInView: keepInView, markAt: markAt };
 })();
