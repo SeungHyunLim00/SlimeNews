@@ -83,11 +83,11 @@ public final class RecommendationViews {
             apply.run();
         });
 
-        // 손가락 든 슬라임이 가끔(3분마다) 오른쪽에서 빼꼼 나왔다 들어간다
+        // 손가락 든 슬라임이 가끔(3분마다) 오른쪽 벽에서 반쯤 빼꼼 나왔다 들어간다
         android.widget.FrameLayout outer = new android.widget.FrameLayout(c);
         outer.addView(box);
         android.widget.ImageView slime = new android.widget.ImageView(c);
-        slime.setImageResource(R.drawable.slime_recommend);
+        slime.setImageResource(R.drawable.slime_recommend_side);
         slime.setContentDescription("추천 슬라임");
         android.widget.FrameLayout.LayoutParams slp = new android.widget.FrameLayout.LayoutParams(
                 Ui.dp(c, 76), Ui.dp(c, 76), Gravity.END | Gravity.BOTTOM);
@@ -113,29 +113,38 @@ public final class RecommendationViews {
     private static final long FIRST_PEEK_MS = 3_000L;
     private static final long PEEK_EVERY_MS = 3 * 60_000L;
 
-    /** 오른쪽 밖에서 통통 튀어나와 몸을 흔들고, 잠시 뒤 다시 들어간다 */
+    /**
+     * 오른쪽 벽 뒤에서 몸을 반쯤 내밀었다(옆으로 누운 슬라임), 살짝 들어갔다 나왔다 하고, 잠시 뒤 다시 숨는다.
+     * (슬라임 그림은 반시계로 90도 돌려 바닥이 오른쪽 벽에 붙어 있다)
+     */
     private static void peekOnce(View slime) {
-        float out = slime.getWidth() > 0 ? slime.getWidth() * 1.1f : 200f;
+        float w = slime.getWidth() > 0 ? slime.getWidth() : 200f;
+        float hidden = w * 1.05f;   // 벽 뒤로 완전히 숨음
+        float peek = w * 0.42f;     // 반쯤(58%) 내밈
+        float shy = w * 0.55f;      // 살짝 들어감
         slime.animate().cancel();
-        slime.setTranslationX(out);
-        slime.setRotation(0f);
+        slime.setTranslationX(hidden);
         slime.setVisibility(View.VISIBLE);
-        slime.animate().translationX(0f).setStartDelay(0).setDuration(520)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f))
-                .withEndAction(() -> wiggle(slime, out))
+        slime.animate().translationX(peek).setStartDelay(0).setDuration(560)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f))
+                .withEndAction(() -> bob(slime, peek, shy, hidden, 2))
                 .start();
     }
 
-    private static void wiggle(View slime, float out) {
-        slime.animate().rotation(-8f).setDuration(160).setStartDelay(0)
-                .withEndAction(() -> slime.animate().rotation(6f).setDuration(160)
-                        .withEndAction(() -> slime.animate().rotation(0f).setDuration(160)
-                                .withEndAction(() -> slime.animate().translationX(out)
-                                        .setStartDelay(2600).setDuration(420)
-                                        .setInterpolator(new android.view.animation.AnticipateInterpolator(1.2f))
-                                        .withEndAction(() -> slime.setVisibility(View.INVISIBLE))
-                                        .start())
-                                .start())
+    /** 살짝 들어갔다 나오기를 times 번 하고 숨는다 */
+    private static void bob(View slime, float peek, float shy, float hidden, int times) {
+        if (times <= 0) {
+            slime.animate().translationX(hidden).setStartDelay(1800).setDuration(420)
+                    .setInterpolator(new android.view.animation.AnticipateInterpolator(1.1f))
+                    .withEndAction(() -> slime.setVisibility(View.INVISIBLE))
+                    .start();
+            return;
+        }
+        slime.animate().translationX(shy).setStartDelay(700).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> slime.animate().translationX(peek).setStartDelay(150).setDuration(320)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f))
+                        .withEndAction(() -> bob(slime, peek, shy, hidden, times - 1))
                         .start())
                 .start();
     }
