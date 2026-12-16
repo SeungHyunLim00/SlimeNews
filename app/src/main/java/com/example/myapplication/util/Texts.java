@@ -12,6 +12,11 @@ public final class Texts {
         return s == null || s.trim().isEmpty();
     }
 
+    /** 줄바꿈·연속 공백을 한 칸으로 접고 양끝을 자른다 (null 이면 "") */
+    public static String collapseSpaces(String s) {
+        return s == null ? "" : s.replaceAll("[\\s\u00A0]+", " ").trim();
+    }
+
     /** 오른쪽 공백만 지운다 */
     public static String trimEnd(String s) {
         int end = s.length();
