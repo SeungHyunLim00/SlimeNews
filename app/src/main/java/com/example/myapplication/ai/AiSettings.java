@@ -13,6 +13,9 @@ public final class AiSettings {
     private static final String KEY_SUMMARY_ENGINE = "summary_engine";
     private static final String KEY_EMBEDDING = "use_embedding";
     private static final String KEY_LINK_LEVEL = "link_level";
+    private static final String KEY_KEYWORD_VERSION = "keyword_version";
+    /** 저장된 요약의 키워드까지 새로 뽑아야 할 만큼 방법이 바뀌면 1 올린다. */
+    private static final int KEYWORD_VERSION = 2;
 
     private final SharedPreferences prefs;
 
@@ -45,5 +48,14 @@ public final class AiSettings {
 
     public void setLinkLevel(int level) {
         prefs.edit().putInt(KEY_LINK_LEVEL, level).apply();
+    }
+
+    /** 저장된 요약의 키워드가 예전 방법으로 뽑은 것인지 */
+    public boolean hasOldKeywords() {
+        return prefs.getInt(KEY_KEYWORD_VERSION, 1) < KEYWORD_VERSION;
+    }
+
+    public void markKeywordsRenewed() {
+        prefs.edit().putInt(KEY_KEYWORD_VERSION, KEYWORD_VERSION).apply();
     }
 }

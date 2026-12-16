@@ -1,89 +1,83 @@
 package com.example.myapplication.ai;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.util.Log;
 
-import kr.co.shineware.nlp.komoran.constant.DEFAULT_MODEL;
-import kr.co.shineware.nlp.komoran.core.Komoran;
-import kr.co.shineware.nlp.komoran.model.KomoranResult;
-import kr.co.shineware.nlp.komoran.model.Token;
+import com.example.myapplication.util.Texts;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import kr.pe.bab2min.Kiwi;
+import kr.pe.bab2min.KiwiBuilder;
 
 /**
- * 형태소 분석기 KOMORAN(Apache 2.0)으로 문장에서 명사만 뽑는다. "한국은행이 기준금리를 동결하면서"를 넣으면
- * 한국은행, 기준금리, 동결이 나온다.
+ * 형태소 분석기 Kiwi(Apache 2.0)로 글에서 명사를 뽑는다. "한국은행이 기준금리를 동결하면서"를 넣으면 한국은행, 기준금리,
+ * 동결이 나온다.
  *
- * <p>처음 만들 때 사전(약 1.7MB)을 읽느라 1~2초 걸린다. 백그라운드 스레드에서 한 번만 만들고 그 스레드에서만 쓴다.
+ * <p>전에 쓰던 KOMORAN은 사전에 없는 이름을 조각냈다. 2026년 12월에 모은 기사로 재 보니 '조희대'가 나온 글 89개 중
+ * 1개에서만 이름을 온전히 뽑았고, Kiwi는 89개 모두 뽑았다.
+ *
+ * <p>사전이 커서 만드는 데 몇 초 걸리고 메모리를 250MB쯤 쓴다. 다 썼으면 {@link #close}로 내린다. 여러 스레드에서
+ * 같이 쓰면 안 된다.
  */
-public final class KoreanNouns {
+public final class KoreanNouns implements AutoCloseable {
 
-    private final Komoran komoran = new Komoran(DEFAULT_MODEL.LIGHT);
+    private static final String TAG = "KoreanNouns";
+    private static final String MODEL_DIR = "kiwi/";
+    /** 분석기가 낱말로 쪼개는 이름. 국민의힘은 '국민의 힘'이 된다. */
+    private static final List<String> NAMES = Collections.singletonList("국민의힘");
 
-    /** 명사·고유명사·외국어(AI, HBM) */
-    private static boolean isNounTag(String pos) {
-        return pos.equals("NNG") || pos.equals("NNP") || pos.equals("SL");
-    }
+    private final Kiwi kiwi;
+    private final Kiwi.AnalyzeOption option = new Kiwi.AnalyzeOption(Kiwi.Match.allWithNormalizing);
 
-    /**
-     * 후보 단어와 등장 횟수 (처음 나온 순서대로).
-     * 붙어 있는 명사는 하나로 합친 것도 후보로 넣는다 (가계, 대출, 가계대출).
-     */
-    public Map<String, Integer> candidates(String text) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        if (text == null || text.trim().isEmpty()) return counts;
-        KomoranResult result = komoran.analyze(text);
-        List<Token> tokens = result.getTokenList();
-
-        List<Token> run = new ArrayList<>();
-        for (Token t : tokens) {
-            boolean continues = !run.isEmpty() && run.get(run.size() - 1).getEndIndex() == t.getBeginIndex();
-            // 외국어 바로 뒤에 붙은 숫자도 명사 묶음에 넣는다. 그래야 G20이 G와 20으로 갈라지지 않는다.
-            boolean noun = isNounTag(t.getPos())
-                    || (t.getPos().equals("SN") && continues && run.get(run.size() - 1).getPos().equals("SL"));
-            if (noun && (run.isEmpty() || continues)) {
-                run.add(t);
-                continue;
+    /** 사전 파일이 없거나 이 기기에서 돌지 않으면 예외나 에러를 던진다. */
+    public KoreanNouns(Context context) throws Exception {
+        AssetManager assets = context.getAssets();
+        KiwiBuilder.StreamProvider files = name -> {
+            try {
+                return assets.open(MODEL_DIR + name);
+            } catch (IOException e) {
+                return null; // 파일이 없다는 뜻으로 null을 돌려주기로 되어 있다
             }
-            flush(run, text, counts);
-            run.clear();
-            if (noun) run.add(t);
-        }
-        flush(run, text, counts);
-        return counts;
-    }
-
-    /**
-     * 붙어 있는 명사 묶음은 합친 말 하나만 후보로 넣는다 (인공과 지능이 아니라 인공지능).
-     * 나눠서도 넣었더니 키워드·태그가 '인공', '지능'처럼 쪼개져 나왔다.
-     * 합친 말이 너무 길거나 쓸 수 없으면 그때만 낱말로 넣는다.
-     */
-    private static void flush(List<Token> run, String text, Map<String, Integer> counts) {
-        if (run.isEmpty()) return;
-        if (run.size() > 1) {
-            int begin = run.get(0).getBeginIndex();
-            int end = run.get(run.size() - 1).getEndIndex();
-            if (begin >= 0 && end <= text.length()) {
-                String joined = text.substring(begin, end).trim();
-                if (isUsable(joined)) {
-                    add(joined, counts);
-                    return;
-                }
+        };
+        // 오타 사전과 여러 단어 사전은 쓰지 않는다. 넣어도 결과가 같고 메모리만 200MB 더 쓴다.
+        int dictionaries = KiwiBuilder.BuildOption.integrateAllomorph | KiwiBuilder.BuildOption.loadDefaultDict;
+        try (KiwiBuilder builder = new KiwiBuilder(files, 1, dictionaries)) {
+            for (String name : NAMES) {
+                builder.addWord(name, Kiwi.POSTag.nnp, 0f);
             }
+            kiwi = builder.build();
         }
-        for (Token t : run) add(t.getMorph(), counts);
     }
 
-    private static void add(String word, Map<String, Integer> counts) {
-        String w = word.trim();
-        if (!isUsable(w)) return;
-        counts.merge(w, 1, Integer::sum);
+    public List<Noun> of(String text) {
+        if (Texts.isBlank(text)) {
+            return new ArrayList<>();
+        }
+        List<NounCollector.Morph> morphs = new ArrayList<>();
+        for (Kiwi.Token t : kiwi.tokenize(text, option)) {
+            morphs.add(new NounCollector.Morph(t.form, Kiwi.POSTag.toString(t.tag), t.position,
+                    t.position + t.length));
+        }
+        return NounCollector.collect(text, morphs);
     }
 
-    /** 한 글자 명사(것·수·등), 숫자, 불용어(관계자·이번 …)는 뺀다 */
-    static boolean isUsable(String w) {
-        if (w.length() < 2 || w.length() > 12) return false;
-        if (Character.isDigit(w.charAt(0))) return false;
-        return !KeywordEngine.isStopword(w);
+    /** 제목의 명사. [포토]나 ('유퀴즈') 같은 머리말은 기사 내용이 아니라서 뺀다. */
+    public List<Noun> ofTitle(String title) {
+        String clean = KeywordEngine.cleanTitle(title);
+        return of(clean.isEmpty() ? title : clean);
+    }
+
+    @Override
+    public void close() {
+        try {
+            kiwi.close();
+        } catch (Exception e) {
+            Log.w(TAG, "Kiwi close failed", e);
+        }
     }
 }

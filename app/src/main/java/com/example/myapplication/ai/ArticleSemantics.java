@@ -13,7 +13,8 @@ import java.util.List;
  * @param vector        제목과 밑줄을 합친 임베딩. 버블을 잇는 데 쓴다. 모델이 없으면 null
  * @param keywords      제목과 밑줄의 핵심 단어. 키워드 칩과 관심 키워드에 쓴다
  * @param titleKeywords 제목만의 핵심 단어. 버블 제목에 쓴다
+ * @param nouns         제목과 밑줄에 나온 명사 전부. 버블을 잇는 데 쓴다
  */
 public record ArticleSemantics(String signature, @Nullable float[] vector, List<WeightedKeyword> keywords,
-                               List<WeightedKeyword> titleKeywords) {
+                               List<WeightedKeyword> titleKeywords, List<Noun> nouns) {
 }

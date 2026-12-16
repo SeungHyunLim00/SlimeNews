@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import com.example.myapplication.ai.ArticleSemantics;
 import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.KeywordEngine;
+import com.example.myapplication.ai.Noun;
 import com.example.myapplication.ai.Vectors;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
@@ -22,6 +23,7 @@ import org.junit.Test;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,7 +34,7 @@ import java.util.Map;
  * 버블 지도·추천 계산.
  * - 지도: 기간 안에 밑줄 친 기사(진한 버블) → '버블에 추가'한 기사
  * - 버블 제목: 기사 제목에서 (한 번 정한 제목이 있으면 그대로)
- * - 연결: 기사 벡터(제목 + 밑줄) 유사도, 벡터가 없으면 같은 키워드
+ * - 연결: 흔하지 않은 같은 단어가 있고 기사 벡터(제목 + 밑줄)도 비슷할 때. 벡터가 없으면 단어가 겹치는 정도
  */
 public class InsightsTest {
 
@@ -68,10 +70,17 @@ public class InsightsTest {
                 LinkRule.DEFAULT, CorpusIndex.EMPTY, period, NOW, KST);
     }
 
-    private static ArticleSemantics sem(float[] vector, List<WeightedKeyword> keywords, String... titleWords) {
-        List<WeightedKeyword> title = new java.util.ArrayList<>();
+    private static ArticleSemantics sem(float[] vector, List<WeightedKeyword> keywords, List<Noun> nouns,
+                                        String... titleWords) {
+        List<WeightedKeyword> title = new ArrayList<>();
         for (String w : titleWords) title.add(new WeightedKeyword(w, 1f));
-        return new ArticleSemantics("s", Vectors.normalize(vector), keywords, title);
+        return new ArticleSemantics("s", Vectors.normalize(vector), keywords, title, nouns);
+    }
+
+    private static List<Noun> nouns(String... words) {
+        List<Noun> nouns = new ArrayList<>();
+        for (String w : words) nouns.add(Noun.plain(w, 1));
+        return nouns;
     }
 
     private static List<String> mapIds(Insights insights) {
@@ -79,31 +88,37 @@ public class InsightsTest {
     }
 
     @Test
-    public void bubblesLinkByMeaningWhenVectorsExist() {
+    public void bubblesLinkWhenBothWordsAndMeaningMatch() {
         List<Article> articles = Arrays.asList(
                 article("rate", "기준금리 동결", NOW - 3 * HOUR),
                 article("loan", "대출 이자 부담", NOW - 2 * HOUR),
-                article("chip", "반도체 수출", NOW - HOUR));
+                article("chip", "반도체 수출", NOW - HOUR),
+                article("bank", "은행 실적", NOW - HOUR));
         List<Highlight> highlights = Arrays.asList(
                 hl(1, "rate", "한국은행이 기준금리를 동결했다", NOW - 3 * HOUR),
                 hl(2, "loan", "가계의 이자 부담이 커졌다", NOW - 2 * HOUR),
-                hl(3, "chip", "반도체 수출이 늘었다", NOW - HOUR));
-        // 글자는 안 겹치지만(기준금리 / 이자) 뜻이 가까운 두 기사
+                hl(3, "chip", "반도체 수출이 늘었다", NOW - HOUR),
+                hl(4, "bank", "은행 실적이 좋아졌다", NOW - HOUR));
+        // chip은 rate와 같은 단어가 있지만 뜻이 멀고, bank는 뜻이 가깝지만 같은 단어가 없다
         Map<String, ArticleSemantics> semantics = new HashMap<>();
         semantics.put("rate", sem(new float[]{1f, 0.1f, 0f},
                 Arrays.asList(new WeightedKeyword("기준금리", 1f), new WeightedKeyword("한국은행", 0.8f)),
-                "기준금리", "동결"));
+                nouns("기준금리", "한국은행", "부담"), "기준금리", "동결"));
         semantics.put("loan", sem(new float[]{0.9f, 0.3f, 0f},
-                Arrays.asList(new WeightedKeyword("이자", 1f), new WeightedKeyword("가계", 0.7f))));
+                Arrays.asList(new WeightedKeyword("이자", 1f), new WeightedKeyword("가계", 0.7f)),
+                nouns("이자", "가계", "기준금리")));
         semantics.put("chip", sem(new float[]{0f, 0.2f, 1f},
-                Arrays.asList(new WeightedKeyword("반도체", 1f), new WeightedKeyword("수출", 0.9f))));
+                Arrays.asList(new WeightedKeyword("반도체", 1f), new WeightedKeyword("수출", 0.9f)),
+                nouns("반도체", "수출", "한국은행")));
+        semantics.put("bank", sem(new float[]{1f, 0.2f, 0f},
+                Collections.singletonList(new WeightedKeyword("실적", 1f)), nouns("은행", "실적")));
 
         Insights insights = compute(articles, highlights, semantics, Collections.emptyMap(), MapPeriod.TODAY);
 
-        // rate–loan 만 연결 (코사인 ≈ 0.96 → 가장 굵게), chip 은 따로
+        // rate–loan 만 연결 (코사인 ≈ 0.98 → 가장 굵게), chip 과 bank 는 따로
         assertEquals(1, insights.mapRelations().size());
         assertEquals(3, insights.mapRelations().get(0).strength());
-        assertTrue(insights.mapRelations().get(0).shared().isEmpty());
+        assertEquals(Collections.singletonList("기준금리"), insights.mapRelations().get(0).shared());
         // 버블 제목 = 제목의 핵심 단어 (밑줄과 상관없이)
         assertEquals(KeywordEngine.shortLabel(Arrays.asList("기준금리", "동결")), insights.mapLabels().get("rate"));
         // 내 관심 키워드는 분석 결과에서
@@ -113,21 +128,23 @@ public class InsightsTest {
     @Test
     public void linkLevelChangesHowManyBubblesJoin() {
         List<Article> articles = Arrays.asList(pinned("a", "가", NOW - HOUR), pinned("b", "나", NOW - HOUR));
-        Map<String, List<String>> none = Collections.emptyMap();
+        Map<String, List<Noun>> nouns = new HashMap<>();
+        nouns.put("a", nouns("금리", "환율"));
+        nouns.put("b", nouns("금리", "환율"));
         // 코사인 0.45: 기본값에서는 서로 가장 비슷한 짝이라 이어지고, 지수를 내리면 끊어진다
-        Map<String, float[]> vectors = new java.util.HashMap<>();
+        Map<String, float[]> vectors = new HashMap<>();
         vectors.put("a", new float[]{1f, 0f});
         vectors.put("b", new float[]{0.45f, 0.893f});
 
-        assertEquals(1, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
-                LinkRule.of(50)).size());
-        assertEquals(0, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
-                LinkRule.of(20)).size());
+        assertEquals(1, Insights.relations(articles, nouns, vectors, Collections.emptyList(),
+                LinkRule.of(50), CorpusIndex.EMPTY).size());
+        assertEquals(0, Insights.relations(articles, nouns, vectors, Collections.emptyList(),
+                LinkRule.of(20), CorpusIndex.EMPTY).size());
         // 지수를 올리면 같은 짝이 더 세게 붙는다
-        assertEquals(1, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
-                LinkRule.of(50)).get(0).strength());
-        assertEquals(2, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
-                LinkRule.of(100)).get(0).strength());
+        assertEquals(1, Insights.relations(articles, nouns, vectors, Collections.emptyList(),
+                LinkRule.of(50), CorpusIndex.EMPTY).get(0).strength());
+        assertEquals(2, Insights.relations(articles, nouns, vectors, Collections.emptyList(),
+                LinkRule.of(100), CorpusIndex.EMPTY).get(0).strength());
     }
 
     @Test

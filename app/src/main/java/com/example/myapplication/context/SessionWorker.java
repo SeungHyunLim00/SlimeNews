@@ -64,9 +64,15 @@ public class SessionWorker extends Worker {
 
         NewsDatabase database = NewsDatabase.get(context);
         List<Article> articles = NewsReader.articles(database);
-        List<Story> stories = DigestBuilder.build(articles,
-                DigestBuilder.interestWords(articles, NewsReader.highlights(database)),
-                startOf(mode, store), endOf(mode, store), loadNouns(), NewsReader.bubbleLabels(database));
+        KoreanNouns nouns = loadNouns(context);
+        List<Story> stories;
+        try {
+            stories = DigestBuilder.build(articles,
+                    DigestBuilder.interestWords(articles, NewsReader.highlights(database)),
+                    startOf(mode, store), endOf(mode, store), nouns, NewsReader.bubbleLabels(database));
+        } finally {
+            if (nouns != null) nouns.close();
+        }
         store.saveDigest(stories);
         int count = DigestBuilder.articleCount(stories);
         store.log(mode.digestTitle() + " " + count + "건 준비");
@@ -88,13 +94,13 @@ public class SessionWorker extends Worker {
         return workEnded ? store.workEnd() : System.currentTimeMillis();
     }
 
-    /** 형태소 분석기. 사전을 읽느라 1~2초 걸린다. 못 읽으면 null이고, 그때는 띄어쓰기로만 나눈다. */
+    /** 형태소 분석기. 사전을 읽느라 몇 초 걸린다. 못 읽으면 null이고, 그때는 띄어쓰기로만 나눈다. */
     @Nullable
-    private static KoreanNouns loadNouns() {
+    private static KoreanNouns loadNouns(Context context) {
         try {
-            return new KoreanNouns();
+            return new KoreanNouns(context);
         } catch (Throwable t) {
-            Log.w(TAG, "KOMORAN load failed", t);
+            Log.w(TAG, "Kiwi load failed", t);
             return null;
         }
     }

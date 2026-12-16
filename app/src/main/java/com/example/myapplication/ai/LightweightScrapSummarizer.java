@@ -17,11 +17,13 @@ import java.util.List;
  */
 public class LightweightScrapSummarizer implements ScrapSummarizer {
 
-    /** 글에서 핵심 단어를 뽑아 준다. 아직 준비가 안 됐으면 null */
+    /** 제목과 하이라이트에서 핵심 단어를 뽑아 준다. 아직 준비가 안 됐으면 null */
     public interface KeywordSource {
         @Nullable
-        List<WeightedKeyword> keywords(String text, CorpusIndex index, int limit);
+        List<WeightedKeyword> keywords(String title, List<String> quotes, CorpusIndex index);
     }
+
+    private static final int MAX_KEYWORDS = 5;
 
     @Nullable
     private final KeywordSource keywordSource;
@@ -37,12 +39,12 @@ public class LightweightScrapSummarizer implements ScrapSummarizer {
     @Override
     public ScrapSummary summarize(Article article, List<Highlight> highlights, CorpusIndex index) {
         if (keywordSource != null) {
-            List<String> texts = new ArrayList<>();
-            texts.add(article.title()); // 제목을 항상 함께 넣는다 (버블 분석과 같은 기준)
-            for (Highlight h : highlights) texts.add(h.text());
-            List<WeightedKeyword> keywords = keywordSource.keywords(String.join(" ", texts), index, 5);
+            List<String> quotes = new ArrayList<>();
+            for (Highlight h : highlights) quotes.add(h.text());
+            List<WeightedKeyword> keywords = keywordSource.keywords(article.title(), quotes, index);
             if (keywords != null && !keywords.isEmpty()) {
-                return KeywordEngine.summarize(article, highlights, keywords);
+                return KeywordEngine.summarize(article, highlights,
+                        new ArrayList<>(keywords.subList(0, Math.min(MAX_KEYWORDS, keywords.size()))));
             }
         }
         return KeywordEngine.summarize(article, highlights, index);

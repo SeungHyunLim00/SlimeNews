@@ -131,7 +131,10 @@ public class InsightsViewModel extends AndroidViewModel {
         semanticEngine = new SemanticEngine(application, NewsDatabase.get(application).embeddingDao(),
                 aiSettings.usesEmbedding(), status -> onMainThread(() -> onSemanticStatus(status)));
         geminiNano = new GeminiNanoScrapSummarizer(new LightweightScrapSummarizer(
-                (text, idx, limit) -> semanticEngine.keywords(text, idx, limit, true)));
+                (title, quotes, idx) -> {
+                    ArticleSemantics analyzed = semanticEngine.analyze("", title, quotes, idx);
+                    return analyzed == null ? null : analyzed.keywords();
+                }));
         geminiNano.setEnabled(aiSettings.summaryEngine() == SummaryEngine.GEMINI_NANO);
         autoSummarizer = new AutoSummarizer(geminiNano, repository, () -> insights.index(), this::notifyChanged);
 
@@ -189,6 +192,7 @@ public class InsightsViewModel extends AndroidViewModel {
         // 모델이 바뀌면 그 전에 분석해 둔 것은 기준이 달라서 처음부터 다시 한다.
         semantics.clear();
         analyzeArticles();
+        renewOldKeywords();
         notifyChanged();
     }
 
@@ -250,6 +254,7 @@ public class InsightsViewModel extends AndroidViewModel {
         insights = result;
         if (firstIndex) {
             analyzeArticles();
+            renewOldKeywords();
         }
         notifyChanged();
     }
@@ -424,6 +429,15 @@ public class InsightsViewModel extends AndroidViewModel {
     private void resummarize(SummaryEngine madeBy) {
         autoSummarizer.forgetAttempts();
         repository.deleteSummariesBy(madeBy);
+    }
+
+    /** 키워드 뽑는 방법이 바뀐 뒤 처음 켰으면, 저장해 둔 경량 요약을 지워 새 방법으로 다시 만든다. */
+    private void renewOldKeywords() {
+        boolean ready = semanticEngine.canAnalyze() && insights.index() != CorpusIndex.EMPTY;
+        if (ready && aiSettings.hasOldKeywords()) {
+            aiSettings.markKeywordsRenewed();
+            resummarize(SummaryEngine.LIGHTWEIGHT);
+        }
     }
 
     public boolean usesEmbedding() {
