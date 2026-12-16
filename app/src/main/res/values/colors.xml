@@ -1,8 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 밝은 화면의 색. 어두운 화면은 values-night/colors.xml에 같은 이름으로 있다 -->
+
+    <!-- 메인 색 -->
+    <color name="brand">#15B8A6</color>
+    <color name="on_brand">#04302B</color>
+
+    <!-- 흰 바탕에 쓰는 글자용 메인 색. #15B8A6은 흰색 위에서 너무 흐려 글자로 읽기 어렵다 -->
+    <color name="brand_text">#0B7A6E</color>
+    <color name="brand_container">#CFF7F0</color>
+    <color name="on_brand_container">#0A4F47</color>
+
+    <!-- 보조 색 (옅은 버튼, 탭 표시) -->
+    <color name="secondary">#47635E</color>
+    <color name="on_secondary">#FFFFFF</color>
+    <color name="secondary_container">#DCF3EE</color>
+    <color name="on_secondary_container">#123F39</color>
+
+    <!-- 강조 색 -->
+    <color name="tertiary">#5B64D6</color>
+    <color name="on_tertiary">#FFFFFF</color>
+    <color name="tertiary_container">#E3E5FF</color>
+    <color name="on_tertiary_container">#1C2270</color>
+
+    <!-- 오류 -->
+    <color name="error">#D3302F</color>
+    <color name="on_error">#FFFFFF</color>
+    <color name="error_container">#FFE3E0</color>
+    <color name="on_error_container">#6B1210</color>
+
+    <!-- 화면 바탕. 카드는 이보다 밝다 -->
+    <color name="surface">#F4F8F7</color>
+    <color name="surface_low">#EEF4F2</color>
+    <color name="surface_container">#E9F0EE</color>
+    <color name="surface_high">#E2EAE8</color>
+    <color name="surface_highest">#DBE4E1</color>
+    <color name="surface_lowest">#FFFFFF</color>
+    <color name="surface_dim">#D5DEDB</color>
+
+    <!-- 카드 바탕 -->
+    <color name="card">#FFFFFF</color>
+
+    <!-- 글자와 선 -->
+    <color name="on_surface">#13201D</color>
+    <color name="on_surface_variant">#556561</color>
+    <color name="outline">#84948F</color>
+    <color name="line">#DCE5E2</color>
+
+    <!-- 스낵바와 새 기사 알약 -->
+    <color name="surface_inverse">#1E2C29</color>
+    <color name="on_surface_inverse">#ECF4F2</color>
+    <color name="brand_inverse">#5EEAD4</color>
+
+    <!-- 화면 맨 위에 번지는 색 -->
+    <color name="home_glow">#C9F4EC</color>
+
+    <!-- 모은 소식 카드의 그라데이션 -->
+    <color name="hero_start">#15B8A6</color>
+    <color name="hero_end">#7CE5D6</color>
+    <color name="on_hero">#04302B</color>
+
     <color name="white">#FFFFFFFF</color>
     <!-- 새 기사 표시 (빨간 점, NEW 배지, LIVE) -->
     <color name="new_red">#FFFF3B30</color>
+    <color name="live_container">#1FFF3B30</color>
     <!-- 앱 아이콘 바탕 -->
     <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 모은 소식 카드의 바탕. 모서리는 카드가 자른다 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:endColor="@color/hero_end"
+        android:startColor="@color/hero_start" />
+</shape>
