@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 탭 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="설정"
+            android:textAppearance="?attr/textAppearanceHeadlineSmall"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:layout_width="140dp"
+            android:layout_height="126dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/slime_logo_full" />
+
+        <TextView
+            style="@style/Widget.SlimeNews.SettingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="알림" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/settings_breaking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="속보 알림 받기" />
+
+        <TextView
+            style="@style/Widget.SlimeNews.SettingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="원문 보기" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/settings_ad_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="광고 가리기" />
+
+        <TextView
+            style="@style/Widget.SlimeNews.SettingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="보관함 백업" />
+
+        <TextView
+            style="@style/Widget.SlimeNews.SettingsCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="밑줄 친 기사는 자동으로 지워지지 않아요. 밑줄이 없는 기사는 3일, 읽었거나 버블에 추가한 기사는 8일이 지나면 정리돼요.\n백업은 새 기사를 추가하고 바뀐 기사만 고쳐요. 파일이나 노션에서 직접 고친 기사는 덮어쓰지 않아요." />
+
+        <!-- 아래 버튼들의 글자는 BackupSettings가 지금 설정에 맞게 바꾼다 -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backup_file"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backup_notion"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/backup_auto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="자동 백업" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backup_days"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backup_now"
+            style="?attr/materialButtonTonalStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="지금 백업" />
+
+        <TextView
+            android:id="@+id/backup_result"
+            style="@style/Widget.SlimeNews.SettingsCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <TextView
+            style="@style/Widget.SlimeNews.SettingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="출퇴근 세션" />
+
+        <TextView
+            android:id="@+id/settings_session"
+            style="@style/Widget.SlimeNews.SettingsCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/settings_context"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="상황 설정 (현관 비콘 · NFC 책상 태그)" />
+    </LinearLayout>
+</ScrollView>

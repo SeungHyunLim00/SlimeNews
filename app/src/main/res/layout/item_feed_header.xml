@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 리스트 탭 맨 위: 제목 + LIVE + 추천 + 오류 배너 + 언론사 필터 + 분야 필터 -->
+<!-- 리스트 탭의 머리말. 기사 카드와 함께 스크롤된다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -67,12 +67,37 @@
         app:cardBackgroundColor="?attr/colorSecondaryContainer">
 
         <LinearLayout
-            android:id="@+id/feed_digest_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingHorizontal="14dp"
-            android:paddingVertical="8dp" />
+            android:paddingVertical="8dp">
+
+            <ImageView
+                android:id="@+id/feed_digest_slime"
+                android:layout_width="36dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="8dp"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/feed_digest_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.6"
+                android:text="밀어서 지우기 →"
+                android:textAppearance="?attr/textAppearanceLabelSmall" />
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
     <!-- 나를 위한 추천 (하이라이트가 있을 때만) -->
