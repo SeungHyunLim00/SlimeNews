@@ -11,12 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 모델 파일 없이도 모든 기기에서 동작하는 추출 요약.
- * 키워드는 keywordSource(형태소 분석 + EmbeddingGemma)가 있으면 그것으로, 없으면 TF-IDF 로 뽑는다.
+ * 모델 파일 없이 모든 기기에서 되는 요약. 칠한 문장에서 중요한 것을 그대로 고른다.
+ *
+ * <p>키워드는 {@link KeywordSource}가 준비됐으면 거기서 받고, 아니면 TF-IDF로 뽑는다.
  */
 public class LightweightScrapSummarizer implements ScrapSummarizer {
 
-    /** 글 → 핵심 단어. 준비가 안 됐으면 null */
+    /** 글에서 핵심 단어를 뽑아 준다. 아직 준비가 안 됐으면 null */
     public interface KeywordSource {
         @Nullable
         List<WeightedKeyword> keywords(String text, CorpusIndex index, int limit);

@@ -13,10 +13,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 원문 화면 광고 가리기 (AdBlock·Brave 와 같은 방식, 아주 작은 버전).
- * 1) 광고·추적 서버로 가는 요청을 막는다 (주소의 호스트가 아래 목록이거나 그 하위 도메인이면 빈 응답)
- * 2) 페이지가 뜨면 남은 광고 자리(배너 틀, 추천 광고 박스)를 CSS 로 숨긴다
- * 기사 본문·사진은 막지 않는다. 설정 탭에서 끌 수 있다.
+ * 원문 화면의 광고를 가린다. 설정 탭에서 끌 수 있다.
+ *
+ * <p>광고 서버로 가는 요청에는 빈 응답을 주고, 페이지가 뜬 뒤 남은 빈자리는 CSS로 숨긴다. 기사 본문과 사진은 막지
+ * 않는다.
  */
 public final class AdBlocker {
     private AdBlocker() {
@@ -66,7 +66,7 @@ public final class AdBlocker {
             + "iframe[src*='coupang'],[id*='coupang'],[class*='coupang'],a[href*='link.coupang.com'],"
             + "a[href*='coupa.ng'],ins[class*='coupang']"
             + "{display:none !important;height:0 !important;min-height:0 !important;}"
-            // :has 를 모르는 옛 WebView 에서 위 규칙 전체가 무시되지 않도록 따로 둔다
+            // :has를 모르는 옛 WebView에서 위 규칙 전체가 무시되지 않도록 따로 둔다
             + "div:has(> iframe[src*='coupang']){display:none !important;}";
 
     /** 페이지에 넣을 스크립트 (광고 자리 숨기기). 나중에 늦게 붙는 광고도 숨기도록 style 태그로 */
@@ -94,7 +94,7 @@ public final class AdBlocker {
         if (host == null) return false;
         host = host.toLowerCase(Locale.ROOT);
         String path = url.getPath() == null ? "" : url.getPath();
-        // 호스트와 그 상위 도메인을 차례로 확인 (ads.example.co.kr → example.co.kr → co.kr)
+        // 하위 도메인도 걸리도록 앞에서부터 한 칸씩 떼어 가며 본다.
         String h = host;
         while (true) {
             if (HOSTS.contains(h)) return true;

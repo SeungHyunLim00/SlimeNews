@@ -1,117 +1,133 @@
 package com.example.myapplication.ui.home;
 
 import android.animation.ObjectAnimator;
-import android.annotation.SuppressLint;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ConcatAdapter;
-import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.myapplication.R;
-import com.example.myapplication.data.Article;
-import com.example.myapplication.data.Category;
-import com.example.myapplication.data.NewsViewModel;
-import com.example.myapplication.data.RefreshState;
-import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.context.ContextEngine;
-import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
-import android.widget.LinearLayout;
+import com.example.myapplication.data.Article;
+import com.example.myapplication.data.Category;
+import com.example.myapplication.data.Recommendation;
+import com.example.myapplication.data.WeightedKeyword;
+import com.example.myapplication.data.refresh.RefreshState;
+import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
-import com.example.myapplication.ui.common.Ui;
-import com.example.myapplication.util.Texts;
+import com.example.myapplication.ui.common.SingleViewAdapter;
+import com.example.myapplication.ui.common.SwipeRightToDismiss;
+import com.example.myapplication.ui.digest.DigestDialog;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** '리스트' 탭: 최신 기사 목록 (아래로 당기면 새로고침, 분야 필터) */
+/**
+ * '리스트' 탭. 머리말(세션, 모은 소식, 추천, 필터) 아래에 최신 기사 카드가 이어진다.
+ *
+ * <p>{@link #render()}는 데이터가 바뀔 때마다 불린다. 머리말의 칩이나 추천 카드를 매번 새로 만들면
+ * 가로로 넘겨 둔 위치가 풀리기 때문에, 내용을 요약한 key를 적어 두고 달라졌을 때만 다시 만든다.
+ */
 public class FeedTab {
 
-    /** 카드 한 장에 필요한 값. record 라서 내용이 같으면 equals 가 true → 바뀐 카드만 다시 그린다 */
-    record FeedItem(Article article, boolean isNew, int highlightCount, @Nullable String interest) {
-    }
+    private static final int RECOMMENDATION_COUNT = 3;
+
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
+    private final ContextStore contextStore;
+    private final Navigator navigator;
 
     private final View root;
-    private final NewsViewModel vm;
     private final SwipeRefreshLayout refreshLayout;
-    private final View header;
-    private final View errorCard;
-    private final TextView errorText;
-    private final ChipGroup filters;
-    private final ChipGroup sourceFilters;
-    /** 체크한 언론사 (비어 있으면 전체) */
-    private final Set<String> selectedSources = new HashSet<>();
-    private String sourceKey = "";
-    private final ViewGroup recoBox;
+    private final ArticleListAdapter articleAdapter;
     private final TextView contextText;
     private final View digestCard;
-    private final LinearLayout digestList;
-    private final ContextStore contextStore;
-    private String digestKey = "";
-    private final Navigator navigator;
-    private String recoKey = "";
-    private final ArticleAdapter articleAdapter;
+    private final ImageView digestSlime;
+    private final TextView digestTitle;
+    private final ViewGroup recommendations;
+    private final View errorCard;
+    private final TextView errorText;
+    private final ChipGroup sourceChips;
+    private final ChipGroup categoryChips;
+
+    /** 고른 언론사. 비어 있으면 전체 */
+    private final Set<String> selectedSources = new HashSet<>();
+    /** 고른 분야. null이면 전체 */
     @Nullable
-    private Category filter = null;
-    private String filterKey = "";
+    private Category selectedCategory = null;
 
-    public FeedTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+    private String digestKey = "";
+    private String recommendationsKey = "";
+    private String sourcesKey = "";
+    private String categoriesKey = "";
+
+    public FeedTab(ViewGroup parent, ViewModelProvider models, Navigator navigator) {
         Context context = parent.getContext();
-        this.vm = vm;
-        root = LayoutInflater.from(context).inflate(R.layout.tab_feed, parent, false);
-        refreshLayout = root.findViewById(R.id.feed_refresh);
-        RecyclerView list = root.findViewById(R.id.feed_list);
-        // 주의: 머리말을 list 안에 inflate 하기 전에 LayoutManager 를 먼저 정해야 한다 (없으면 앱이 죽음)
-        list.setLayoutManager(new LinearLayoutManager(context));
+        LayoutInflater inflater = LayoutInflater.from(context);
+        this.navigator = navigator;
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
+        contextStore = new ContextStore(context);
 
-        header = LayoutInflater.from(context).inflate(R.layout.item_feed_header, list, false);
-        errorCard = header.findViewById(R.id.feed_error);
-        errorText = header.findViewById(R.id.feed_error_text);
-        filters = header.findViewById(R.id.feed_filters);
-        sourceFilters = header.findViewById(R.id.feed_sources);
-        recoBox = header.findViewById(R.id.feed_reco);
+        root = inflater.inflate(R.layout.tab_feed, parent, false);
+        refreshLayout = root.findViewById(R.id.feed_refresh);
+        refreshLayout.setOnRefreshListener(news::refreshNow);
+
+        RecyclerView list = root.findViewById(R.id.feed_list);
+        // LayoutManager를 먼저 정해야 한다. 없으면 아래에서 머리말을 inflate할 때 LayoutParams를 못 만들어 죽는다.
+        list.setLayoutManager(new LinearLayoutManager(context));
+        View header = inflater.inflate(R.layout.item_feed_header, list, false);
+        articleAdapter = new ArticleListAdapter(navigator);
+        list.setAdapter(new ConcatAdapter(new SingleViewAdapter(header), articleAdapter));
+
         contextText = header.findViewById(R.id.feed_context);
         digestCard = header.findViewById(R.id.feed_digest);
-        digestList = header.findViewById(R.id.feed_digest_list);
-        contextStore = new ContextStore(context);
-        this.navigator = navigator;
+        digestSlime = header.findViewById(R.id.feed_digest_slime);
+        digestTitle = header.findViewById(R.id.feed_digest_title);
+        recommendations = header.findViewById(R.id.feed_reco);
+        errorCard = header.findViewById(R.id.feed_error);
+        errorText = header.findViewById(R.id.feed_error_text);
+        sourceChips = header.findViewById(R.id.feed_sources);
+        categoryChips = header.findViewById(R.id.feed_filters);
+
         digestCard.setOnClickListener(v -> navigator.showDigest());
         digestCard.setOnTouchListener(new SwipeRightToDismiss(contextStore::hideDigestCard));
-        header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
+        header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> news.refreshNow());
+        blink(header.findViewById(R.id.live_dot));
+    }
 
-        // LIVE 점 깜빡임
-        ObjectAnimator blink = ObjectAnimator.ofFloat(header.findViewById(R.id.live_dot), View.ALPHA, 0.25f, 1f);
+    private static void blink(View dot) {
+        ObjectAnimator blink = ObjectAnimator.ofFloat(dot, View.ALPHA, 0.25f, 1f);
         blink.setDuration(800);
         blink.setRepeatMode(ValueAnimator.REVERSE);
         blink.setRepeatCount(ValueAnimator.INFINITE);
         blink.start();
-
-        articleAdapter = new ArticleAdapter(navigator);
-        list.setAdapter(new ConcatAdapter(new HeaderAdapter(header), articleAdapter));
-
-        refreshLayout.setOnRefreshListener(() -> vm.refresh(true));
     }
 
     public View getRoot() {
@@ -119,47 +135,71 @@ public class FeedTab {
     }
 
     public void render() {
-        // 다른 앱에서 공유로 직접 가져온 글은 최신 뉴스에 넣지 않는다 (보관함·버블 지도에만)
-        List<Article> articles = new ArrayList<>();
-        for (Article a : vm.getArticles()) {
-            if (a.url().isEmpty() || NewsFeeds.isFeedSource(a.source())) articles.add(a);
-        }
-        RefreshState state = vm.getRefreshState();
-        refreshLayout.setRefreshing(state.isLoading() && state.userInitiated);
-
-        errorCard.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
-        errorText.setText(state.message);
-
+        List<Article> articles = feedArticles();
+        renderRefreshState();
         renderContext();
-        renderFilters(articles);
-        renderSources(articles);
+        renderDigestCard();
         renderRecommendations();
-
-        Map<String, Integer> counts = vm.highlightCounts();
-        // 내 관심 키워드(최대 8개, 소문자 → 보여 줄 단어). 기사 키워드와 정확히 같을 때만 표시한다
-        Map<String, String> interests = new java.util.HashMap<>();
-        for (com.example.myapplication.data.WeightedKeyword k : vm.getInsights().interestKeywords()) {
-            interests.put(k.word().toLowerCase(java.util.Locale.ROOT), k.word());
-        }
-        List<FeedItem> items = new ArrayList<>();
-        for (Article a : articles) { // DB 가 최신순으로 정렬해 준다
-            if (filter != null && a.category() != filter) continue;
-            if (!selectedSources.isEmpty() && !selectedSources.contains(a.source())) continue;
-            Integer c = counts.get(a.id());
-            String interest = null;
-            for (String kw : a.keywords()) {
-                interest = interests.get(kw.toLowerCase(java.util.Locale.ROOT));
-                if (interest != null) break;
-            }
-            items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c, interest));
-        }
-        articleAdapter.submitList(items);
+        renderSourceChips(articles);
+        renderCategoryChips(articles);
+        articleAdapter.submitList(toItems(articles));
     }
 
-    /**
-     * 지금 세션 한 줄 (휴식 중이면 '다시 업무로' 버튼) + 모은 소식 한 줄 카드.
-     * 팝업을 ✕ 로 닫아도 카드는 남고(누르면 팝업 다시 열기), 오른쪽으로 밀거나 버블을 다 터뜨리면 사라진다.
-     */
+    /** 다른 앱에서 공유로 가져온 글은 최신 뉴스가 아니라서 뺀다. 보관함과 버블 지도에는 나온다. */
+    private List<Article> feedArticles() {
+        List<Article> result = new ArrayList<>();
+        for (Article a : news.getArticles()) {
+            if (a.url().isEmpty() || NewsFeeds.isFeedSource(a.source())) {
+                result.add(a);
+            }
+        }
+        return result;
+    }
+
+    private List<FeedItem> toItems(List<Article> articles) {
+        Map<String, Integer> highlightCounts = scraps.highlightCounts();
+        Map<String, String> interests = interestWords();
+        List<FeedItem> items = new ArrayList<>();
+        for (Article a : articles) {
+            boolean categoryMatches = selectedCategory == null || a.category() == selectedCategory;
+            boolean sourceMatches = selectedSources.isEmpty() || selectedSources.contains(a.source());
+            if (categoryMatches && sourceMatches) {
+                int highlights = highlightCounts.getOrDefault(a.id(), 0);
+                items.add(new FeedItem(a, news.isNew(a), highlights, findInterest(a, interests)));
+            }
+        }
+        return items;
+    }
+
+    /** 내 관심 키워드. 소문자로 찾고 원래 쓰던 글자로 보여 준다. */
+    private Map<String, String> interestWords() {
+        Map<String, String> words = new HashMap<>();
+        for (WeightedKeyword k : insights.getInsights().interestKeywords()) {
+            words.put(k.word().toLowerCase(Locale.ROOT), k.word());
+        }
+        return words;
+    }
+
+    @Nullable
+    private static String findInterest(Article article, Map<String, String> interests) {
+        for (String keyword : article.keywords()) {
+            String interest = interests.get(keyword.toLowerCase(Locale.ROOT));
+            if (interest != null) {
+                return interest;
+            }
+        }
+        return null;
+    }
+
+    private void renderRefreshState() {
+        RefreshState state = news.getRefreshState();
+        refreshLayout.setRefreshing(state.isLoading() && state.byUser());
+        errorCard.setVisibility(state.isError() ? View.VISIBLE : View.GONE);
+        errorText.setText(state.error());
+    }
+
+    // 세션과 모은 소식
+
     private void renderContext() {
         ContextMode mode = contextStore.mode();
         if (mode == ContextMode.BREAK) {
@@ -168,172 +208,102 @@ public class FeedTab {
         } else {
             contextText.setText("지금: " + mode.label);
             contextText.setOnClickListener(null);
-            contextText.setClickable(false);
+            contextText.setClickable(false); // 리스너를 null로 바꿔도 눌리는 상태는 그대로 남는다
         }
+    }
 
-        int left = DigestDialog.unpoppedCount(vm, contextStore);
-        boolean show = left > 0 && !contextStore.isDigestCardHidden();
-        String key = show ? contextStore.sessionKey() + "/" + left : "";
-        if (key.equals(digestKey)) return;
+    /** 모은 소식 카드. 팝업을 닫아도 남아 있다가, 버블을 다 터뜨리거나 오른쪽으로 밀면 사라진다. */
+    private void renderDigestCard() {
+        int topics = DigestDialog.unpoppedCount(news, contextStore);
+        boolean show = topics > 0 && !contextStore.isDigestCardHidden();
+        String key = show ? contextStore.sessionKey() + "/" + topics : "";
+        if (key.equals(digestKey)) {
+            return;
+        }
         digestKey = key;
-        digestList.removeAllViews();
+        // 전에 밀어서 지운 카드라면 화면 밖에 투명하게 남아 있다.
         digestCard.animate().cancel();
-        digestCard.setTranslationX(0f); // 밀다 만 카드를 제자리로
+        digestCard.setTranslationX(0f);
         digestCard.setAlpha(1f);
         digestCard.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) return;
-        Context c = digestList.getContext();
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        android.widget.ImageView slime = new android.widget.ImageView(c);
-        slime.setImageResource(mode == ContextMode.COMMUTE_IN ? R.drawable.slime_sleep
-                : mode == ContextMode.BREAK ? R.drawable.slime_lunch : R.drawable.slime_happy);
-        slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 30));
-        slp.setMarginEnd(Ui.dp(c, 8));
-        row.addView(slime, slp);
-        TextView title = new TextView(c);
-        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setText(mode.digestTitle() + "  ·  토픽 " + left + "개");
-        row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView hint = new TextView(c);
-        hint.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelSmall);
-        hint.setAlpha(0.6f);
-        hint.setText("밀어서 지우기 →");
-        row.addView(hint);
-        digestList.addView(row);
-    }
-
-    /**
-     * 카드를 오른쪽으로 밀면 따라오다가, 너비의 35% 넘게(또는 빠르게) 밀고 놓으면 밖으로 나가며 지워진다.
-     * 가로로 밀기 시작하면 목록이 위아래로 스크롤되지 않게 막고, 살짝 누른 건 그대로 클릭으로 둔다.
-     */
-    private static final class SwipeRightToDismiss implements View.OnTouchListener {
-        private final Runnable onDismiss;
-        private float downX, downY;
-        private boolean dragging;
-        @Nullable
-        private VelocityTracker velocity;
-
-        SwipeRightToDismiss(Runnable onDismiss) {
-            this.onDismiss = onDismiss;
-        }
-
-        @SuppressLint("ClickableViewAccessibility") // 클릭은 살짝 눌렀을 때 View 가 직접 처리한다
-        @Override
-        public boolean onTouch(View v, MotionEvent e) {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = e.getRawX();
-                    downY = e.getRawY();
-                    dragging = false;
-                    v.animate().cancel();
-                    if (velocity != null) velocity.recycle();
-                    velocity = VelocityTracker.obtain();
-                    velocity.addMovement(e);
-                    return false; // 눌림 표시·클릭은 View 가 그대로
-                case MotionEvent.ACTION_MOVE: {
-                    if (velocity != null) velocity.addMovement(e);
-                    float dx = e.getRawX() - downX;
-                    float dy = e.getRawY() - downY;
-                    int slop = ViewConfiguration.get(v.getContext()).getScaledTouchSlop();
-                    if (!dragging && dx > slop && Math.abs(dx) > Math.abs(dy)) {
-                        dragging = true;
-                        v.getParent().requestDisallowInterceptTouchEvent(true);
-                        v.setPressed(false);
-                        v.cancelLongPress();
-                    }
-                    if (!dragging) return false;
-                    float tx = Math.max(0f, dx);
-                    v.setTranslationX(tx);
-                    v.setAlpha(1f - 0.7f * Math.min(1f, tx / Math.max(1, v.getWidth())));
-                    return true;
-                }
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL: {
-                    if (!dragging) return false;
-                    dragging = false;
-                    float vx = 0f;
-                    if (velocity != null) {
-                        velocity.addMovement(e);
-                        velocity.computeCurrentVelocity(1000);
-                        vx = velocity.getXVelocity();
-                        velocity.recycle();
-                        velocity = null;
-                    }
-                    float tx = v.getTranslationX();
-                    float flingSpeed = 1000f * v.getResources().getDisplayMetrics().density;
-                    boolean gone = e.getActionMasked() == MotionEvent.ACTION_UP
-                            && (tx > v.getWidth() * 0.35f || (vx > flingSpeed && tx > 0f));
-                    if (gone) {
-                        v.animate().translationX(v.getWidth()).alpha(0f).setDuration(180)
-                                .withEndAction(onDismiss).start();
-                    } else {
-                        v.animate().translationX(0f).alpha(1f).setDuration(180).start();
-                    }
-                    return true;
-                }
-                default:
-                    return false;
-            }
+        if (show) {
+            ContextMode mode = contextStore.mode();
+            digestSlime.setImageResource(DigestDialog.slimeOf(mode));
+            digestTitle.setText(mode.digestTitle() + "  ·  토픽 " + topics + "개");
         }
     }
 
-    /** 맨 위 '나를 위한 추천' 3개. 추천이 바뀔 때만 다시 만든다 (가로 스크롤 위치 유지) */
+    // 추천
+
     private void renderRecommendations() {
         StringBuilder key = new StringBuilder();
-        for (com.example.myapplication.data.Recommendation r : vm.getInsights().recommendations()) {
+        for (Recommendation r : insights.getInsights().recommendations()) {
             key.append(r.article().id()).append(Math.round(r.score() * 100)).append(r.matchedKeywords()).append('|');
         }
-        if (key.toString().equals(recoKey)) return;
-        recoKey = key.toString();
-        recoBox.removeAllViews();
-        View section = RecommendationViews.section(recoBox, vm, navigator, 3);
-        recoBox.setVisibility(section == null ? View.GONE : View.VISIBLE);
-        if (section != null) recoBox.addView(section);
-    }
-
-    /** 분야 필터 칩. 분야 목록이나 개수가 바뀔 때만 다시 만든다 */
-    private void renderFilters(List<Article> articles) {
-        Set<Category> categories = new TreeSet<>();
-        for (Article a : articles) categories.add(a.category());
-        if (filter != null && !categories.contains(filter)) filter = null;
-        String key = categories.toString() + filter;
-        if (key.equals(filterKey)) return;
-        filterKey = key;
-
-        filters.removeAllViews();
-        Context c = filters.getContext();
-        filters.addView(filterChip(c, "전체 분야", filter == null, () -> filter = null));
-        for (Category cat : categories) {
-            filters.addView(filterChip(c, cat.label, filter == cat, () -> filter = (filter == cat ? null : cat)));
+        if (key.toString().equals(recommendationsKey)) {
+            return;
+        }
+        recommendationsKey = key.toString();
+        recommendations.removeAllViews();
+        View section = RecommendationViews.section(
+                recommendations, insights.getInsights(), navigator, RECOMMENDATION_COUNT);
+        recommendations.setVisibility(section == null ? View.GONE : View.VISIBLE);
+        if (section != null) {
+            recommendations.addView(section);
         }
     }
 
-    /** 언론사 칩 (여러 개 체크). 언론사 목록이 바뀔 때만 다시 만든다 */
-    private void renderSources(List<Article> articles) {
+    // 필터
+
+    /** 언론사는 여러 곳을 함께 고를 수 있다. */
+    private void renderSourceChips(List<Article> articles) {
         Set<String> sources = new TreeSet<>();
-        for (Article a : articles) sources.add(a.source());
+        for (Article a : articles) {
+            sources.add(a.source());
+        }
         selectedSources.retainAll(sources);
         String key = sources.toString() + selectedSources;
-        if (key.equals(sourceKey)) return;
-        sourceKey = key;
+        if (key.equals(sourcesKey)) {
+            return;
+        }
+        sourcesKey = key;
 
-        sourceFilters.removeAllViews();
-        Context c = sourceFilters.getContext();
-        sourceFilters.addView(filterChip(c, "전체 언론사", selectedSources.isEmpty(), selectedSources::clear));
-        for (String s : sources) {
-            sourceFilters.addView(filterChip(c, s, selectedSources.contains(s), () -> {
-                if (!selectedSources.remove(s)) selectedSources.add(s);
-            }));
+        sourceChips.removeAllViews();
+        addChip(sourceChips, "전체 언론사", selectedSources.isEmpty(), selectedSources::clear);
+        for (String source : sources) {
+            addChip(sourceChips, source, selectedSources.contains(source), () -> {
+                if (!selectedSources.remove(source)) {
+                    selectedSources.add(source);
+                }
+            });
         }
     }
 
-    private Chip filterChip(Context context, String text, boolean selected, Runnable onClick) {
-        Chip chip = new Chip(context, null, com.google.android.material.R.attr.chipStyle);
+    /** 분야는 하나만 고른다. 고른 것을 다시 누르면 전체로 돌아간다. */
+    private void renderCategoryChips(List<Article> articles) {
+        Set<Category> categories = new TreeSet<>();
+        for (Article a : articles) {
+            categories.add(a.category());
+        }
+        if (selectedCategory != null && !categories.contains(selectedCategory)) {
+            selectedCategory = null;
+        }
+        String key = categories.toString() + selectedCategory;
+        if (key.equals(categoriesKey)) {
+            return;
+        }
+        categoriesKey = key;
+
+        categoryChips.removeAllViews();
+        addChip(categoryChips, "전체 분야", selectedCategory == null, () -> selectedCategory = null);
+        for (Category category : categories) {
+            boolean selected = category == selectedCategory;
+            addChip(categoryChips, category.label, selected, () -> selectedCategory = selected ? null : category);
+        }
+    }
+
+    private void addChip(ChipGroup group, String text, boolean selected, Runnable onClick) {
+        Chip chip = new Chip(group.getContext(), null, com.google.android.material.R.attr.chipStyle);
         chip.setText(text);
         chip.setCheckable(true);
         chip.setChecked(selected);
@@ -341,116 +311,6 @@ public class FeedTab {
             onClick.run();
             render();
         });
-        return chip;
-    }
-
-    // ───────────────────────── 어댑터 ─────────────────────────
-
-    /** 맨 위 고정 머리말 하나만 보여주는 어댑터 */
-    private static final class HeaderAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-        private final View header;
-
-        HeaderAdapter(View header) {
-            this.header = header;
-        }
-
-        @NonNull
-        @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            if (header.getParent() instanceof ViewGroup p) p.removeView(header);
-            return new RecyclerView.ViewHolder(header) {
-            };
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        }
-
-        @Override
-        public int getItemCount() {
-            return 1;
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            return R.layout.item_feed_header;
-        }
-    }
-
-    private static final DiffUtil.ItemCallback<FeedItem> DIFF = new DiffUtil.ItemCallback<>() {
-        @Override
-        public boolean areItemsTheSame(@NonNull FeedItem a, @NonNull FeedItem b) {
-            return a.article().id().equals(b.article().id());
-        }
-
-        @Override
-        public boolean areContentsTheSame(@NonNull FeedItem a, @NonNull FeedItem b) {
-            return a.equals(b);
-        }
-    };
-
-    private static final class ArticleAdapter extends ListAdapter<FeedItem, ArticleHolder> {
-        private final Navigator navigator;
-
-        ArticleAdapter(Navigator navigator) {
-            super(DIFF);
-            this.navigator = navigator;
-        }
-
-        @NonNull
-        @Override
-        public ArticleHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_article, parent, false);
-            return new ArticleHolder(v);
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull ArticleHolder holder, int position) {
-            holder.bind(getItem(position), navigator);
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            return R.layout.item_article;
-        }
-    }
-
-    private static final class ArticleHolder extends RecyclerView.ViewHolder {
-        final View stripe;
-        final TextView category, newBadge, interest, time, title, summary, source, highlights;
-        final View pen;
-
-        ArticleHolder(View v) {
-            super(v);
-            stripe = v.findViewById(R.id.article_stripe);
-            category = v.findViewById(R.id.article_category);
-            newBadge = v.findViewById(R.id.article_new);
-            interest = v.findViewById(R.id.article_interest);
-            time = v.findViewById(R.id.article_time);
-            title = v.findViewById(R.id.article_title);
-            summary = v.findViewById(R.id.article_summary);
-            source = v.findViewById(R.id.article_source);
-            highlights = v.findViewById(R.id.article_highlights);
-            pen = v.findViewById(R.id.article_pen);
-        }
-
-        void bind(FeedItem item, Navigator navigator) {
-            Article a = item.article();
-            stripe.setBackgroundColor(a.category().color);
-            Ui.bindCategoryTag(category, a.category());
-            newBadge.setVisibility(item.isNew() ? View.VISIBLE : View.GONE);
-            interest.setVisibility(item.interest() != null ? View.VISIBLE : View.GONE);
-            interest.setText(item.interest() != null ? "# " + item.interest() : "");
-            time.setText(Ui.timeAgo(a.publishedAt()));
-            title.setText(a.title());
-            summary.setVisibility(Texts.isBlank(a.summary()) ? View.GONE : View.VISIBLE);
-            summary.setText(a.summary());
-            source.setText(a.source());
-            boolean hasHighlights = item.highlightCount() > 0;
-            pen.setVisibility(hasHighlights ? View.VISIBLE : View.GONE);
-            highlights.setVisibility(hasHighlights ? View.VISIBLE : View.GONE);
-            highlights.setText("하이라이트 " + item.highlightCount());
-            itemView.setOnClickListener(v -> navigator.openArticle(a.id()));
-        }
+        group.addView(chip);
     }
 }

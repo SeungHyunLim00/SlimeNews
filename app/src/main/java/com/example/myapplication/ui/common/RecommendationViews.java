@@ -14,18 +14,13 @@ import android.widget.TextView;
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Insights;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.Recommendation;
 import com.example.myapplication.ui.Navigator;
 import com.google.android.material.chip.ChipGroup;
 
 import java.util.List;
 
-/**
- * '나를 위한 추천' 영역 (리스트 탭 맨 위).
- * 제목 줄을 누르면 접고 펼 수 있다 (상태는 SharedPreferences 에 기억).
- * 카드에는 분야·제목과 내 관심 키워드 태그만 보여 준다.
- */
+/** 리스트 탭 맨 위의 '나를 위한 추천'. 제목 줄을 누르면 접히고, 접은 상태는 SharedPreferences에 남는다. */
 public final class RecommendationViews {
     private RecommendationViews() {
     }
@@ -34,8 +29,7 @@ public final class RecommendationViews {
     private static final String KEY_COLLAPSED = "reco_collapsed";
 
     /** 제목(누르면 접기/펼치기) + 가로로 넘기는 추천 카드들. 추천이 없으면 null */
-    public static View section(ViewGroup parent, NewsViewModel vm, Navigator navigator, int limit) {
-        Insights insights = vm.getInsights();
+    public static View section(ViewGroup parent, Insights insights, Navigator navigator, int limit) {
         List<Recommendation> recs = insights.recommendations();
         if (recs.isEmpty()) return null;
         Context c = parent.getContext();
@@ -114,8 +108,8 @@ public final class RecommendationViews {
     private static final long PEEK_EVERY_MS = 3 * 60_000L;
 
     /**
-     * 오른쪽 벽 뒤에서 몸을 반쯤 내밀었다(옆으로 누운 슬라임), 살짝 들어갔다 나왔다 하고, 잠시 뒤 다시 숨는다.
-     * (슬라임 그림은 반시계로 90도 돌려 바닥이 오른쪽 벽에 붙어 있다)
+     * 슬라임이 오른쪽 벽 뒤에서 반쯤 나와 조금 까딱이다가 숨는다. 그림을 반시계로 90도 돌려서 바닥이 벽에 붙어
+     * 있다.
      */
     private static void peekOnce(View slime) {
         float w = slime.getWidth() > 0 ? slime.getWidth() : 200f;

@@ -21,13 +21,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 현관 비콘 감지 켜기/끄기.
+ * 현관 비콘 감지를 켜고 끈다.
  *
- * 1순위 '시스템 감지': 안드로이드에 "이 MAC 이 보이면 / 안 보이면 알려 줘"라고 등록만 해 둔다
- *    (PendingIntent 스캔 + FIRST_MATCH·MATCH_LOST). 상주 알림이 없고 배터리도 덜 쓴다.
- *    → {@link BeaconReceiver} 가 연결됨/끊김을 받는다.
- * 2순위 '상주 알림 방식': 휴대폰이 '안 보임' 알림을 지원하지 않거나 위치 '항상 허용'이 없으면
- *    {@link BeaconService} 가 직접 찾는다 (알림 영역에 작게 표시됨).
+ * <p>되도록 시스템 감지를 쓴다. 안드로이드에 "이 MAC이 보이거나 사라지면 알려 달라"고 등록만 해 두는 방식이라
+ * 상주 알림이 없고 배터리도 덜 쓴다. 결과는 {@link BeaconReceiver}가 받는다.
+ *
+ * <p>휴대폰이 사라짐 알림을 지원하지 않거나 위치 권한이 '항상 허용'이 아니면 {@link BeaconService}가 직접 찾는다.
  */
 @SuppressLint("MissingPermission") // 권한은 상황 설정 화면에서 받은 뒤에만 켠다
 public final class BeaconWatcher {
@@ -112,7 +111,7 @@ public final class BeaconWatcher {
 
     private static PendingIntent pendingIntent(Context context) {
         Intent intent = new Intent(context, BeaconReceiver.class).setAction(ACTION_SCAN);
-        // 스캔 결과를 extra 로 채워 넣어야 해서 MUTABLE
+        // 스캔 결과를 extra로 채워 넣어야 해서 MUTABLE
         return PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
     }

@@ -6,27 +6,29 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 연결(관계)로 기사들을 그룹(덩어리)으로 나누기. 버블 지도와 '모은 소식'이 똑같이 쓴다.
+ * 서로 이어진 기사를 덩어리로 나눈다. 버블 지도와 '모은 소식'이 같이 쓴다.
  *
- * - 강한 연결부터 차례로 묶는다
- * - 혼자인 기사는 아무 그룹에나 붙을 수 있다
- * - 이미 2개 이상인 그룹끼리는 강한 연결(세기 {@link #STRONG} 이상, 사용자가 직접 묶은 것 포함)이 있을 때만 합친다
- * - 한 그룹은 최대 maxGroup 개 (직접 묶은 것은 예외)
- * 그룹 사이를 잇던 약한 연결은 버린다 (A-B, B-C, C-D 처럼 사슬로 이어져 주제가 섞이는 것을 막는다).
+ * <p>강한 연결부터 차례로 묶는다. 혼자인 기사는 아무 데나 붙을 수 있지만, 이미 둘 이상인 덩어리끼리는
+ * {@link #STRONG} 이상으로 이어져야 합친다. 그러지 않으면 A-B, B-C, C-D처럼 사슬로 이어져 주제가 섞인다.
+ * 덩어리 사이에 남은 약한 연결은 버린다.
+ *
+ * <p>사용자가 직접 묶은 연결에는 크기 제한이 없다.
  */
 public final class Grouping {
     private Grouping() {
     }
 
     public static final int STRONG = 3;
+    /** 한 그룹에 넣는 기사 수. 더 많으면 버블이 한 덩어리로 뭉개져 읽기 어렵다. */
+    public static final int MAX_GROUP = 6;
 
     /** 연결 하나 (strength: 1~3 = AI, userStrength 이상 = 사용자가 직접 묶음) */
     public record Link(String a, String b, int strength) {
     }
 
     /**
-     * @param group 기사 id → 그룹 대표 id
-     * @param size  그룹 대표 id → 그룹 크기
+     * @param group 기사 id별 그룹 대표 id
+     * @param size  그룹 대표 id별 그룹 크기
      * @param kept  남긴 연결 (같은 그룹 안의 연결만)
      */
     public record Result(Map<String, String> group, Map<String, Integer> size, List<Link> kept) {

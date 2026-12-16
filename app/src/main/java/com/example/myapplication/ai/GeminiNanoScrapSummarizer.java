@@ -31,11 +31,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Gemini Nano(ML Kit GenAI Prompt API) 요약기. Java 용 API(GenerativeModelFutures)를 쓴다.
- * - 지원 기기: Gemini Nano 로 요약 문장 + 키워드 생성
- * - 미지원 기기 / 모델 다운로드 중 / 오류: 경량 모델 결과를 그대로 반환
+ * Gemini Nano(ML Kit GenAI Prompt API) 요약기. Java용 API인 GenerativeModelFutures를 쓴다.
  *
- * 모든 메서드는 결과를 기다리므로(블로킹) 백그라운드 스레드에서 호출해야 한다.
+ * <p>지원하지 않는 기기이거나, 모델을 내려받는 중이거나, 오류가 나면 경량 요약을 그대로 돌려준다. 모든 메서드가
+ * 결과를 기다리므로 백그라운드 스레드에서 부른다.
  */
 public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable {
 
@@ -121,7 +120,7 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
 
     @Override
     public ScrapSummary summarize(Article article, List<Highlight> highlights, CorpusIndex index) {
-        // 키워드·핵심 문장은 경량 엔진으로 먼저 만들어 두고, 가능하면 Gemini Nano 로 요약문을 업그레이드
+        // 경량 엔진으로 먼저 만들어 두고, 되는 기기에서만 요약문을 Gemini Nano 것으로 바꾼다.
         ScrapSummary base = fallback.summarize(article, highlights, index);
 
         int status = refreshStatus();
@@ -181,8 +180,8 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
     }
 
     /*
-     * 참고: Kotlin 버전은 Structured Output(@Generable)으로 JSON 객체를 바로 받았지만,
-     * 이 기능은 Kotlin 전용이라 Java 에서는 "요약: … / 키워드: …" 형식의 글로 받아 직접 나눈다.
+     * JSON 객체를 바로 받는 Structured Output(@Generable)은 Kotlin에서만 된다. Java에서는
+     * "요약: … / 키워드: …" 형식의 글로 받아 직접 나눈다.
      */
     private GenerateContentRequest buildRequest(Article article, List<Highlight> highlights) {
         // Gemini Nano 입력 한도(약 4000 토큰)를 넉넉히 밑돌도록 자른다

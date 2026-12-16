@@ -23,16 +23,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.HighlightColor;
-import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.ScrapWidgets;
 import com.example.myapplication.ui.common.Ui;
 import com.example.myapplication.util.ArticleUrls;
+import com.example.myapplication.viewmodel.InsightsViewModel;
+import com.example.myapplication.viewmodel.NewsViewModel;
+import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
@@ -52,9 +55,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 기사 읽기 화면. 언론사 원문 페이지를 앱 안 브라우저(WebView)로 그대로 띄운다.
- * 글자를 길게 눌러 선택 → 메뉴의 "하이라이트" → 고른 문장만 앱에 저장.
- * 다시 열면 저장된 문장을 원문에서 찾아 형광펜을 복원하고, focusHighlightId 위치로 스크롤한다.
+ * 원문 읽기 화면. 언론사 페이지를 WebView로 그대로 띄운다.
+ *
+ * <p>글자를 길게 눌러 '하이라이트'를 고르면 그 문장만 저장한다. 다시 열면 저장한 문장을 페이지에서 찾아 칠한다. 이
+ * 일은 assets/highlighter.js가 하고, 이 클래스는 스크립트를 부르고 결과를 받는다.
  */
 public class ReaderScreen {
 
@@ -63,7 +67,9 @@ public class ReaderScreen {
     private final Context context;
     /** 광고 가리기 (설정 탭에서 켜고 끔). 원문을 여는 순간의 설정을 쓴다 */
     private final boolean blockAds;
-    private final NewsViewModel vm;
+    private final NewsViewModel news;
+    private final ScrapViewModel scraps;
+    private final InsightsViewModel insights;
     private final Navigator navigator;
     public final String articleId;
 
@@ -84,7 +90,7 @@ public class ReaderScreen {
     @Nullable
     private String landedUrl = null;
     private boolean onArticlePage = false;
-    /** 기사 페이지 로드가 끝난 횟수 (0 이면 아직 칠할 수 없음) */
+    /** 기사 페이지 로드가 끝난 횟수 (0이면 아직 칠할 수 없음) */
     private int pageLoads = 0;
     private Set<Long> missing = Collections.emptySet();
     @Nullable
@@ -102,11 +108,13 @@ public class ReaderScreen {
     private View sheetView;
 
     @SuppressLint("SetJavaScriptEnabled") // 언론사 페이지 렌더링과 하이라이트 스크립트에 JS 필요
-    public ReaderScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, Article article,
+    public ReaderScreen(ViewGroup parent, ViewModelProvider models, Navigator navigator, Article article,
                         @Nullable Long focusHighlightId, Runnable onClose) {
         this.context = parent.getContext();
         this.blockAds = AdBlocker.isEnabled(context);
-        this.vm = vm;
+        news = models.get(NewsViewModel.class);
+        scraps = models.get(ScrapViewModel.class);
+        insights = models.get(InsightsViewModel.class);
         this.navigator = navigator;
         this.articleId = article.id();
         this.pendingFocus = focusHighlightId;
@@ -132,9 +140,9 @@ public class ReaderScreen {
         toolbar.getMenu().findItem(R.id.action_open_browser).setVisible(!article.isDemo());
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_pin) {
-                Article current = vm.article(articleId);
+                Article current = news.article(articleId);
                 boolean pin = current == null || current.pinnedAt() == 0L;
-                vm.setPinned(articleId, pin);
+                insights.setPinned(articleId, pin);
                 Snackbar.make(root, pin ? "메인 지도에 추가했어요" : "메인 지도에서 뺐어요", Snackbar.LENGTH_SHORT)
                         .setAnchorView(R.id.reader_bottom).show();
                 return true;
@@ -164,7 +172,7 @@ public class ReaderScreen {
         settings.setAllowContentAccess(false);
         settings.setSupportMultipleWindows(false);
         webView.setOnHighlightRequested(this::captureSelection);
-        // 칠한 문장을 탭하면 색 바꾸기 창 (터치 자체는 그대로 WebView 가 처리)
+        // 칠한 문장을 탭하면 색 바꾸기 창 (터치 자체는 그대로 WebView가 처리)
         android.view.GestureDetector tapDetector = new android.view.GestureDetector(context,
                 new android.view.GestureDetector.SimpleOnGestureListener() {
                     @Override
@@ -176,7 +184,7 @@ public class ReaderScreen {
         webView.setOnTouchListener((v, e) -> {
             userTouched = true;
             tapDetector.onTouchEvent(e);
-            return false; // 터치는 그대로 WebView 가 처리
+            return false; // 터치는 그대로 WebView가 처리
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -184,7 +192,7 @@ public class ReaderScreen {
                 // 앱 설치 intent:// 같은 링크는 열지 않는다
                 String scheme = request.getUrl().getScheme();
                 if (!"http".equals(scheme) && !"https".equals(scheme)) return true;
-                // 사용자가 누르지 않았는데 페이지가 스스로 넘어가는 경우 (예: 세계일보 www → m. 모바일 주소)
+                // 사용자가 누르지 않았는데 페이지가 스스로 넘어가는 경우 (세계일보는 모바일 주소로 넘긴다)
                 if (request.isForMainFrame() && !request.hasGesture()) autoRedirect = true;
                 return false;
             }
@@ -240,7 +248,7 @@ public class ReaderScreen {
                 progress.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
             }
 
-            /** 공유로 가져온 글은 제목 대신 주소가 들어 있다 → 페이지 제목으로 바꾼다 */
+            /** 공유로 가져온 글은 제목 자리에 주소가 들어 있어서 페이지 제목으로 바꾼다. */
             @Override
             public void onReceivedTitle(WebView view, String title) {
                 if (titleFixed || !article.title().equals(article.url())) return;
@@ -249,7 +257,7 @@ public class ReaderScreen {
                 if (landedUrl != null && !onArticlePage) return;
                 titleFixed = true;
                 toolbar.setTitle(title.trim());
-                vm.updateTitle(articleId, title.trim());
+                news.updateTitle(articleId, title.trim());
             }
         });
         ((ViewGroup) root.findViewById(R.id.reader_web_holder)).addView(webView,
@@ -277,12 +285,12 @@ public class ReaderScreen {
         return false;
     }
 
-    // ───────────────────────── 하이라이트 ─────────────────────────
+    // 하이라이트
 
     /** 선택한 문장을 페이지 스크립트로 읽어 저장 */
     private void captureSelection() {
         if (!onArticlePage) return;
-        HighlightColor pen = vm.getPenColor();
+        HighlightColor pen = scraps.getPenColor();
         webView.evaluateJavascript(script + ";window.__slime.capture('" + pen.name() + "')", result -> {
             int tooLong = CapturedQuote.tooLongLength(result);
             if (tooLong > 0) {
@@ -293,13 +301,13 @@ public class ReaderScreen {
                 return;
             }
             CapturedQuote q = CapturedQuote.parse(result);
-            if (q != null) vm.addHighlight(articleId, q.text(), q.prefix(), q.suffix(), pen, q.mergedIds());
+            if (q != null) scraps.addHighlight(articleId, q.text(), q.prefix(), q.suffix(), pen, q.mergedIds());
         });
     }
 
     /** 저장된 하이라이트를 원문 페이지에 다시 칠한다 */
     private void sync() {
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
         lastSynced = highlights;
         JSONArray payload = new JSONArray();
         try {
@@ -361,7 +369,7 @@ public class ReaderScreen {
      */
     private void showMarkPopup(long highlightId, double top, double bottom, float x) {
         Highlight target = null;
-        for (Highlight h : vm.highlightsFor(articleId)) {
+        for (Highlight h : scraps.highlightsFor(articleId)) {
             if (h.id() == highlightId) target = h;
         }
         if (target == null) return;
@@ -390,7 +398,7 @@ public class ReaderScreen {
             dot.setBackground(bg);
             dot.setContentDescription(c.label + "으로 바꾸기");
             dot.setOnClickListener(v -> {
-                if (!selected) vm.setHighlightColor(highlightId, c);
+                if (!selected) scraps.setHighlightColor(highlightId, c);
                 popup.dismiss();
             });
             int size = Ui.dp(context, 24);
@@ -403,7 +411,7 @@ public class ReaderScreen {
         delete.setColorFilter(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
         delete.setContentDescription("하이라이트 삭제");
         delete.setOnClickListener(v -> {
-            vm.removeHighlight(highlightId);
+            scraps.removeHighlight(highlightId);
             popup.dismiss();
         });
         int iconSize = Ui.dp(context, 24);
@@ -438,11 +446,11 @@ public class ReaderScreen {
         handler.postDelayed(resync, 1500);
     }
 
-    // ───────────────────────── 화면 갱신 ─────────────────────────
+    // 화면 갱신
 
     /** 데이터(하이라이트 목록 등)가 바뀔 때마다 호출된다 */
     public void render() {
-        List<Highlight> highlights = vm.highlightsFor(articleId);
+        List<Highlight> highlights = scraps.highlightsFor(articleId);
 
         // 저장·삭제로 목록이 바뀌면 다시 칠한다
         if (pageLoads > 0 && onArticlePage && !highlights.equals(lastSynced)) sync();
@@ -458,7 +466,7 @@ public class ReaderScreen {
     /** '메인에 추가' 버튼: 밑줄이 있는 기사는 이미 버블이라 숨긴다 */
     private void renderPinAction(boolean noHighlights) {
         android.view.MenuItem item = toolbar.getMenu().findItem(R.id.action_pin);
-        Article current = vm.article(articleId);
+        Article current = news.article(articleId);
         item.setVisible(noHighlights && current != null);
         if (current != null) item.setTitle(current.pinnedAt() > 0L ? "메인에서 빼기" : "메인에 추가");
     }
@@ -487,7 +495,7 @@ public class ReaderScreen {
 
     /** 형광펜 색 고르기 (선택된 색은 크게 + 테두리) */
     private void renderPens() {
-        HighlightColor current = vm.getPenColor();
+        HighlightColor current = scraps.getPenColor();
         penIcon.setColorFilter(current.color);
         pens.removeAllViews();
         int ring = Ui.withAlpha(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface), 0.7f);
@@ -499,7 +507,7 @@ public class ReaderScreen {
             dot.setBackground(bg);
             dot.setContentDescription(c.label + " 형광펜");
             dot.setOnClickListener(v -> {
-                vm.setPenColor(c);
+                scraps.setPenColor(c);
                 renderPens();
             });
             int size = Ui.dp(context, selected ? 30 : 24);
@@ -509,7 +517,7 @@ public class ReaderScreen {
         }
     }
 
-    // ───────────────────────── 하이라이트 목록 (아래에서 올라오는 시트) ─────────────────────────
+    // 하이라이트 목록 (아래에서 올라오는 시트)
 
     private void openSheet() {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
@@ -520,7 +528,7 @@ public class ReaderScreen {
             navigator.openScrap(articleId);
         });
         dialog.setContentView(sheetView);
-        renderSheet(vm.highlightsFor(articleId));
+        renderSheet(scraps.highlightsFor(articleId));
         dialog.show();
     }
 
@@ -536,7 +544,7 @@ public class ReaderScreen {
                         if (sheet != null) sheet.dismiss();
                         webView.evaluateJavascript("window.__slime && window.__slime.focus(" + h.id() + ")", null);
                     },
-                    () -> vm.removeHighlight(h.id()));
+                    () -> scraps.removeHighlight(h.id()));
             row.setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8));
             list.addView(row);
         }
@@ -553,10 +561,9 @@ public class ReaderScreen {
         webView.destroy();
     }
 
-    // ───────────────────────── 도우미 ─────────────────────────
+    // 도우미
 
-    /** 쿼리·해시를 뺀 주소가 같으면 같은 기사 페이지로 본다 */
-    // 주소가 조금 달라도(쿼리·모바일 주소) 같은 기사면 true. 자세한 기준은 ArticleUrls
+    /** 쿼리나 모바일 주소처럼 조금 달라도 같은 기사면 true. 기준은 {@link ArticleUrls}에 있다. */
     private static boolean sameDocument(String a, @Nullable String b) {
         return ArticleUrls.sameDocument(a, b);
     }

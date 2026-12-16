@@ -38,14 +38,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 등록한 비콘(MAC)을 계속 찾는 포그라운드 서비스. 시스템 감지({@link BeaconWatcher})를 못 쓰는 휴대폰에서만 쓴다
- * (안드로이드 규칙상 알림 영역에 작은 표시가 생긴다: 최소 등급·무음).
+ * 등록한 비콘을 직접 계속 찾는 포그라운드 서비스. 시스템 감지({@link BeaconWatcher})를 못 쓰는 휴대폰에서만 켠다.
  *
- * - 들어섬: 신호 세기(RSSI, 최근 값 평균)가 기준(기본 -75dBm)보다 강해지면
- * - 벗어남: 기준보다 5dBm 이상 약해지거나, N초(기본 20초) 동안 한 번도 안 잡히면
- * (기준 근처에서 들어섬/벗어남이 왔다 갔다 하지 않도록 5dBm 여유를 둔다)
+ * <p>신호 세기(RSSI 평균)가 기준보다 강해지면 들어선 것으로 본다. 기준보다 5dBm 넘게 약해지거나 20초쯤 한 번도
+ * 안 잡히면 벗어난 것이다. 5dBm 차이를 둔 건 문 앞에 서 있을 때 들어섬과 벗어남이 번갈아 나오지 않게 하려는 것이다.
  *
- * MAC 주소로 걸러서 찾기 때문에(ScanFilter) 화면이 꺼져 있어도 안드로이드가 스캔을 멈추지 않는다.
+ * <p>MAC 주소로 걸러서 찾는다. 거르는 조건이 없으면 화면이 꺼졌을 때 안드로이드가 스캔을 멈춘다.
  */
 @SuppressLint("MissingPermission") // 권한은 설정 화면에서 받은 뒤에만 서비스를 시작한다
 public class BeaconService extends Service {
@@ -56,7 +54,7 @@ public class BeaconService extends Service {
     private static final int HYSTERESIS = 5;
     private static final long TICK_MS = 2_000L;
 
-    /** 실시간 신호 세기 (MAC → 평균 RSSI). 설정 화면에서 문 앞 기준값을 맞출 때 본다 */
+    /** 실시간 신호 세기 (MAC별 평균 RSSI). 설정 화면에서 문 앞 기준값을 맞출 때 본다 */
     private static final MutableLiveData<Map<String, Integer>> LIVE_RSSI = new MutableLiveData<>(Collections.emptyMap());
 
     public static LiveData<Map<String, Integer>> liveRssi() {

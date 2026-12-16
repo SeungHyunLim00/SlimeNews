@@ -12,10 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 기사 전체에 대한 문서 빈도(df) 인덱스.
- * 기사 목록이 바뀔 때 한 번만 만들고(백그라운드 스레드), 키워드 추출·추천에서 재사용한다.
- */
+/** 단어마다 몇 개의 기사에 나오는지(df) 세어 둔 표. 기사 목록이 바뀔 때 한 번 만들어 키워드 추출과 추천에서 같이 쓴다. */
 public final class CorpusIndex {
 
     public static final CorpusIndex EMPTY =

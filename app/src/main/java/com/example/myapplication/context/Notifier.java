@@ -19,8 +19,8 @@ import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 
 /**
- * 꼭 필요한 알림만: NFC 태그 결과 + 출근길·퇴근길 세션 + 고른 속보 (설정에서 끌 수 있음, 업무중에는 안 보냄).
- * 태그 결과와 세션 알림은 같은 자리(ID_SESSION)를 써서, 퇴근 태그 → 소식 준비가 한 알림에서 이어진다.
+ * 꼭 필요한 알림만: NFC 태그 결과 + 출근길·퇴근길 세션 + 백업 실패 + 고른 속보 (설정에서 끌 수 있음, 업무중에는 안 보냄).
+ * 태그 결과와 세션 알림은 같은 자리(ID_SESSION)를 써서, 퇴근 태그를 찍은 알림이 그대로 소식 알림으로 바뀐다.
  */
 public final class Notifier {
     private Notifier() {
@@ -30,6 +30,8 @@ public final class Notifier {
     private static final String CHANNEL_BREAKING = "breaking";
     private static final int ID_SESSION = 2001;
     private static final int ID_BREAKING = 2003;
+    private static final String CHANNEL_BACKUP = "backup";
+    private static final int ID_BACKUP = 2004;
 
     static void cancelSession(Context context) {
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
@@ -100,6 +102,14 @@ public final class Notifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         post(context, CHANNEL_BREAKING, "속보", NotificationManager.IMPORTANCE_HIGH,
                 ID_BREAKING, "속보 · " + article.source(), article.title(), open, 0);
+    }
+
+    /** 자동 백업이 사용자가 고쳐야 하는 이유로 멈췄을 때만 (노션 토큰 만료, 백업 파일 삭제) */
+    public static void backupFailed(Context context, String message) {
+        Intent open = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        post(context, CHANNEL_BACKUP, "백업", NotificationManager.IMPORTANCE_LOW,
+                ID_BACKUP, "보관함을 백업하지 못했어요", message, open, 0);
     }
 
     /** @param slime 알림에 넣을 슬라임 그림 (0 = 없음) */

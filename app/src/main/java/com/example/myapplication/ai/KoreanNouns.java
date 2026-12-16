@@ -11,12 +11,10 @@ import kr.co.shineware.nlp.komoran.model.KomoranResult;
 import kr.co.shineware.nlp.komoran.model.Token;
 
 /**
- * 한국어 형태소 분석기(KOMORAN, Apache 2.0)로 문장에서 명사만 뽑는다 → 키워드 후보.
- * 예) "한국은행이 기준금리를 동결하면서" → 한국은행, 기준금리, 동결
- * (예전 방식은 조사를 대충 떼어 "개가", "조회하" 같은 엉뚱한 단어가 나왔다)
+ * 형태소 분석기 KOMORAN(Apache 2.0)으로 문장에서 명사만 뽑는다. "한국은행이 기준금리를 동결하면서"를 넣으면
+ * 한국은행, 기준금리, 동결이 나온다.
  *
- * 처음 만들 때 사전(약 1.7MB)을 읽느라 1~2초 걸리므로 백그라운드 스레드에서 한 번만 만든다.
- * 한 스레드에서만 쓴다.
+ * <p>처음 만들 때 사전(약 1.7MB)을 읽느라 1~2초 걸린다. 백그라운드 스레드에서 한 번만 만들고 그 스레드에서만 쓴다.
  */
 public final class KoreanNouns {
 
@@ -29,7 +27,7 @@ public final class KoreanNouns {
 
     /**
      * 후보 단어와 등장 횟수 (처음 나온 순서대로).
-     * 붙어 있는 명사는 하나로 합친 것도 후보로 넣는다 (가계 + 대출 → 가계대출).
+     * 붙어 있는 명사는 하나로 합친 것도 후보로 넣는다 (가계, 대출, 가계대출).
      */
     public Map<String, Integer> candidates(String text) {
         Map<String, Integer> counts = new LinkedHashMap<>();
@@ -40,7 +38,7 @@ public final class KoreanNouns {
         List<Token> run = new ArrayList<>();
         for (Token t : tokens) {
             boolean continues = !run.isEmpty() && run.get(run.size() - 1).getEndIndex() == t.getBeginIndex();
-            // 외국어 바로 뒤에 붙은 숫자도 명사 묶음에 넣는다 (G + 20 → G20)
+            // 외국어 바로 뒤에 붙은 숫자도 명사 묶음에 넣는다. 그래야 G20이 G와 20으로 갈라지지 않는다.
             boolean noun = isNounTag(t.getPos())
                     || (t.getPos().equals("SN") && continues && run.get(run.size() - 1).getPos().equals("SL"));
             if (noun && (run.isEmpty() || continues)) {
@@ -56,8 +54,8 @@ public final class KoreanNouns {
     }
 
     /**
-     * 붙어 있는 명사 묶음은 합친 말 하나만 후보로 넣는다 (인공 + 지능 → 인공지능).
-     * 나눠서도 넣었더니 키워드·태그가 '인공', '지능' 처럼 쪼개져 나왔다.
+     * 붙어 있는 명사 묶음은 합친 말 하나만 후보로 넣는다 (인공과 지능이 아니라 인공지능).
+     * 나눠서도 넣었더니 키워드·태그가 '인공', '지능'처럼 쪼개져 나왔다.
      * 합친 말이 너무 길거나 쓸 수 없으면 그때만 낱말로 넣는다.
      */
     private static void flush(List<Token> run, String text, Map<String, Integer> counts) {

@@ -12,7 +12,9 @@ import com.example.myapplication.data.Category;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.data.remote.FeedConfig;
 import com.example.myapplication.data.remote.RawArticle;
+import com.example.myapplication.data.remote.RssDates;
 import com.example.myapplication.data.remote.RssParser;
+import com.example.myapplication.data.remote.RssText;
 
 import org.junit.Test;
 
@@ -92,7 +94,7 @@ public class RssParserTest {
 
     @Test
     public void shortensLongSummaryAtSentence() {
-        String s = RssParser.shorten("가나다라마바사 문장입니다. ".repeat(40));
+        String s = RssText.shorten("가나다라마바사 문장입니다. ".repeat(40));
         assertTrue(s.length() <= 301);
         assertTrue(s.endsWith("."));
     }
@@ -100,11 +102,11 @@ public class RssParserTest {
     @Test
     public void parsesVariousDateFormats() {
         long expected = 1796356380000L; // 2026-12-04T12:53:00+09:00
-        assertEquals(expected, RssParser.parseDate("Fri, 4 Dec 2026 12:53:00 +0900"));
-        assertEquals(expected, RssParser.parseDate("Fri,04 Dec 2026 12:53:00 +0900"));
-        assertEquals(expected, RssParser.parseDate("Fri, 04 Dec 2026 03:53:00 +0000"));
-        assertEquals(expected, RssParser.parseDate("2026-12-04T12:53:00+09:00"));
-        assertEquals(expected, RssParser.parseDate("2026-12-04 12:53:00"));
+        assertEquals(expected, RssDates.parse("Fri, 4 Dec 2026 12:53:00 +0900"));
+        assertEquals(expected, RssDates.parse("Fri,04 Dec 2026 12:53:00 +0900"));
+        assertEquals(expected, RssDates.parse("Fri, 04 Dec 2026 03:53:00 +0000"));
+        assertEquals(expected, RssDates.parse("2026-12-04T12:53:00+09:00"));
+        assertEquals(expected, RssDates.parse("2026-12-04 12:53:00"));
     }
 
     @Test
@@ -143,7 +145,7 @@ public class RssParserTest {
                 <iframe src="player"></iframe><p><a href="y">▶ 영상 시청</a></p>""";
         assertEquals(
                 Arrays.asList("해안가에 눈이 내리고 있습니다.", "내일까지 이어질 전망입니다."),
-                RssParser.htmlToParagraphs(html, true));
+                RssText.paragraphs(html, true));
     }
 
     @Test

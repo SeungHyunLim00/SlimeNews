@@ -10,6 +10,12 @@ import androidx.room.TypeConverters;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
+/**
+ * 앱의 유일한 DB.
+ *
+ * <p>Entity의 컬럼을 하나라도 바꾸면 version을 올리고 아래에 Migration을 추가해야 한다. 빠뜨리면
+ * 이미 앱을 쓰던 사람은 켜자마자 앱이 죽는다.
+ */
 @Database(
         entities = {ArticleEntity.class, HighlightEntity.class, SummaryEntity.class, EmbeddingEntity.class, UserLinkEntity.class,
                 MapLabelEntity.class},
@@ -18,7 +24,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 @TypeConverters(Converters.class)
 public abstract class NewsDatabase extends RoomDatabase {
 
-    public abstract NewsDao newsDao();
+    public abstract ArticleDao articleDao();
+
+    public abstract ScrapDao scrapDao();
+
+    public abstract BubbleDao bubbleDao();
+
+    public abstract EmbeddingDao embeddingDao();
 
     private static volatile NewsDatabase instance;
 
@@ -37,8 +49,8 @@ public abstract class NewsDatabase extends RoomDatabase {
     }
 
     /**
-     * v1 → v2: 하이라이트를 '앱에 저장한 본문의 문단·위치' 대신 '원문 페이지의 인용문 + 앞뒤 문맥'으로 바꾼다.
-     * 기존 하이라이트는 문장만 옮기고 문맥은 비워 둔다 (원문 페이지에서 첫 번째로 일치하는 위치에 복원).
+     * 하이라이트를 본문의 문단과 위치 대신 인용문과 앞뒤 문맥으로 저장한다. 이미 있던 하이라이트는 문장만
+     * 옮긴다. 문맥이 비어 있으면 원문에서 처음 나오는 자리에 칠한다.
      */
     static final Migration MIGRATION_1_2 = new Migration(1, 2) {
         @Override
@@ -56,8 +68,7 @@ public abstract class NewsDatabase extends RoomDatabase {
     };
 
     /**
-     * v2 → v3: 기사에 '마지막으로 읽은 시각(readAt)'을 추가한다 (버블 지도의 오늘/이번 주 필터용).
-     * 이미 읽은 기사는 정확한 시각을 모르므로 받아온 시각(insertedAt)으로 채운다.
+     * 기사에 마지막으로 읽은 시각을 추가한다. 이미 읽은 기사는 정확한 시각을 모르니 받아온 시각으로 채운다.
      */
     static final Migration MIGRATION_2_3 = new Migration(2, 3) {
         @Override
@@ -68,8 +79,7 @@ public abstract class NewsDatabase extends RoomDatabase {
     };
 
     /**
-     * v9 → v10: '인공', '지능' 처럼 쪼개진 키워드로 만든 경량 요약을 지운다.
-     * (형태소 분석이 붙은 명사를 합친 말로 고르도록 바뀌었다. 앱이 자동으로 다시 요약한다)
+     * '인공', '지능'처럼 쪼개진 키워드로 만든 경량 요약을 지운다. 앱이 새 방식으로 다시 요약한다.
      */
     static final Migration MIGRATION_9_10 = new Migration(9, 10) {
         @Override
@@ -78,7 +88,7 @@ public abstract class NewsDatabase extends RoomDatabase {
         }
     };
 
-    /** v8 → v9: 사용자가 떼어 놓은 버블 쌍 ('잇지 않기') */
+    /** 사용자가 떼어 놓은 버블 쌍을 기억한다. */
     static final Migration MIGRATION_8_9 = new Migration(8, 9) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -86,7 +96,7 @@ public abstract class NewsDatabase extends RoomDatabase {
         }
     };
 
-    /** v7 → v8: 한 번 정한 버블 제목 (이름이 왔다 갔다 하지 않게) */
+    /** 한 번 정한 버블 제목을 저장한다. 켤 때마다 이름이 바뀌지 않게 하려는 것이다. */
     static final Migration MIGRATION_7_8 = new Migration(7, 8) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -95,7 +105,7 @@ public abstract class NewsDatabase extends RoomDatabase {
         }
     };
 
-    /** v6 → v7: 사용자가 직접 묶은 버블 쌍 */
+    /** 사용자가 직접 묶은 버블 쌍을 기억한다. */
     static final Migration MIGRATION_6_7 = new Migration(6, 7) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -104,7 +114,7 @@ public abstract class NewsDatabase extends RoomDatabase {
         }
     };
 
-    /** v5 → v6: 하이라이트 없이 '버블에 추가'한 기사를 기억하는 pinnedAt */
+    /** 하이라이트 없이 '버블에 추가'한 기사를 기억한다. */
     static final Migration MIGRATION_5_6 = new Migration(5, 6) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -113,8 +123,7 @@ public abstract class NewsDatabase extends RoomDatabase {
     };
 
     /**
-     * v4 → v5: 예전 TF-IDF 방식으로 만든 경량 요약을 지운다.
-     * (키워드가 "개가", "조회하" 처럼 부정확했다. 앱이 형태소 분석 + 임베딩으로 자동 요약을 다시 만든다)
+     * TF-IDF로 만든 경량 요약을 지운다. "개가", "조회하" 같은 엉뚱한 키워드가 들어 있다. 앱이 다시 요약한다.
      */
     static final Migration MIGRATION_4_5 = new Migration(4, 5) {
         @Override
@@ -123,7 +132,7 @@ public abstract class NewsDatabase extends RoomDatabase {
         }
     };
 
-    /** v3 → v4: 임베딩(문장·단어 벡터) 보관 테이블 추가 */
+    /** 임베딩을 저장하는 테이블을 추가한다. */
     static final Migration MIGRATION_3_4 = new Migration(3, 4) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {

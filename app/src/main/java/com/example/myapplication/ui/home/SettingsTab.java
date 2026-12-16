@@ -1,79 +1,55 @@
 package com.example.myapplication.ui.home;
 
-import android.content.Context;
-import android.graphics.Typeface;
+import android.app.Activity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.lifecycle.ViewModelProvider;
+
+import com.example.myapplication.R;
 import com.example.myapplication.context.BreakingWorker;
 import com.example.myapplication.context.ContextActivity;
 import com.example.myapplication.context.ContextStore;
-import com.example.myapplication.ui.common.Ui;
-import com.google.android.material.button.MaterialButton;
+import com.example.myapplication.ui.reader.AdBlocker;
+import com.example.myapplication.viewmodel.BackupViewModel;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
-/** '설정' 탭: 속보 알림 켜기/끄기, 상황 설정(현관 비콘·NFC 책상 태그) */
+/** '설정' 탭. 항목이 많은 보관함 백업은 {@link BackupSettings}로 따로 뺐다. */
 public class SettingsTab {
 
-    private final ScrollView root;
-    private final ContextStore store;
-    private final MaterialSwitch breaking;
+    private final View root;
+    private final ContextStore contextStore;
+    private final BackupSettings backupSettings;
+    private final MaterialSwitch breakingSwitch;
     private final TextView sessionText;
 
-    public SettingsTab(ViewGroup parent) {
-        Context c = parent.getContext();
-        store = new ContextStore(c);
-        root = new ScrollView(c);
-        LinearLayout content = new LinearLayout(c);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(c, 16);
-        content.setPadding(pad, pad, pad, pad);
-        root.addView(content);
+    /** @param pickBackupFile 백업 파일을 고르는 시스템 창을 연다 */
+    public SettingsTab(Activity activity, ViewGroup parent, ViewModelProvider models, Runnable pickBackupFile) {
+        contextStore = new ContextStore(activity);
+        root = LayoutInflater.from(activity).inflate(R.layout.tab_settings, parent, false);
+        breakingSwitch = root.findViewById(R.id.settings_breaking);
+        sessionText = root.findViewById(R.id.settings_session);
+        backupSettings = new BackupSettings(activity, root, models.get(BackupViewModel.class), pickBackupFile);
 
-        TextView title = new TextView(c);
-        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        title.setTypeface(title.getTypeface(), Typeface.BOLD);
-        title.setText("설정");
-        content.addView(title);
+        setupBreakingAlerts(activity);
+        setupAdBlocker(activity);
+        root.findViewById(R.id.settings_context).setOnClickListener(v -> ContextActivity.open(activity));
+    }
 
-        android.widget.ImageView logo = new android.widget.ImageView(c);
-        logo.setImageResource(com.example.myapplication.R.drawable.slime_logo_full);
-        logo.setContentDescription("SlimeNews");
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(c, 140), Ui.dp(c, 126));
-        llp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        llp.topMargin = Ui.dp(c, 16);
-        content.addView(logo, llp);
-
-        // 알림
-        content.addView(section(c, "알림"), lp(c, 20));
-        breaking = new MaterialSwitch(c);
-        breaking.setText("속보 알림 받기");
-        breaking.setChecked(store.breakingAlerts());
-        breaking.setOnCheckedChangeListener((b, on) -> {
-            store.setBreakingAlerts(on);
-            BreakingWorker.schedule(c);
+    private void setupBreakingAlerts(Activity activity) {
+        breakingSwitch.setChecked(contextStore.breakingAlerts());
+        breakingSwitch.setOnCheckedChangeListener((button, checked) -> {
+            contextStore.setBreakingAlerts(checked);
+            BreakingWorker.schedule(activity);
         });
-        content.addView(breaking, lp(c, 4));
+    }
 
-        // 원문 화면
-        content.addView(section(c, "원문 보기"), lp(c, 24));
-        MaterialSwitch ads = new MaterialSwitch(c);
-        ads.setText("광고 가리기");
-        ads.setChecked(com.example.myapplication.ui.reader.AdBlocker.isEnabled(c));
-        ads.setOnCheckedChangeListener((b, on) -> com.example.myapplication.ui.reader.AdBlocker.setEnabled(c, on));
-        content.addView(ads, lp(c, 4));
-
-        // 상황 (세션)
-        content.addView(section(c, "출퇴근 세션"), lp(c, 24));
-        sessionText = caption(c);
-        content.addView(sessionText, lp(c, 4));
-        MaterialButton open = new MaterialButton(c, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        open.setText("상황 설정 (현관 비콘 · NFC 책상 태그)");
-        open.setOnClickListener(v -> ContextActivity.open(c));
-        content.addView(open, lp(c, 8));
+    private void setupAdBlocker(Activity activity) {
+        MaterialSwitch adBlock = root.findViewById(R.id.settings_ad_block);
+        adBlock.setChecked(AdBlocker.isEnabled(activity));
+        adBlock.setOnCheckedChangeListener((button, checked) -> AdBlocker.setEnabled(activity, checked));
     }
 
     public View getRoot() {
@@ -81,29 +57,9 @@ public class SettingsTab {
     }
 
     public void render() {
-        breaking.setChecked(store.breakingAlerts());
-        sessionText.setText("지금: " + store.mode().label + (store.isMonitoring() ? " · 현관 비콘 감지 켜짐" : " · 현관 비콘 감지 꺼짐"));
-    }
-
-    private static TextView section(Context c, String text) {
-        TextView t = new TextView(c);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        t.setTypeface(t.getTypeface(), Typeface.BOLD);
-        t.setText(text);
-        return t;
-    }
-
-    private static TextView caption(Context c) {
-        TextView t = new TextView(c);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        t.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        return t;
-    }
-
-    private static LinearLayout.LayoutParams lp(Context c, int topDp) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.topMargin = Ui.dp(c, topDp);
-        return p;
+        breakingSwitch.setChecked(contextStore.breakingAlerts());
+        backupSettings.render();
+        sessionText.setText("지금: " + contextStore.mode().label
+                + " · 현관 비콘 감지 " + (contextStore.isMonitoring() ? "켜짐" : "꺼짐"));
     }
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 버블 지도. 기본값은 themes.xml의 Widget.SlimeNews.GooMap에 있다 -->
+    <declare-styleable name="GooMapView">
+        <!-- 배경에 찍는 점의 색 -->
+        <attr name="gooGridColor" format="color" />
+        <!-- 버블 제목의 색 -->
+        <attr name="gooLabelColor" format="color" />
+        <!-- 흐린 버블(밑줄 없이 추가만 한 기사)의 제목 색 -->
+        <attr name="gooFadedLabelColor" format="color" />
+        <!-- 버블 제목의 글자 크기 -->
+        <attr name="gooLabelTextSize" format="dimension" />
+        <!-- 흐린 버블의 제목과 하이라이트 개수의 글자 크기 -->
+        <attr name="gooSmallTextSize" format="dimension" />
+        <!-- 가장 작게 축소했을 때와 가장 크게 확대했을 때의 배율 -->
+        <attr name="gooMinZoom" format="float" />
+        <attr name="gooMaxZoom" format="float" />
+    </declare-styleable>
+</resources>

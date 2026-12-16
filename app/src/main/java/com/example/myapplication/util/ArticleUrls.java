@@ -16,9 +16,9 @@ public final class ArticleUrls {
 
     /**
      * 두 주소가 같은 기사 페이지인지.
-     * - 쿼리(?utm=…)·해시(#…)·끝의 / 만 다르면 같은 기사
-     * - 같은 언론사의 PC/모바일 주소에 같은 기사 번호(8자리 이상)가 있으면 같은 기사
-     *   (예: www.segye.com/newsView/20261214513469 ↔ m.segye.com/view/20261214513469)
+     *
+     * <p>쿼리, 해시, 끝의 /만 다르면 같은 기사다. 경로가 달라도 같은 언론사이고 8자리가 넘는 기사 번호가 같으면 같은
+     * 기사로 본다. 세계일보의 www.segye.com/newsView/20261214513469와 m.segye.com/view/20261214513469가 그렇다.
      */
     public static boolean sameDocument(String a, @Nullable String b) {
         if (b == null) return false;
@@ -41,7 +41,7 @@ public final class ArticleUrls {
         return u;
     }
 
-    /** 언론사 주소 (www. / m. / mobile. 을 뗀 호스트). 예: m.segye.com → segye.com */
+    /** 언론사 주소 (www. / m. / mobile. 을 뗀 호스트). m.segye.com이면 segye.com이다. */
     @Nullable
     static String site(String url) {
         try {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 보관함: 하이라이트가 하나도 없을 때 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="14dp"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingVertical="48dp">
+
+    <ImageView
+        android:layout_width="180dp"
+        android:layout_height="128dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/slime_thinking" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="아직 하이라이트가 없어요\n기사를 읽다가 마음에 드는 문장에 밑줄을 그어 보세요"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+</LinearLayout>

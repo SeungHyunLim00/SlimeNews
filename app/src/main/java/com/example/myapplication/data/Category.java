@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** 기사 분야. color 는 ARGB 정수 (버블·태그 색) */
+/** 기사 분야. color는 ARGB 정수 (버블·태그 색) */
 public enum Category {
     POLITICS("정치", 0xFF8B6CEF),
     ECONOMY("경제", 0xFF14B3A3),

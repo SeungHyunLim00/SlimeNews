@@ -60,7 +60,7 @@ public class ContextActivity extends AppCompatActivity {
     private LinearLayout content;
     @Nullable
     private NfcAdapter nfc;
-    /** 다음에 대는 태그에 할 일 (null 이면 태그를 읽어 세션만 바꾼다) */
+    /** 다음에 대는 태그에 할 일 (null이면 태그를 읽어 세션만 바꾼다) */
     @Nullable
     private TagRole pendingWrite;
     private boolean pendingRegister;
@@ -128,7 +128,7 @@ public class ContextActivity extends AppCompatActivity {
         ContextStore.changes().observe(this, v -> refresh());
     }
 
-    // ───────────── 지금 세션 ─────────────
+    // 지금 세션
 
     private void buildModeSection() {
         heading("지금 세션");
@@ -146,7 +146,7 @@ public class ContextActivity extends AppCompatActivity {
         add(chips, 4);
     }
 
-    // ───────────── 현관 비콘 ─────────────
+    // 현관 비콘
 
     private void buildBeaconSection() {
         heading("현관 비콘");
@@ -274,7 +274,7 @@ public class ContextActivity extends AppCompatActivity {
         return true;
     }
 
-    // ── 실시간 신호 미리보기 (이 화면이 열려 있을 때만) ──
+    // 실시간 신호 미리보기 (이 화면이 열려 있을 때만)
 
     private void startPreview() {
         if (previewScanner != null || !hasScanPermissions()) return;
@@ -340,7 +340,7 @@ public class ContextActivity extends AppCompatActivity {
         monitorButton.setText(on ? "비콘 감지 중지" : "비콘 감지 시작 (앱을 닫아도 계속)");
     }
 
-    // ───────────── NFC ─────────────
+    // NFC
 
     private void buildNfcSection() {
         heading("NFC 책상 태그");
@@ -420,7 +420,7 @@ public class ContextActivity extends AppCompatActivity {
         });
     }
 
-    // ───────────── 가상 이벤트 (비콘·태그 없이 시험) ─────────────
+    // 가상 이벤트 (비콘·태그 없이 시험)
 
     private void buildSimulateSection() {
         heading("가상 이벤트로 시험하기");
@@ -442,7 +442,7 @@ public class ContextActivity extends AppCompatActivity {
         group.addView(chip);
     }
 
-    // ───────────── 기록 ─────────────
+    // 기록
 
     private void buildLogSection() {
         LinearLayout row = new LinearLayout(this);
@@ -474,7 +474,7 @@ public class ContextActivity extends AppCompatActivity {
         renderBeacon();
     }
 
-    // ───────────── 작은 도우미 ─────────────
+    // 작은 도우미
 
     private void heading(String text) {
         TextView t = new TextView(this);

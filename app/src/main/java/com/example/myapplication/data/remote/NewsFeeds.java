@@ -8,12 +8,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 구독할 피드 목록. 여기만 바꾸면 다른 매체·섹션으로 교체할 수 있다.
- * 주소 목록 출처: github.com/akngs/knews-rss (CC0), 2026-12 에 실제로 응답하는 피드만 골랐다.
+ * 구독하는 피드 목록. 언론사를 바꾸고 싶으면 여기만 고치면 된다.
  *
- * 앱은 피드의 제목·짧은 요약·링크만 저장하고, 기사는 언론사 원문 페이지를 그대로 띄워 읽는다.
- * 저장하는 것은 사용자가 직접 칠한 문장(하이라이트)뿐이다.
- * (한겨레·연합뉴스 RSS 는 "AI 학습 및 활용 금지"를 명시하고 있어 제외했다.)
+ * <p>주소는 github.com/akngs/knews-rss (CC0)에서 가져와 2026년 12월에 응답이 오는 것만 남겼다.
+ * 한겨레와 연합뉴스는 RSS에 "AI 학습 및 활용 금지"라고 적혀 있어서 넣지 않았다.
  */
 public final class NewsFeeds {
     private NewsFeeds() {
@@ -27,11 +25,10 @@ public final class NewsFeeds {
             new FeedConfig(SBS + "03", Category.SOCIETY, "SBS"),
             new FeedConfig(SBS + "07", Category.WORLD, "SBS"),
             new FeedConfig(SBS + "08", Category.CULTURE, "SBS"),
-            // 과학·테크 전용 피드 (2026-12 확인: 매일 갱신). '전체 기사' 피드보다 앞에 두어야 과학·테크로 분류된다
+            // 분야가 정해진 피드는 아래의 '전체 기사' 피드보다 앞에 둔다. 같은 기사가 양쪽에 있으면 앞의 것을 쓴다.
             new FeedConfig("https://rss.donga.com/science.xml", Category.TECH, "동아일보"),
             new FeedConfig("https://www.khan.co.kr/rss/rssdata/science_news.xml", Category.TECH, "경향신문"),
-            // 오피니언(사설·칼럼) 전용 피드. '전체 기사' 피드보다 앞에 두어야 같은 글이 '오피니언'으로 분류된다
-            // (2026-12 확인: 세계일보 오피니언 피드는 10월 이후 갱신이 없어 제외)
+            // 세계일보 오피니언 피드는 10월부터 새 글이 올라오지 않아서 뺐다.
             new FeedConfig("https://www.chosun.com/arc/outboundfeeds/rss/category/opinion/?outputType=xml",
                     Category.OPINION, "조선일보"),
             new FeedConfig("https://rss.donga.com/editorials.xml", Category.OPINION, "동아일보"),
@@ -48,7 +45,7 @@ public final class NewsFeeds {
         for (FeedConfig f : DEFAULT) SOURCES.add(f.source());
     }
 
-    /** 구독 중인 언론사 이름인지 (아니면 다른 앱에서 공유로 직접 가져온 글) */
+    /** 구독하는 언론사인지. 아니면 다른 앱에서 공유로 가져온 글이다. */
     public static boolean isFeedSource(String source) {
         return SOURCES.contains(source);
     }

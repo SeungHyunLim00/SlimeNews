@@ -13,12 +13,32 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="16dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="보관함"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="보관함"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:textStyle="bold" />
+
+            <!-- 보관함 전체를 .md 파일로 공유 (하이라이트가 없으면 숨김) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/archive_export"
+                style="@style/Widget.Material3.Button.TonalButton.Icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="보관함 전체 내보내기"
+                android:text="내보내기"
+                android:visibility="gone"
+                app:icon="@drawable/ic_share" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/archive_sub"

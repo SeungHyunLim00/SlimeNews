@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 원문 페이지에서 사용자가 고른 문장 (페이지 스크립트 highlighter.js 가 돌려준 값).
+ * 원문 페이지에서 사용자가 고른 문장 (페이지 스크립트 highlighter.js가 돌려준 값).
  *
  * @param mergedIds 새 선택과 겹쳐서 하나로 합쳐진 기존 하이라이트
  */

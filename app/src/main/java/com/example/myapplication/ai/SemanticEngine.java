@@ -7,8 +7,8 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import com.example.myapplication.data.WeightedKeyword;
+import com.example.myapplication.data.local.EmbeddingDao;
 import com.example.myapplication.data.local.EmbeddingEntity;
-import com.example.myapplication.data.local.NewsDao;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,15 +19,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 밑줄 친 문장을 '뜻'으로 분석하는 엔진.
- * - 형태소 분석기(KOMORAN)로 명사 후보를 뽑고
- * - EmbeddingGemma 로 문장·단어를 벡터로 바꿔 핵심 단어를 고르고(버블 제목), 기사끼리의 유사도(버블 연결)를 잰다.
+ * 밑줄 친 문장을 뜻으로 분석한다.
  *
- * 모델은 스레드 하나에서만 다뤄야 하므로 모든 작업을 자기 전용 스레드(executor)에서 한다.
- * 공개 메서드는 결과를 기다리므로(블로킹) 메인 스레드가 아닌 백그라운드 스레드에서 불러야 한다.
- * 모델을 못 불러오면 형태소 분석 + TF-IDF 만으로, 분석기도 못 불러오면 null 을 돌려줘 예전 방식으로 동작한다.
+ * <p>형태소 분석기로 명사 후보를 뽑고, EmbeddingGemma로 문장과 단어를 벡터로 바꿔 핵심 단어와 기사 사이의
+ * 비슷한 정도를 구한다. 모델을 못 불러오면 형태소 분석과 TF-IDF만으로 하고, 분석기도 못 불러오면 null을 돌려준다.
  *
- * 개인정보·저작권: 모델에 넣는 것은 사용자가 밑줄 친 문장과 그 안의 단어뿐이다 (기사 본문은 넣지 않음).
+ * <p>모델은 스레드 하나에서만 다뤄야 해서 모든 일을 전용 스레드에서 한다. 공개 메서드는 그 결과를 기다리므로 메인
+ * 스레드에서 부르면 안 된다.
+ *
+ * <p>모델에는 기사 제목과 사용자가 밑줄 친 문장, 거기 나온 단어만 넣는다. 기사 본문은 넣지 않는다.
  */
 public final class SemanticEngine implements AutoCloseable {
 
@@ -39,10 +39,10 @@ public final class SemanticEngine implements AutoCloseable {
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final NewsDao dao;
+    private final EmbeddingDao dao;
     private volatile SemanticStatus status = SemanticStatus.LOADING;
 
-    // ── 아래는 executor 스레드 전용 ──
+    // 아래 필드는 executor 스레드에서만 만진다.
     @Nullable
     private KoreanNouns nouns;
     @Nullable
@@ -54,7 +54,7 @@ public final class SemanticEngine implements AutoCloseable {
         }
     };
 
-    public SemanticEngine(Context context, NewsDao dao, StatusListener listener) {
+    public SemanticEngine(Context context, EmbeddingDao dao, StatusListener listener) {
         this.dao = dao;
         Context app = context.getApplicationContext();
         executor.execute(() -> {
@@ -67,7 +67,7 @@ public final class SemanticEngine implements AutoCloseable {
                 long start = System.currentTimeMillis();
                 embedder = new GemmaEmbedder(app);
                 Log.i(TAG, "EmbeddingGemma ready in " + (System.currentTimeMillis() - start) + "ms");
-                // 자체 점검: PC(파이썬 LiteRT)에서 같은 문장으로 구한 값과 비교할 수 있게 로그로 남긴다
+                // PC(파이썬 LiteRT)에서 같은 문장으로 구한 값과 비교할 수 있게 로그를 남긴다.
                 // (PC 기준: first4 = [-0.04591, 0.00144, -0.02247, -0.00705], cos = 0.7277)
                 long t0 = System.currentTimeMillis();
                 float[] a = embedder.embed(TextEmbedder.DOCUMENT_PREFIX + "한국은행이 기준금리를 동결했다");
@@ -79,7 +79,7 @@ public final class SemanticEngine implements AutoCloseable {
             } catch (Throwable t) {
                 Log.w(TAG, "EmbeddingGemma load failed, keywords only", t);
             }
-            dao.pruneEmbeddings(System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000);
+            dao.prune(System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000);
             status = embedder != null && nouns != null ? SemanticStatus.READY
                     : nouns != null ? SemanticStatus.NOUNS_ONLY : SemanticStatus.FAILED;
             listener.onStatusChanged(status);
@@ -92,7 +92,7 @@ public final class SemanticEngine implements AutoCloseable {
 
     /**
      * 이 엔진의 형태소 분석기로 작업 하나 하기 (분석기는 엔진 스레드 전용이라 그 스레드에서 돌린다).
-     * 분석기를 못 불렀으면 null 을 넘겨 준다. (블로킹, 메인 스레드 금지)
+     * 분석기를 못 불렀으면 null을 넘겨 준다. (블로킹, 메인 스레드 금지)
      */
     @Nullable
     public <T> T withNouns(java.util.function.Function<KoreanNouns, T> task) {
@@ -148,7 +148,7 @@ public final class SemanticEngine implements AutoCloseable {
     /**
      * 글에서 핵심 단어 고르기 (블로킹. 분석할 수 없으면 null).
      *
-     * @param useEmbedding false 면 형태소 분석 + TF-IDF 만 (기사 제목처럼 AI 에 넣지 않을 글)
+     * @param useEmbedding false 면 형태소 분석 + TF-IDF만 (기사 제목처럼 AI에 넣지 않을 글)
      */
     @Nullable
     public List<WeightedKeyword> keywords(String text, CorpusIndex index, int limit, boolean useEmbedding) {
@@ -176,7 +176,7 @@ public final class SemanticEngine implements AutoCloseable {
     private float[] vector(String key) throws Exception {
         float[] v = memoryCache.get(key);
         if (v != null) return v;
-        EmbeddingEntity saved = dao.embedding(key);
+        EmbeddingEntity saved = dao.load(key);
         if (saved != null) {
             v = Vectors.fromBytes(saved.vector);
         } else {
@@ -185,7 +185,7 @@ public final class SemanticEngine implements AutoCloseable {
             e.textKey = key;
             e.vector = Vectors.toBytes(v);
             e.createdAt = System.currentTimeMillis();
-            dao.putEmbedding(e);
+            dao.save(e);
         }
         memoryCache.put(key, v);
         return v;

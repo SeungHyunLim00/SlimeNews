@@ -8,4 +8,27 @@
     <style name="TextAppearance.SlimeNews.ToolbarTitle" parent="TextAppearance.Material3.TitleSmall">
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
+
+    <!-- 설정 탭의 작은 제목 -->
+    <style name="Widget.SlimeNews.SettingsHeader" parent="Widget.MaterialComponents.TextView">
+        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 설정 탭의 설명 글 -->
+    <style name="Widget.SlimeNews.SettingsCaption" parent="Widget.MaterialComponents.TextView">
+        <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <!-- 버블 지도의 기본 모양. 속성 설명은 attrs.xml에 있다 -->
+    <style name="Widget.SlimeNews.GooMap" parent="">
+        <item name="gooGridColor">@color/goo_map_grid</item>
+        <item name="gooLabelColor">@color/white</item>
+        <item name="gooFadedLabelColor">?attr/colorOnSurfaceVariant</item>
+        <item name="gooLabelTextSize">11sp</item>
+        <item name="gooSmallTextSize">10sp</item>
+        <item name="gooMinZoom">0.3</item>
+        <item name="gooMaxZoom">3</item>
+    </style>
 </resources>

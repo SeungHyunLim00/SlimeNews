@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * EmbeddingGemma(Gemma 3) 용 SentencePiece 토크나이저를 순수 Java 로 구현한 것.
- * (공식 라이브러리는 C++ 이라 안드로이드 Java 에서 바로 쓸 수 없다)
+ * EmbeddingGemma(Gemma 3) 용 SentencePiece 토크나이저를 순수 Java로 구현한 것.
+ * (공식 라이브러리는 C++ 이라 안드로이드 Java에서 바로 쓸 수 없다)
  *
- * sentencepiece.model 은 다음 설정의 BPE 모델이다 (2026-12 파이썬 sentencepiece 로 확인):
+ * sentencepiece.model은 다음 설정의 BPE 모델이다 (2026-12 파이썬 sentencepiece로 확인):
  * - 정규화 없음(identity), 공백은 '▁'(U+2581)로 바꾸고 맨 앞에 공백을 붙이지 않는다
  * - USER_DEFINED 조각("▁▁", "\n\n" 등)은 쪼개지 않고 한 덩어리로 먼저 맞춘다
  * - 어휘에 없는 글자는 UTF-8 바이트 조각(&lt;0xEA&gt; …)으로 바꾼다 (byte fallback)
@@ -35,9 +35,9 @@ public final class SentencePieceTokenizer {
 
     private static final char SPACE_SYMBOL = '▁';
 
-    /** 합칠 수 있는 조각 (NORMAL·USER_DEFINED·UNUSED) → id */
+    /** 합칠 수 있는 조각 (NORMAL, USER_DEFINED, UNUSED)의 id */
     private final Map<String, Integer> pieces = new HashMap<>();
-    /** CONTROL·UNKNOWN·BYTE 조각 → id */
+    /** CONTROL, UNKNOWN, BYTE 조각의 id */
     private final Map<String, Integer> reserved = new HashMap<>();
     private final float[] scores;
     /** USER_DEFINED 조각의 앞부분 사전 (가장 긴 일치를 찾기 위함) */
@@ -88,7 +88,7 @@ public final class SentencePieceTokenizer {
         return scores.length;
     }
 
-    /** sentencepiece.model (protobuf) 을 읽는다 */
+    /** sentencepiece.model (protobuf)을 읽는다 */
     public static SentencePieceTokenizer load(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[1 << 16];
@@ -97,7 +97,7 @@ public final class SentencePieceTokenizer {
         return parse(out.toByteArray());
     }
 
-    // ───────────────────────── protobuf 읽기 (필요한 필드만) ─────────────────────────
+    // protobuf 읽기 (필요한 필드만)
 
     private static SentencePieceTokenizer parse(byte[] data) throws IOException {
         List<String> pieceList = new ArrayList<>();
@@ -181,7 +181,7 @@ public final class SentencePieceTokenizer {
                 case 0 -> varint();
                 case 1 -> pos += 8;
                 case 2 -> {
-                    // 주의: pos += varint() 로 쓰면 varint() 가 pos 를 옮기기 전의 값에 더해져 어긋난다
+                    // 주의: pos += varint()로 쓰면 varint()가 pos를 옮기기 전의 값에 더해져 어긋난다
                     int len = (int) varint();
                     pos += len;
                 }
@@ -191,7 +191,7 @@ public final class SentencePieceTokenizer {
         }
     }
 
-    // ───────────────────────── 인코딩 ─────────────────────────
+    // 인코딩
 
     /** 한 조각 (이중 연결 리스트의 노드) */
     private static final class Symbol {
@@ -205,7 +205,7 @@ public final class SentencePieceTokenizer {
     private record Pair(int left, int right, float score, int size) {
     }
 
-    /** 텍스트 → 토큰 id (BOS/EOS 는 붙이지 않음) */
+    /** 텍스트 → 토큰 id (BOS/EOS는 붙이지 않음) */
     public List<Integer> encode(String text) {
         String normalized = text.replace(' ', SPACE_SYMBOL);
         List<Symbol> symbols = new ArrayList<>();
@@ -249,7 +249,7 @@ public final class SentencePieceTokenizer {
             addPair(symbols, agenda, top.left, left.next);
         }
 
-        // 3) 조각 → id (어휘에 없으면 UTF-8 바이트 조각으로)
+        // 3) 조각을 id로 바꾼다. 어휘에 없으면 UTF-8 바이트 조각으로
         List<Integer> ids = new ArrayList<>();
         for (int k = 0; k >= 0 && k < symbols.size(); k = symbols.get(k).next) {
             String piece = symbols.get(k).piece;
@@ -275,7 +275,7 @@ public final class SentencePieceTokenizer {
         agenda.add(new Pair(left, right, scores[id], merged.length()));
     }
 
-    /** pos 에서 시작하는 가장 긴 USER_DEFINED 조각의 길이 (없으면 0) */
+    /** pos에서 시작하는 가장 긴 USER_DEFINED 조각의 길이 (없으면 0) */
     private int userDefinedMatch(String s, int pos) {
         int best = 0;
         int limit = Math.min(s.length() - pos, maxUserDefinedLength);
@@ -289,7 +289,7 @@ public final class SentencePieceTokenizer {
 
     /**
      * 모델 입력 만들기: [BOS] + 토큰(최대 length-2개) + [EOS] + PAD… (길이 length)
-     * (공식 예제 litert-samples semantic_similarity 와 같은 방식)
+     * (공식 예제 litert-samples semantic_similarity와 같은 방식)
      */
     public int[] modelInput(String text, int length) {
         List<Integer> ids = encode(text);
