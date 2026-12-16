@@ -13,6 +13,7 @@ import com.example.myapplication.data.Category;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.HighlightColor;
 import com.example.myapplication.data.Insights;
+import com.example.myapplication.data.LinkRule;
 import com.example.myapplication.data.MapPeriod;
 import com.example.myapplication.data.Recommendation;
 import com.example.myapplication.data.WeightedKeyword;
@@ -64,7 +65,7 @@ public class InsightsTest {
                                     Map<String, ArticleSemantics> semantics, Map<String, String> fixedLabels,
                                     MapPeriod period) {
         return Insights.compute(articles, highlights, semantics, Collections.emptyList(), fixedLabels,
-                CorpusIndex.EMPTY, period, NOW, KST);
+                LinkRule.DEFAULT, CorpusIndex.EMPTY, period, NOW, KST);
     }
 
     private static ArticleSemantics sem(float[] vector, List<WeightedKeyword> keywords, String... titleWords) {
@@ -107,6 +108,26 @@ public class InsightsTest {
         assertEquals(KeywordEngine.shortLabel(Arrays.asList("기준금리", "동결")), insights.mapLabels().get("rate"));
         // 내 관심 키워드는 분석 결과에서
         assertTrue(insights.interestKeywords().stream().anyMatch(k -> k.word().equals("반도체")));
+    }
+
+    @Test
+    public void linkLevelChangesHowManyBubblesJoin() {
+        List<Article> articles = Arrays.asList(pinned("a", "가", NOW - HOUR), pinned("b", "나", NOW - HOUR));
+        Map<String, List<String>> none = Collections.emptyMap();
+        // 코사인 0.45: 기본값에서는 서로 가장 비슷한 짝이라 이어지고, 지수를 내리면 끊어진다
+        Map<String, float[]> vectors = new java.util.HashMap<>();
+        vectors.put("a", new float[]{1f, 0f});
+        vectors.put("b", new float[]{0.45f, 0.893f});
+
+        assertEquals(1, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
+                LinkRule.of(50)).size());
+        assertEquals(0, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
+                LinkRule.of(20)).size());
+        // 지수를 올리면 같은 짝이 더 세게 붙는다
+        assertEquals(1, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
+                LinkRule.of(50)).get(0).strength());
+        assertEquals(2, Insights.relations(articles, none, none, vectors, Collections.emptyList(),
+                LinkRule.of(100)).get(0).strength());
     }
 
     @Test

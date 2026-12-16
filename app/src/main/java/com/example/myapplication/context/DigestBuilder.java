@@ -10,6 +10,7 @@ import com.example.myapplication.ai.SemanticKeywords;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.Insights;
+import com.example.myapplication.data.LinkRule;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.data.WeightedKeyword;
 import com.example.myapplication.data.remote.NewsFeeds;
@@ -83,9 +84,9 @@ public final class DigestBuilder {
             titleKeywords.put(a.id(), SemanticKeywords.pick(candidates, index, null, null, 4));
         }
 
-        // 지도와 같은 관계 계산 + 그룹 나누기
+        // 지도와 같은 관계 계산 + 그룹 나누기. 연결성 지수는 지도만 바꾸므로 여기서는 늘 기본값을 쓴다
         List<Relation> relations = Insights.relations(window, titleWords, titleWords,
-                Collections.emptyMap(), Collections.emptyList());
+                Collections.emptyMap(), Collections.emptyList(), LinkRule.DEFAULT);
         List<String> ids = new ArrayList<>();
         for (Article a : window) ids.add(a.id());
         List<Grouping.Link> links = new ArrayList<>();

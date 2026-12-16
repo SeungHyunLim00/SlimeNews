@@ -14,13 +14,15 @@ import com.example.myapplication.context.ContextActivity;
 import com.example.myapplication.context.ContextStore;
 import com.example.myapplication.ui.reader.AdBlocker;
 import com.example.myapplication.viewmodel.BackupViewModel;
+import com.example.myapplication.viewmodel.InsightsViewModel;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
-/** '설정' 탭. 항목이 많은 보관함 백업은 {@link BackupSettings}로 따로 뺐다. */
+/** '설정' 탭. 항목이 많은 AI와 보관함 백업은 {@link AiModelSettings}와 {@link BackupSettings}로 따로 뺐다. */
 public class SettingsTab {
 
     private final View root;
     private final ContextStore contextStore;
+    private final AiModelSettings aiSettings;
     private final BackupSettings backupSettings;
     private final MaterialSwitch breakingSwitch;
     private final TextView sessionText;
@@ -31,6 +33,7 @@ public class SettingsTab {
         root = LayoutInflater.from(activity).inflate(R.layout.tab_settings, parent, false);
         breakingSwitch = root.findViewById(R.id.settings_breaking);
         sessionText = root.findViewById(R.id.settings_session);
+        aiSettings = new AiModelSettings(activity, root, models.get(InsightsViewModel.class));
         backupSettings = new BackupSettings(activity, root, models.get(BackupViewModel.class), pickBackupFile);
 
         setupBreakingAlerts(activity);
@@ -58,6 +61,7 @@ public class SettingsTab {
 
     public void render() {
         breakingSwitch.setChecked(contextStore.breakingAlerts());
+        aiSettings.render();
         backupSettings.render();
         sessionText.setText("지금: " + contextStore.mode().label
                 + " · 현관 비콘 감지 " + (contextStore.isMonitoring() ? "켜짐" : "꺼짐"));

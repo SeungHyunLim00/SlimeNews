@@ -41,25 +41,17 @@ public record Insights(
 
     /** 관계 맵 버블 수. 16개 초과 시 지도가 넓어지고 처음엔 축소된 상태로 보인다 (확대해서 탐색) */
     private static final int MAP_SIZE = 40;
-    /**
-     * 기사 벡터가 이만큼 비슷하면 버블을 잇는다. 2026년 12월에 실제로 하이라이트한 기사 13개로 재 보니
-     * 같은 주제는 0.49~0.70, 상관없는 기사는 0.23~0.35였다.
-     */
-    static final float LINK_SIMILARITY = 0.48f;
-    /** 버블마다 가장 비슷한 버블 하나는 이 값 이상이면 잇는다 (혼자 떨어진 버블을 줄임) */
-    static final float NEAREST_SIMILARITY = 0.42f;
-    /** 버블마다 AI 연결은 2개까지 (3개면 선이 많아 거미줄처럼 보인다) */
-    private static final int LINKS_PER_BUBBLE = 2;
 
     /**
      * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 TF-IDF로 대신한다
      * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
      * @param fixedLabels 한 번 정해 저장한 버블 제목 (있으면 다시 계산하지 않는다)
+     * @param rule 버블을 얼마나 잘 이을지
      */
     public static Insights compute(List<Article> articles, List<Highlight> highlights,
                                    Map<String, ArticleSemantics> semantics,
                                    List<Relation> userLinks, Map<String, String> fixedLabels,
-                                   CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
+                                   LinkRule rule, CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
         // 내 관심 키워드 + 추천 (전체 하이라이트 기준)
         StringBuilder text = new StringBuilder();
         Set<String> scrapped = new HashSet<>();
@@ -142,7 +134,7 @@ public record Insights(
         }
 
         return new Insights(index, interests, recommendations, mapArticles,
-                relations(mapArticles, keywordsOf, titleWordsOf, vectorOf, userLinks), labels);
+                relations(mapArticles, keywordsOf, titleWordsOf, vectorOf, userLinks, rule), labels);
     }
 
     /** 기사별 핵심 단어를 모아 '내 관심 키워드' (여러 기사에 나올수록 큼) */
@@ -173,15 +165,15 @@ public record Insights(
     /**
      * 어느 버블끼리 이을지 정한다.
      *
-     * <p>둘 다 벡터가 있으면 {@link #LINK_SIMILARITY} 이상으로 비슷하거나, 제목의 핵심 단어가 같을 때 잇는다. 혼자
-     * 남는 버블을 줄이려고, 가장 비슷한 짝은 {@link #NEAREST_SIMILARITY}만 넘어도 잇는다. 벡터가 없으면 같은
-     * 키워드가 있는지 본다. 이렇게 찾은 연결은 버블마다 {@link #LINKS_PER_BUBBLE}개까지만 남긴다.
+     * <p>둘 다 벡터가 있으면 {@link LinkRule#similarity} 이상으로 비슷하거나, 제목의 핵심 단어가 같을 때 잇는다. 혼자
+     * 남는 버블을 줄이려고, 가장 비슷한 짝은 {@link LinkRule#nearest}만 넘어도 잇는다. 벡터가 없으면 같은
+     * 키워드가 있는지 본다. 이렇게 찾은 연결은 버블마다 {@link LinkRule#linksPerBubble}개까지만 남긴다.
      *
      * <p>사용자가 직접 묶은 쌍은 개수와 상관없이 모두 넣고 가장 세게 당긴다.
      */
     public static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
                                     Map<String, List<String>> titleWordsOf, Map<String, float[]> vectorOf,
-                                    List<Relation> userLinks) {
+                                    List<Relation> userLinks, LinkRule rule) {
         // 지도에 있는 버블끼리의 사용자 묶음
         Set<String> onMap = new HashSet<>();
         for (Article a : articles) onMap.add(a.id());
@@ -223,14 +215,15 @@ public record Insights(
                 if (va != null && vb != null) {
                     float sim = Vectors.dot(va, vb);
                     boolean mutualBest = b.equals(nearest.get(a)) || a.equals(nearest.get(b));
-                    boolean sameTitleWord = !sharedWords(titleWordsOf.get(a), titleWordsOf.get(b)).isEmpty();
-                    if (sim < LINK_SIMILARITY && !(mutualBest && sim >= NEAREST_SIMILARITY) && !sameTitleWord) {
+                    boolean sameTitleWord = sharedWords(titleWordsOf.get(a), titleWordsOf.get(b)).size()
+                            >= rule.sharedWords();
+                    if (sim < rule.similarity() && !(mutualBest && sim >= rule.nearest()) && !sameTitleWord) {
                         continue;
                     }
-                    if (sameTitleWord) sim = Math.max(sim, LINK_SIMILARITY);
-                    int strength = sim >= 0.62f ? 3 : sim >= 0.54f ? 2 : 1;
+                    if (sameTitleWord) sim = Math.max(sim, rule.similarity());
+                    int strength = sim >= rule.strong() ? 3 : sim >= rule.medium() ? 2 : 1;
                     all.add(new Candidate(new Relation(a, b, shared, strength), sim));
-                } else if (!shared.isEmpty()) {
+                } else if (shared.size() >= rule.sharedWords()) {
                     int strength = Math.min(shared.size(), 3);
                     all.add(new Candidate(new Relation(a, b, shared, strength), 0.5f + 0.05f * strength));
                 }
@@ -244,7 +237,7 @@ public record Insights(
             int da = degree.getOrDefault(r.a(), 0);
             int db = degree.getOrDefault(r.b(), 0);
             // 아직 연결이 적은 버블이 하나라도 있으면 잇는다 (각 버블의 가장 강한 연결이 빠지지 않게)
-            if (da >= LINKS_PER_BUBBLE && db >= LINKS_PER_BUBBLE) continue;
+            if (da >= rule.linksPerBubble() && db >= rule.linksPerBubble()) continue;
             keep.add(r);
             degree.put(r.a(), da + 1);
             degree.put(r.b(), db + 1);

@@ -39,7 +39,9 @@ public final class SemanticEngine implements AutoCloseable {
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Context app;
     private final EmbeddingDao dao;
+    private final StatusListener listener;
     private volatile SemanticStatus status = SemanticStatus.LOADING;
 
     // 아래 필드는 executor 스레드에서만 만진다.
@@ -54,36 +56,60 @@ public final class SemanticEngine implements AutoCloseable {
         }
     };
 
-    public SemanticEngine(Context context, EmbeddingDao dao, StatusListener listener) {
+    /** @param useEmbedding false면 임베딩 모델을 메모리에 올리지 않고 키워드로만 분석한다 */
+    public SemanticEngine(Context context, EmbeddingDao dao, boolean useEmbedding, StatusListener listener) {
+        this.app = context.getApplicationContext();
         this.dao = dao;
-        Context app = context.getApplicationContext();
+        this.listener = listener;
         executor.execute(() -> {
             try {
                 nouns = new KoreanNouns();
             } catch (Throwable t) {
                 Log.w(TAG, "KOMORAN load failed", t);
             }
-            try {
-                long start = System.currentTimeMillis();
-                embedder = new GemmaEmbedder(app);
-                Log.i(TAG, "EmbeddingGemma ready in " + (System.currentTimeMillis() - start) + "ms");
-                // PC(파이썬 LiteRT)에서 같은 문장으로 구한 값과 비교할 수 있게 로그를 남긴다.
-                // (PC 기준: first4 = [-0.04591, 0.00144, -0.02247, -0.00705], cos = 0.7277)
-                long t0 = System.currentTimeMillis();
-                float[] a = embedder.embed(TextEmbedder.DOCUMENT_PREFIX + "한국은행이 기준금리를 동결했다");
-                long t1 = System.currentTimeMillis();
-                float[] b = embedder.embed(TextEmbedder.DOCUMENT_PREFIX + "주택담보대출 금리가 또 올랐다");
-                Log.i(TAG, String.format(java.util.Locale.ROOT,
-                        "selfcheck first4=[%.5f, %.5f, %.5f, %.5f] cos=%.4f embedMs=%d",
-                        a[0], a[1], a[2], a[3], Vectors.dot(a, b), t1 - t0));
-            } catch (Throwable t) {
-                Log.w(TAG, "EmbeddingGemma load failed, keywords only", t);
-            }
+            if (useEmbedding) loadEmbedder();
             dao.prune(System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000);
-            status = embedder != null && nouns != null ? SemanticStatus.READY
-                    : nouns != null ? SemanticStatus.NOUNS_ONLY : SemanticStatus.FAILED;
-            listener.onStatusChanged(status);
+            updateStatus();
         });
+    }
+
+    /** 임베딩 모델을 켜고 끈다. 끄면 메모리에서도 내린다. 켜는 데는 몇 초 걸리고, 끝나면 listener를 부른다. */
+    public void setUseEmbedding(boolean use) {
+        status = SemanticStatus.LOADING;
+        executor.execute(() -> {
+            if (use && embedder == null) {
+                loadEmbedder();
+            } else if (!use && embedder != null) {
+                embedder.close();
+                embedder = null;
+            }
+            updateStatus();
+        });
+    }
+
+    private void loadEmbedder() {
+        try {
+            long start = System.currentTimeMillis();
+            embedder = new GemmaEmbedder(app);
+            Log.i(TAG, "EmbeddingGemma ready in " + (System.currentTimeMillis() - start) + "ms");
+            // PC(파이썬 LiteRT)에서 같은 문장으로 구한 값과 비교할 수 있게 로그를 남긴다.
+            // (PC 기준: first4 = [-0.04591, 0.00144, -0.02247, -0.00705], cos = 0.7277)
+            long t0 = System.currentTimeMillis();
+            float[] a = embedder.embed(TextEmbedder.DOCUMENT_PREFIX + "한국은행이 기준금리를 동결했다");
+            long t1 = System.currentTimeMillis();
+            float[] b = embedder.embed(TextEmbedder.DOCUMENT_PREFIX + "주택담보대출 금리가 또 올랐다");
+            Log.i(TAG, String.format(java.util.Locale.ROOT,
+                    "selfcheck first4=[%.5f, %.5f, %.5f, %.5f] cos=%.4f embedMs=%d",
+                    a[0], a[1], a[2], a[3], Vectors.dot(a, b), t1 - t0));
+        } catch (Throwable t) {
+            Log.w(TAG, "EmbeddingGemma load failed, keywords only", t);
+        }
+    }
+
+    private void updateStatus() {
+        status = embedder != null && nouns != null ? SemanticStatus.READY
+                : nouns != null ? SemanticStatus.NOUNS_ONLY : SemanticStatus.FAILED;
+        listener.onStatusChanged(status);
     }
 
     public SemanticStatus status() {

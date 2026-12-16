@@ -105,7 +105,7 @@ public class ArchiveTab {
         searchBox.setVisibility(visibility);
         exportButton.setVisibility(visibility);
         countText.setText("기사 " + groups.size() + "개 · 하이라이트 " + scraps.getHighlights().size() + "개");
-        aiStatus.setText("요약 모델 : " + insights.getAiEngineState().label
+        aiStatus.setText("요약 모델 : " + insights.summaryModelLabel()
                 + " / 연결 모델 : " + insights.getSemanticStatus().label);
         adapter.submitList(toRows(groups));
     }
