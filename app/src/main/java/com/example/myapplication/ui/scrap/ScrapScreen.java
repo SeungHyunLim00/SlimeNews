@@ -2,6 +2,7 @@ package com.example.myapplication.ui.scrap;
 
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -11,12 +12,15 @@ import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.NewsViewModel;
+import com.example.myapplication.data.ScrapExport;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.ScrapWidgets;
+import com.example.myapplication.ui.common.ShareSheet;
 import com.example.myapplication.ui.common.Ui;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -25,10 +29,14 @@ import java.util.List;
  */
 public class ScrapScreen {
 
+    private static final int MENU_DELETE = 1;
+    private static final int MENU_SHARE = 2;
+
     private final View root;
     private final LinearLayout content;
     private final NewsViewModel vm;
     private final Navigator navigator;
+    private final MenuItem shareItem;
     public final String articleId;
 
     public ScrapScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, String articleId, Runnable onBack) {
@@ -40,11 +48,14 @@ public class ScrapScreen {
 
         MaterialToolbar toolbar = root.findViewById(R.id.scrap_toolbar);
         toolbar.setNavigationOnClickListener(v -> onBack.run());
-        // 오른쪽 위 휴지통 = 버블(이 기사) 삭제
-        toolbar.getMenu().add(0, 1, 0, "버블 삭제").setIcon(R.drawable.ic_delete)
-                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+        // 오른쪽 위: 공유 = 칠한 문장을 글로 보내기, 휴지통 = 버블(이 기사) 삭제
+        shareItem = toolbar.getMenu().add(0, MENU_SHARE, 0, "공유").setIcon(R.drawable.ic_share);
+        shareItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        toolbar.getMenu().add(0, MENU_DELETE, 1, "버블 삭제").setIcon(R.drawable.ic_delete)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.setOnMenuItemClickListener(item -> {
-            navigator.confirmRemoveBubble(articleId);
+            if (item.getItemId() == MENU_SHARE) share();
+            else navigator.confirmRemoveBubble(articleId);
             return true;
         });
         root.findViewById(R.id.scrap_open_original).setOnClickListener(v -> navigator.openReader(articleId, null));
@@ -62,6 +73,7 @@ public class ScrapScreen {
         if (article == null) return;
         Context c = content.getContext();
         List<Highlight> highlights = vm.highlightsFor(articleId);
+        shareItem.setVisible(!highlights.isEmpty());
         content.removeAllViews();
 
         // 머리말: 분야 · 제목 · 출처
@@ -101,6 +113,16 @@ public class ScrapScreen {
         add(card, 12);
 
         add(ScrapWidgets.summaryBlock(content, vm.summaryOf(articleId), vm.isSummarizing(articleId)), 16);
+    }
+
+    /** 칠한 문장과 원문 링크, AI 요약을 메신저 등으로 보낸다 (기사 본문은 넣지 않는다) */
+    private void share() {
+        Article article = vm.article(articleId);
+        List<Highlight> highlights = vm.highlightsFor(articleId);
+        if (article == null || highlights.isEmpty()) return;
+        String text = ScrapExport.shareText(
+                new ScrapExport.Entry(article, highlights, vm.summaryOf(articleId)), ZoneId.systemDefault());
+        ShareSheet.text(root.getContext(), article.title(), text);
     }
 
     private void add(View view, int marginTopDp) {
