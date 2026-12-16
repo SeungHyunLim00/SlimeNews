@@ -52,6 +52,7 @@ public final class NewsRefresher {
         RssNewsSource.Result fetched = new RssNewsSource().fetchAll();
 
         long now = System.currentTimeMillis();
+        dao.deleteJapaneseEdition();
         List<ArticleEntity> saved = dao.loadAll();
         int inserted = insertNew(dao, saved, fetched.articles(), now);
         dao.prune(now - KEEP_UNREAD_MS, now - KEEP_READ_MS);

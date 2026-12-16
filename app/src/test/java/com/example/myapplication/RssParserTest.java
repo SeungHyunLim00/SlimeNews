@@ -93,6 +93,22 @@ public class RssParserTest {
     }
 
     @Test
+    public void skipsArticlesWithoutKoreanTitle() {
+        String mixed = """
+                <rss version="2.0"><channel>
+                  <item><title>【社説】テスト用の見出し</title><link>https://example.com/jp/opinion-jp/1</link></item>
+                  <item><title>English only title</title><link>https://example.com/en/2</link></item>
+                  <item><title>[사설] 테스트용 AI 제목</title><link>https://example.com/opinion/3</link></item>
+                </channel></rss>
+                """;
+        List<RawArticle> articles = RssParser.parse(mixed, new FeedConfig("https://example.com/rss", null, "테스트 뉴스"));
+
+        assertEquals(1, articles.size());
+        assertEquals("[사설] 테스트용 AI 제목", articles.get(0).title());
+        assertEquals(Category.OPINION, articles.get(0).category());
+    }
+
+    @Test
     public void shortensLongSummaryAtSentence() {
         String s = RssText.shorten("가나다라마바사 문장입니다. ".repeat(40));
         assertTrue(s.length() <= 301);
