@@ -13,12 +13,13 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textSize="18sp"
         android:textStyle="bold" />
 
     <com.example.myapplication.ui.common.SlimeView
         android:id="@+id/heading_slime"
-        android:layout_width="168dp"
-        android:layout_height="123dp"
+        android:layout_width="92dp"
+        android:layout_height="68dp"
         android:layout_marginStart="8dp"
         android:importantForAccessibility="no"
         android:src="@drawable/slime_glasses" />

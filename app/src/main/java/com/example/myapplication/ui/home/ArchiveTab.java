@@ -18,7 +18,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.myapplication.R;
-import com.example.myapplication.ai.AiEngineState;
 import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.ScrapGroup;
@@ -106,8 +105,8 @@ public class ArchiveTab {
         searchBox.setVisibility(visibility);
         exportButton.setVisibility(visibility);
         countText.setText("기사 " + groups.size() + "개 · 하이라이트 " + scraps.getHighlights().size() + "개");
-        AiEngineState ai = insights.getAiEngineState();
-        aiStatus.setText("요약: " + ai.label + " — " + ai.description + "\n" + insights.getSemanticStatus().label);
+        aiStatus.setText("요약 모델 : " + insights.getAiEngineState().label
+                + " / 연결 모델 : " + insights.getSemanticStatus().label);
         adapter.submitList(toRows(groups));
     }
 

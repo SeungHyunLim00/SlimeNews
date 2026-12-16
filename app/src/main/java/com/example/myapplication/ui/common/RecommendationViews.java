@@ -43,6 +43,7 @@ public final class RecommendationViews {
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
+        title.setTextSize(18);
         title.setTypeface(title.getTypeface(), Typeface.BOLD);
         title.setText("나를 위한 추천");
         titleRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
