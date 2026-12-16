@@ -109,7 +109,7 @@ public final class Notifier {
         Intent open = new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         post(context, CHANNEL_BACKUP, "백업", NotificationManager.IMPORTANCE_LOW,
-                ID_BACKUP, "보관함을 백업하지 못했어요", message, open, 0);
+                ID_BACKUP, "보관함 백업 실패", message, open, 0);
     }
 
     /** @param slime 알림에 넣을 슬라임 그림 (0 = 없음) */

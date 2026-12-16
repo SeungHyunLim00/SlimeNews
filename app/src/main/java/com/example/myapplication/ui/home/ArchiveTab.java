@@ -191,7 +191,7 @@ public class ArchiveTab {
 
     private void onFileReady(@Nullable File file) {
         if (file == null) {
-            Toast.makeText(activity, "파일을 만들지 못했어요. 저장 공간을 확인해 주세요.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, "파일 만들기 실패. 저장 공간 확인", Toast.LENGTH_LONG).show();
         } else {
             ShareSheet.markdownFile(activity, file);
         }
@@ -199,7 +199,7 @@ public class ArchiveTab {
 
     private void saveToNotion() {
         exportButton.setEnabled(false);
-        Toast.makeText(activity, "노션에 저장하는 중이에요…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(activity, "노션에 저장 중", Toast.LENGTH_SHORT).show();
         backup.backupNow(false, true, message -> {
             exportButton.setEnabled(true);
             if (root.isAttachedToWindow()) {

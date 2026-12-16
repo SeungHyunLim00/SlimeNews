@@ -94,8 +94,8 @@ public final class NfcTags {
             if (ndef != null) {
                 ndef.connect();
                 try {
-                    if (!ndef.isWritable()) return "쓰기 금지된 태그예요 (고유번호로 등록해 주세요)";
-                    if (ndef.getMaxSize() < message.toByteArray().length) return "태그 용량이 부족해요";
+                    if (!ndef.isWritable()) return "쓰기 금지된 태그. 고유번호로 등록 필요";
+                    if (ndef.getMaxSize() < message.toByteArray().length) return "태그 용량 부족";
                     ndef.writeNdefMessage(message);
                 } finally {
                     ndef.close();
@@ -112,9 +112,9 @@ public final class NfcTags {
                 }
                 return null;
             }
-            return "NDEF 를 쓸 수 없는 태그예요 (고유번호로 등록해 주세요)";
+            return "NDEF 미지원 태그. 고유번호로 등록 필요";
         } catch (IOException | FormatException e) {
-            return "쓰는 중에 태그가 떨어졌어요. 다시 대 주세요";
+            return "쓰기 실패. 태그 다시 접촉";
         }
     }
 }

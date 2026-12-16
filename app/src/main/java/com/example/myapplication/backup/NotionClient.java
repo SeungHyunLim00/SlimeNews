@@ -42,7 +42,7 @@ final class NotionClient implements NotionSync.Api {
 
     /** 기사 페이지들을 담을 페이지를 새로 만든다. 부모를 적지 않으면 나만 보는 페이지가 된다. */
     String createParent(String title) throws IOException {
-        return createPage(null, title, "SlimeNews에서 칠한 문장이 기사마다 한 페이지씩 여기에 저장돼요.");
+        return createPage(null, title, "SlimeNews에서 칠한 문장 모음. 기사마다 한 페이지");
     }
 
     @Override
@@ -50,7 +50,7 @@ final class NotionClient implements NotionSync.Api {
         try {
             return createPage(parentId, title, markdown);
         } catch (FileNotFoundException e) {
-            throw new NotionSync.SetupException("백업하던 페이지를 찾을 수 없어요. 설정에서 다시 연결해 주세요.");
+            throw new NotionSync.SetupException("백업 페이지 없음. 설정에서 다시 연결");
         }
     }
 
@@ -164,10 +164,10 @@ final class NotionClient implements NotionSync.Api {
                 continue;
             }
             if (status == 401) {
-                throw new NotionSync.SetupException("로그인이 풀렸어요. 설정에서 다시 연결해 주세요.");
+                throw new NotionSync.SetupException("로그인 만료. 설정에서 다시 연결");
             }
             if (status == 403) {
-                throw new NotionSync.SetupException("이 워크스페이스에서 SlimeNews를 쓸 수 없어요. 관리자 설정을 확인해 주세요.");
+                throw new NotionSync.SetupException("워크스페이스 권한 없음. 관리자 설정 확인");
             }
             if (status < 200 || status >= 300) {
                 throw new IOException("노션 오류 " + status);

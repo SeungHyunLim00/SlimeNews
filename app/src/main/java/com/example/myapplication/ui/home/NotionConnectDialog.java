@@ -21,11 +21,11 @@ final class NotionConnectDialog {
     static void show(Activity activity, BackupViewModel backup) {
         new MaterialAlertDialogBuilder(activity)
                 .setTitle("노션 연결")
-                .setMessage("브라우저에서 노션에 로그인하고 허용을 누르면, 나만 보는 'SlimeNews 보관함' 페이지가 생기고"
-                        + " 그 아래에 기사마다 페이지가 만들어져요.\n\n칠한 문장·제목·출처·AI 요약이 내 노션으로 전송돼요.")
+                .setMessage("브라우저에서 노션 로그인 후 허용\n\n저장 위치: 'SlimeNews 보관함' 페이지 (나만 보기)"
+                        + "\n전송 내용: 칠한 문장, 제목, 출처, AI 요약")
                 .setNegativeButton("취소", null)
                 .setPositiveButton("노션으로 로그인", (dialog, which) -> {
-                    Toast.makeText(activity, "노션 로그인 화면을 여는 중이에요…", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "노션 로그인 화면 여는 중", Toast.LENGTH_SHORT).show();
                     Context app = activity.getApplicationContext();
                     backup.loginToNotion(url -> openLogin(activity, url),
                             message -> Toast.makeText(app, message, Toast.LENGTH_LONG).show());
@@ -38,7 +38,7 @@ final class NotionConnectDialog {
             return;
         }
         if (url == null) {
-            Toast.makeText(activity, "노션에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, "노션 연결 실패. 인터넷 연결 확인", Toast.LENGTH_LONG).show();
             return;
         }
         try {
@@ -47,7 +47,7 @@ final class NotionConnectDialog {
             customTab.putBinder("android.support.customtabs.extra.SESSION", null);
             activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).putExtras(customTab));
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(activity, "브라우저가 없어요", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, "브라우저 없음", Toast.LENGTH_SHORT).show();
         }
     }
 }

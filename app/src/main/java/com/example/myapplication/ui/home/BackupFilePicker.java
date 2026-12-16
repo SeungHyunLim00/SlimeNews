@@ -48,7 +48,7 @@ public class BackupFilePicker {
             activity.getContentResolver().takePersistableUriPermission(uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         } catch (SecurityException e) {
-            Toast.makeText(activity, "이 위치에는 계속 저장할 수 없어요. 다른 곳을 골라 주세요.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, "저장할 수 없는 위치. 다른 위치 선택", Toast.LENGTH_LONG).show();
             return;
         }
         Backup.forgetFileCopy(activity);

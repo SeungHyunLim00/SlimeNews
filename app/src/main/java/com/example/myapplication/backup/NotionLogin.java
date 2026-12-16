@@ -172,7 +172,7 @@ public final class NotionLogin {
         }
         String error = json.optString("error");
         if (error.equals("invalid_grant") || error.equals("invalid_client")) {
-            throw new NotionSync.SetupException("로그인이 풀렸어요. 설정에서 다시 연결해 주세요.");
+            throw new NotionSync.SetupException("로그인 만료. 설정에서 다시 연결");
         }
         throw new IOException("노션 로그인 오류 " + res.statusCode() + " " + error);
     }

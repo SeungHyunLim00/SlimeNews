@@ -154,7 +154,7 @@ public final class BackupStore {
     /** 토큰을 새로 받았을 때. 백업하는 사이에 사용자가 연결을 끊었으면 되살리지 않는다. */
     void updateNotionGrant(NotionLogin.Grant grant) throws IOException {
         if (!secret.contains(KEY_GRANT)) {
-            throw new NotionSync.SetupException("연결을 끊었어요.");
+            throw new NotionSync.SetupException("연결 해제됨");
         }
         saveGrant(grant);
     }

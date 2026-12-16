@@ -91,12 +91,12 @@ public class BackupViewModel extends AndroidViewModel {
                     return;
                 }
                 BackupWorker.schedule(getApplication());
-                message = "노션을 연결했어요. '지금 백업'을 누르면 저장돼요.";
+                message = "노션 연결 완료";
             } catch (NotionSync.SetupException e) {
                 message = e.getMessage();
             } catch (IOException e) {
                 Log.w(TAG, "notion login failed", e);
-                message = "노션에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.";
+                message = "노션 연결 실패. 인터넷 연결 확인";
             }
             String result = message;
             executors.mainThread().execute(() -> onDone.accept(result));

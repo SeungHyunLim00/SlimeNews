@@ -54,7 +54,7 @@ public final class Backup {
             List<ScrapExport.Entry> entries = NewsReader.scraps(NewsDatabase.get(context));
             Result result;
             if (entries.isEmpty()) {
-                result = new Result("아직 하이라이트가 없어요", false, false);
+                result = new Result("하이라이트 없음", false, false);
             } else {
                 List<String> messages = new ArrayList<>();
                 boolean needsUser = false;
@@ -70,7 +70,7 @@ public final class Backup {
                     needsUser |= r.needsUser();
                     retry = r.retry();
                 }
-                if (messages.isEmpty()) return new Result("백업할 파일이나 노션을 먼저 정해 주세요", false, false);
+                if (messages.isEmpty()) return new Result("백업할 파일이나 노션 설정 필요", false, false);
                 result = new Result(String.join("\n", messages), needsUser, retry);
             }
             store.setResult(result.message());
@@ -110,7 +110,7 @@ public final class Backup {
             return new Result("파일: " + counts(merged.added(), merged.updated()), false, false);
         } catch (IOException | RuntimeException e) { // 파일이 지워졌거나 접근 권한이 사라지면 제공 앱마다 다른 예외를 낸다
             Log.w(TAG, "file backup failed", e);
-            return new Result("파일: 열 수 없어요. 백업 파일을 다시 골라 주세요.", true, false);
+            return new Result("파일: 열기 실패. 백업 파일 다시 선택", true, false);
         }
     }
 
@@ -135,7 +135,7 @@ public final class Backup {
 
     private static Result syncNotion(BackupStore store, List<ScrapExport.Entry> entries) {
         NotionSession session = store.notionSession();
-        if (session == null) return new Result("노션: 연결이 풀렸어요. 다시 연결해 주세요.", true, false);
+        if (session == null) return new Result("노션: 연결 해제됨. 다시 연결 필요", true, false);
         NotionClient client = new NotionClient(session, store.notionParent());
         try {
             NotionSync.Result r = NotionSync.sync(items(entries), client, store.notionPages());
@@ -145,7 +145,7 @@ public final class Backup {
             return new Result("노션: " + e.getMessage(), true, false);
         } catch (IOException e) {
             Log.w(TAG, "notion backup failed", e);
-            return new Result("노션: 연결이 끊겼어요. 다음에 이어서 저장할게요.", false, true);
+            return new Result("노션: 저장 중단. 다음 백업 때 이어서 저장", false, true);
         }
     }
 
@@ -174,10 +174,10 @@ public final class Backup {
         synchronized (LOCK) {
             BackupStore store = new BackupStore(context);
             if ("access_denied".equals(callback.error())) {
-                throw new NotionSync.SetupException("노션 연결을 취소했어요.");
+                throw new NotionSync.SetupException("노션 연결 취소");
             }
             if (callback.error() != null || callback.code() == null) {
-                throw new NotionSync.SetupException("노션이 로그인을 거절했어요. 잠시 뒤 다시 해 주세요.");
+                throw new NotionSync.SetupException("노션 로그인 실패. 잠시 뒤 다시 시도");
             }
             try {
                 store.startNotionGrant(NotionLogin.exchange(server.pending(), callback.code()));
@@ -206,7 +206,7 @@ public final class Backup {
     }
 
     private static String counts(int added, int updated) {
-        if (added == 0 && updated == 0) return "바뀐 기사가 없어요";
+        if (added == 0 && updated == 0) return "바뀐 기사 없음";
         List<String> parts = new ArrayList<>();
         if (added > 0) parts.add("기사 " + added + "개 추가");
         if (updated > 0) parts.add(updated + "개 수정");

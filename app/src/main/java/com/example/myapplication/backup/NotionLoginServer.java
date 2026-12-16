@@ -27,7 +27,7 @@ public final class NotionLoginServer implements Closeable {
     private static final String PAGE = "<!doctype html><html lang=\"ko\"><meta charset=\"utf-8\">"
             + "<meta name=\"viewport\" content=\"width=device-width\"><title>SlimeNews</title>"
             + "<body style=\"font-family:sans-serif;text-align:center;padding-top:30vh\">"
-            + "<p>SlimeNews 앱으로 돌아가 주세요.</p>"
+            + "<p>노션 로그인 완료</p>"
             + "<p><a href=\"slimenews://notion/done\">앱으로 돌아가기</a></p>"
             + "<script>location.href=\"slimenews://notion/done\"</script>";
 
