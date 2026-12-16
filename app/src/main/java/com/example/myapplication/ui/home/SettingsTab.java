@@ -59,6 +59,11 @@ public class SettingsTab {
         return root;
     }
 
+    /** 내보낼 파일을 막 골랐을 때 */
+    public void exportToFile() {
+        backupSettings.exportToFile();
+    }
+
     public void render() {
         breakingSwitch.setChecked(contextStore.breakingAlerts());
         aiSettings.render();

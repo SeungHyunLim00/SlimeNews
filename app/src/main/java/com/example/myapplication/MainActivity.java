@@ -74,7 +74,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     private static final Pattern WEB_LINK = Pattern.compile("https?://\\S+");
 
     // 결과를 받는 창은 Activity가 시작되기 전에 등록해야 해서 필드에서 바로 만든다.
-    private final BackupFilePicker backupFilePicker = new BackupFilePicker(this);
+    private final BackupFilePicker backupFilePicker = new BackupFilePicker(this, this::exportToPickedFile);
     private final ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new RequestPermission(), granted -> {
                 // 거절해도 알림만 안 뜰 뿐 앱은 그대로 쓸 수 있다
@@ -313,6 +313,10 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             intent.removeExtra(ContextEngine.EXTRA_ARTICLE);
             pendingBreakingId = breakingId;
         }
+    }
+
+    private void exportToPickedFile() {
+        settingsTab.exportToFile();
     }
 
     /** '공유 → SlimeNews'. 앱마다 "제목\n주소"로 보내기도 하고 주소만 보내기도 해서 글에서 주소를 찾는다. */

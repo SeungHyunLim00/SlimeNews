@@ -271,7 +271,7 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="백업 파일"
+                                android:text="md파일로 모든\n하이라이트 내보내기"
                                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                             <TextView
