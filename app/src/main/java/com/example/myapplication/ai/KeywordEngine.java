@@ -340,10 +340,10 @@ public final class KeywordEngine {
     }
 
     private static String headline(List<String> words, int count) {
-        if (words.isEmpty()) return "밑줄 " + count + "개에서 뚜렷한 키워드를 찾지 못했어요.";
-        if (words.size() == 1) return "‘" + words.get(0) + "’ 이야기에 밑줄 " + count + "개를 그었어요.";
-        return "‘" + words.get(0) + "’" + wa(words.get(0)) + " ‘" + words.get(1) + "’ 이야기에 밑줄 "
-                + count + "개를 그었어요.";
+        if (words.isEmpty()) return "밑줄 " + count + "개, 뚜렷한 키워드 없음";
+        if (words.size() == 1) return "‘" + words.get(0) + "’ 관련 밑줄 " + count + "개";
+        return "‘" + words.get(0) + "’" + wa(words.get(0)) + " ‘" + words.get(1) + "’ 관련 밑줄 "
+                + count + "개";
     }
 
     /** 받침 유무에 따라 와/과 선택 */

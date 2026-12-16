@@ -39,24 +39,24 @@ public final class Notifier {
 
     /**
      * 출퇴근 알림 (앱을 띄우지 않고 알림만 한 번). 누르면 모은 소식 팝업이 열린다.
-     * 출근길: "출근길이에요 / 밤새 모인 소식 8개를 확인해 보세요"
-     * 퇴근길: "퇴근했습니다 / 그동안 모인 소식 8개를 확인해 보세요"
+     * 출근길: "출근길 / 밤새 모인 소식 8개"
+     * 퇴근길: "퇴근 완료 / 그동안 모인 소식 8개"
      */
     static void session(Context context, ContextMode mode, int articles, int breaking) {
         String title;
         String text;
         int slime;
         if (mode == ContextMode.COMMUTE_IN) {
-            title = "출근길이에요";
+            title = "출근길";
             text = articles > 0
-                    ? "밤새 모인 소식 " + articles + "개를 확인해 보세요" + (breaking > 0 ? " (속보 " + breaking + "개)" : "")
-                    : "밤새 새로 모인 소식은 없어요";
+                    ? "밤새 모인 소식 " + articles + "개" + (breaking > 0 ? " (속보 " + breaking + "개)" : "")
+                    : "밤새 모인 소식 없음";
             slime = R.drawable.slime_sleep;
         } else {
-            title = "퇴근했습니다";
+            title = "퇴근 완료";
             text = articles > 0
-                    ? "그동안 모인 소식 " + articles + "개를 확인해 보세요"
-                    : "그동안 새로 모인 소식은 없어요";
+                    ? "그동안 모인 소식 " + articles + "개"
+                    : "그동안 모인 소식 없음";
             slime = R.drawable.slime_happy;
         }
         Intent open = new Intent(context, MainActivity.class)
@@ -68,7 +68,7 @@ public final class Notifier {
 
     /**
      * NFC 태그를 찍었을 때: 토스트 대신 알림창에 바로 띄운다.
-     * 퇴근이면 소식을 모는 동안 "정리하고 있어요"로 두었다가, 준비되면 같은 알림이 "모인 소식 N개"로 바뀐다.
+     * 퇴근이면 소식을 모는 동안 "정리 중"으로 두었다가, 준비되면 같은 알림이 "모인 소식 N개"로 바뀐다.
      */
     public static void tagged(Context context, ContextMode mode) {
         String title;
@@ -76,17 +76,17 @@ public final class Notifier {
         int slime;
         boolean openDigest = false;
         if (mode == ContextMode.WORK) {
-            title = "업무를 시작했어요";
-            text = "일하는 동안 소식을 모아 둘게요";
+            title = "업무 시작";
+            text = "소식 모으는 중";
             slime = R.drawable.slime_work;
         } else if (mode == ContextMode.COMMUTE_OUT) {
-            title = "퇴근했습니다";
-            text = "그동안 모인 소식을 정리하고 있어요…";
+            title = "퇴근 완료";
+            text = "그동안 모인 소식 정리 중";
             slime = R.drawable.slime_happy;
             openDigest = true;
         } else {
             title = "지금: " + mode.label;
-            text = "태그를 인식했어요";
+            text = "태그 인식 완료";
             slime = R.drawable.slime_happy;
         }
         Intent open = new Intent(context, MainActivity.class)

@@ -235,10 +235,10 @@ public final class BackupStore {
     private void writeSecret(String name, JSONObject value) throws IOException {
         try {
             if (!secret.edit().putString(name, encrypt(value.toString())).commit()) {
-                throw new IOException("로그인 정보를 저장하지 못했어요");
+                throw new IOException("로그인 정보 저장 실패");
             }
         } catch (GeneralSecurityException | RuntimeException e) {
-            throw new IOException("로그인 정보를 저장하지 못했어요", e);
+            throw new IOException("로그인 정보 저장 실패", e);
         }
     }
 

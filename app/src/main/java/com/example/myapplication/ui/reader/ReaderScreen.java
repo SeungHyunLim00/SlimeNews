@@ -143,7 +143,7 @@ public class ReaderScreen {
                 Article current = news.article(articleId);
                 boolean pin = current == null || current.pinnedAt() == 0L;
                 insights.setPinned(articleId, pin);
-                Snackbar.make(root, pin ? "메인 지도에 추가했어요" : "메인 지도에서 뺐어요", Snackbar.LENGTH_SHORT)
+                Snackbar.make(root, pin ? "메인 지도에 추가" : "메인 지도에서 제외", Snackbar.LENGTH_SHORT)
                         .setAnchorView(R.id.reader_bottom).show();
                 return true;
             }
@@ -294,8 +294,8 @@ public class ReaderScreen {
         webView.evaluateJavascript(script + ";window.__slime.capture('" + pen.name() + "')", result -> {
             int tooLong = CapturedQuote.tooLongLength(result);
             if (tooLong > 0) {
-                Snackbar.make(root, "하이라이트는 한 번에 " + Highlight.MAX_LENGTH + "자까지예요 (지금 " + tooLong
-                                + "자). 핵심 문장만 골라 주세요.", Snackbar.LENGTH_LONG)
+                Snackbar.make(root, "하이라이트는 한 번에 최대 " + Highlight.MAX_LENGTH + "자 (지금 " + tooLong
+                                + "자)", Snackbar.LENGTH_LONG)
                         .setAnchorView(R.id.reader_bottom)
                         .show();
                 return;
@@ -481,10 +481,10 @@ public class ReaderScreen {
         String text = null;
         boolean action = false;
         if (!articlePage) {
-            text = "기사 밖 페이지예요 (하이라이트 저장 안 됨)";
+            text = "기사 밖 페이지 (하이라이트 저장 안 됨)";
             action = true;
         } else if (!missing.isEmpty()) {
-            text = "하이라이트 " + missing.size() + "개의 위치를 찾지 못했어요";
+            text = "하이라이트 " + missing.size() + "개 위치 찾기 실패";
         } else if (noHighlights) {
             text = "문장을 길게 눌러 '하이라이트'";
         }
@@ -594,7 +594,7 @@ public class ReaderScreen {
             String line;
             while ((line = reader.readLine()) != null) sb.append(line).append('\n');
         } catch (IOException e) {
-            throw new IllegalStateException("assets/" + name + " 을 읽지 못했어요", e);
+            throw new IllegalStateException("assets/" + name + " 읽기 실패", e);
         }
         return sb.toString();
     }

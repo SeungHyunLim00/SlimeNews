@@ -27,7 +27,7 @@ public class RefreshWorker extends Worker {
         try {
             NewsRefresher.Result r = NewsRefresher.refresh(getApplicationContext());
             if (r.allFailed()) {
-                return failure("뉴스를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
+                return failure("뉴스 불러오기 실패. 인터넷 연결 확인");
             }
             int newCount = r.wasEmpty() ? 0 : r.inserted();
             return Result.success(new Data.Builder().putInt(KEY_NEW_COUNT, newCount).build());
@@ -36,7 +36,7 @@ public class RefreshWorker extends Worker {
         } catch (RuntimeException e) {
             Log.w(TAG, "refresh failed", e);
             String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-            return failure("뉴스를 불러오지 못했어요: " + reason);
+            return failure("뉴스 불러오기 실패: " + reason);
         }
     }
 

@@ -87,7 +87,7 @@ public final class GemmaEmbedder implements TextEmbedder, AutoCloseable {
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
-        if (!tmp.renameTo(file)) throw new IOException("모델 파일을 준비하지 못했어요");
+        if (!tmp.renameTo(file)) throw new IOException("모델 파일 준비 실패");
         return file;
     }
 

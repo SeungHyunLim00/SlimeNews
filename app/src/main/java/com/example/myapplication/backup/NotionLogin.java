@@ -69,7 +69,7 @@ public final class NotionLogin {
                     .header("Content-Type", "application/json")
                     .requestBody(body.toString())).getString("client_id");
         } catch (JSONException e) {
-            throw new IOException("노션 등록 응답을 읽지 못했어요", e);
+            throw new IOException("노션 등록 응답 읽기 실패", e);
         }
     }
 
@@ -144,7 +144,7 @@ public final class NotionLogin {
                     json.optString("refresh_token", oldRefreshToken),
                     System.currentTimeMillis() + seconds * 1000);
         } catch (JSONException e) {
-            throw new IOException("노션 로그인 응답에 토큰이 없어요", e);
+            throw new IOException("노션 로그인 응답에 토큰 없음", e);
         }
     }
 

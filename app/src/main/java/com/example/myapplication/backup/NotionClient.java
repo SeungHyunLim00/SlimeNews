@@ -67,7 +67,7 @@ final class NotionClient implements NotionSync.Api {
             }
             return callTool("notion-create-pages", arguments).getJSONArray("pages").getJSONObject(0).getString("id");
         } catch (JSONException e) {
-            throw new IOException("노션이 새 페이지의 id를 알려 주지 않았어요", e);
+            throw new IOException("노션 응답에 새 페이지 id 없음", e);
         }
     }
 
@@ -77,7 +77,7 @@ final class NotionClient implements NotionSync.Api {
             JSONObject page = callTool("notion-fetch", new JSONObject().put("id", pageId));
             return NotionText.contentOf(page.getString("text"));
         } catch (JSONException e) {
-            throw new IOException("노션 페이지를 읽지 못했어요", e);
+            throw new IOException("노션 페이지 읽기 실패", e);
         }
     }
 
@@ -123,7 +123,7 @@ final class NotionClient implements NotionSync.Api {
                 return;
             }
             if (status.equals("failed")) {
-                throw new NotionSync.ItemException("노션이 페이지를 고치지 못했어요");
+                throw new NotionSync.ItemException("노션 페이지 수정 실패");
             }
             pause(seconds(task.optInt("poll_after_seconds", 2)) * 1000L);
             JSONObject answer = callTool("notion-get-async-task",
@@ -132,7 +132,7 @@ final class NotionClient implements NotionSync.Api {
             task = next != null ? next : answer.put("id", task.getString("id"));
         }
         if (task != null) {
-            throw new IOException("노션 작업이 너무 오래 걸려요");
+            throw new IOException("노션 작업 시간 초과");
         }
     }
 
@@ -182,7 +182,7 @@ final class NotionClient implements NotionSync.Api {
             String code = error.optString("code").toLowerCase(Locale.ROOT);
             if (code.equals("rate_limited")) {
                 if (rateLimited >= MAX_RATE_LIMIT_RETRIES) {
-                    throw new IOException("노션 요청 한도를 넘었어요");
+                    throw new IOException("노션 요청 한도 초과");
                 }
                 rateLimited++;
                 pause(seconds(error.optInt("retry_after_seconds", 5)) * 1000L);
@@ -200,7 +200,7 @@ final class NotionClient implements NotionSync.Api {
         if (code.startsWith("internal") || code.contains("unavailable") || code.contains("timeout")) {
             return new IOException("노션 오류 " + code);
         }
-        return new NotionSync.ItemException("노션이 내용을 받지 않았어요");
+        return new NotionSync.ItemException("노션이 내용을 거절함");
     }
 
     private Connection.Response send(String tool, JSONObject arguments) throws IOException, JSONException {
@@ -253,7 +253,7 @@ final class NotionClient implements NotionSync.Api {
             answer = new JSONObject(res.body());
         }
         if (answer == null) {
-            throw new IOException("노션 응답이 비어 있어요");
+            throw new IOException("노션 응답 비어 있음");
         }
         JSONObject error = answer.optJSONObject("error");
         if (error != null) {

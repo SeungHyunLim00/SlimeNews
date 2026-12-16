@@ -39,7 +39,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
         android:gravity="center"
-        android:text="열심히 일하시는 동안\n저희도 열심히 뉴스를 모아 둘게요"
+        android:text="업무 중\n뉴스 모으는 중"
         android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textStyle="bold" />
 

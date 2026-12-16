@@ -71,7 +71,7 @@ public class SessionWorker extends Worker {
         int count = DigestBuilder.articleCount(stories);
         store.log(mode.digestTitle() + " " + count + "건 준비");
 
-        // 0건이어도 알린다. 안 그러면 태그를 댔을 때 띄운 "정리하고 있어요…" 알림이 그대로 남는다.
+        // 0건이어도 알린다. 안 그러면 태그를 댔을 때 띄운 "정리 중" 알림이 그대로 남는다.
         if (mode.notify) {
             Notifier.session(context, mode, count, DigestBuilder.breakingCount(stories));
         }

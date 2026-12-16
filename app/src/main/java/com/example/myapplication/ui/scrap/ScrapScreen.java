@@ -102,7 +102,7 @@ public class ScrapScreen {
             TextView empty = new TextView(c);
             empty.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
             empty.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
-            empty.setText("칠한 문장이 없어요");
+            empty.setText("칠한 문장 없음");
             add(empty, 12);
             return;
         }
