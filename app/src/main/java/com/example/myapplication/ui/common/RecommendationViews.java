@@ -2,7 +2,6 @@ package com.example.myapplication.ui.common;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -20,7 +19,7 @@ import com.google.android.material.chip.ChipGroup;
 
 import java.util.List;
 
-/** 리스트 탭 맨 위의 '나를 위한 추천'. 제목 줄을 누르면 접히고, 접은 상태는 SharedPreferences에 남는다. */
+/** 최신 뉴스 탭 맨 위의 '나를 위한 추천'. 제목 줄을 누르면 접히고, 접은 상태는 SharedPreferences에 남는다. */
 public final class RecommendationViews {
     private RecommendationViews() {
     }
@@ -42,16 +41,14 @@ public final class RecommendationViews {
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(c);
-        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-        title.setTextSize(18);
-        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        title.setTextAppearance(R.style.TextAppearance_SlimeNews_SectionTitle);
         title.setText("나를 위한 추천");
         titleRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView toggle = new TextView(c);
-        toggle.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
-        toggle.setTextColor(Ui.themeColor(c, androidx.appcompat.R.attr.colorPrimary));
+        toggle.setTextAppearance(R.style.TextAppearance_SlimeNews_LabelLarge);
+        toggle.setTextColor(c.getColor(R.color.brand_text));
         titleRow.addView(toggle);
-        titleRow.setPadding(0, 0, 0, Ui.dp(c, 8));
+        titleRow.setPadding(0, 0, 0, Ui.dp(c, 12));
         box.addView(titleRow);
 
         HorizontalScrollView scroller = new HorizontalScrollView(c);

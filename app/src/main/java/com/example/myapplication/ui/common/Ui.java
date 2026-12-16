@@ -1,7 +1,9 @@
 package com.example.myapplication.ui.common;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.content.res.TypedArray;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -9,6 +11,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.AttrRes;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
@@ -16,6 +19,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.TextViewCompat;
 
+import com.example.myapplication.R;
 import com.example.myapplication.data.Category;
 
 /** 여러 화면에서 같이 쓰는 작은 도우미 (dp 변환, 색, 분야 태그, 키워드 칩 등) */
@@ -35,6 +39,14 @@ public final class Ui {
         } finally {
             a.recycle();
         }
+    }
+
+    /** 누르면 물결이 퍼지는 투명한 배경의 리소스 id */
+    @DrawableRes
+    public static int selectableBackground(Context context) {
+        TypedValue value = new TypedValue();
+        context.getTheme().resolveAttribute(androidx.appcompat.R.attr.selectableItemBackground, value, true);
+        return value.resourceId;
     }
 
     public static int withAlpha(int color, float alpha) {
@@ -67,15 +79,22 @@ public final class Ui {
         return d;
     }
 
-    /** "● 경제"처럼 색 점 + 분야 이름 */
+    /**
+     * "● 경제"처럼 색 점 + 분야 이름이 든 알약.
+     *
+     * <p>점은 지도의 슬라임과 같은 색이라 범례로도 쓴다. 글자까지 그 색으로 쓰면 주황처럼 밝은 색은 읽기
+     * 어려워서, 밝은 화면에서는 어둡게, 어두운 화면에서는 밝게 섞는다.
+     */
     public static void bindCategoryTag(TextView view, Category category) {
         Context c = view.getContext();
-        TextViewCompat.setTextAppearance(view, com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
+        TextViewCompat.setTextAppearance(view, R.style.TextAppearance_SlimeNews_LabelMedium);
         view.setText(category.label);
-        view.setTextColor(category.color);
+        view.setTextColor(ColorUtils.blendARGB(category.color, isNight(c) ? Color.WHITE : Color.BLACK, 0.4f));
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        view.setCompoundDrawablesRelative(circle(category.color, dp(c, 8)), null, null, null);
-        view.setCompoundDrawablePadding(dp(c, 6));
+        view.setCompoundDrawablesRelative(circle(category.color, dp(c, 7)), null, null, null);
+        view.setCompoundDrawablePadding(dp(c, 5));
+        view.setBackground(rounded(withAlpha(category.color, 0.14f), dp(c, 100)));
+        view.setPadding(dp(c, 9), dp(c, 3), dp(c, 10), dp(c, 3));
     }
 
     public static TextView categoryTag(Context context, Category category) {
@@ -87,7 +106,7 @@ public final class Ui {
     /** "키워드" 알약 모양 칩 (# 없이). emphasis(0~1)가 클수록 진하고 굵게 */
     public static TextView keywordChip(Context context, String word, float emphasis, int container, int content) {
         TextView view = new TextView(context);
-        TextViewCompat.setTextAppearance(view, com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
+        TextViewCompat.setTextAppearance(view, R.style.TextAppearance_SlimeNews_LabelMedium);
         view.setText(word);
         view.setTextColor(content);
         float e = Math.max(0f, Math.min(1f, emphasis));
@@ -101,6 +120,12 @@ public final class Ui {
         return keywordChip(context, word, emphasis,
                 themeColor(context, com.google.android.material.R.attr.colorSecondaryContainer),
                 themeColor(context, com.google.android.material.R.attr.colorOnSecondaryContainer));
+    }
+
+    /** 지금 어두운 화면인지 */
+    private static boolean isNight(Context context) {
+        int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
     }
 
     /** 글자 크기 단위(sp) → 픽셀 */

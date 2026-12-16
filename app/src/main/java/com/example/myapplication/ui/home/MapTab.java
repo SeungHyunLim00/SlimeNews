@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** '버블' 탭. 하이라이트했거나 버블에 추가한 기사를 {@link GooMapView}에 올린다. */
+/** '내 슬라임' 탭. 하이라이트했거나 버블에 추가한 기사를 {@link GooMapView}에 올린다. */
 public class MapTab {
 
     private static final float RADIUS_FADED = 26f;
@@ -118,6 +118,7 @@ public class MapTab {
         editButton.setOnClickListener(v -> {
             map.setEditMode(!map.isEditMode());
             editButton.setText(map.isEditMode() ? "완료" : "수정");
+            editButton.setIconResource(map.isEditMode() ? R.drawable.ic_check : R.drawable.ic_pen);
         });
     }
 

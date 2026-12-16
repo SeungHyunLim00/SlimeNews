@@ -29,6 +29,8 @@ public final class ScrapWidgets {
                                     @Nullable Runnable onClick, Runnable onDelete) {
         Context c = parent.getContext();
         View row = LayoutInflater.from(c).inflate(R.layout.item_highlight_quote, parent, false);
+        row.setBackground(Ui.rounded(Ui.withAlpha(h.color().color, 0.16f), Ui.dp(c, 14)));
+        row.setClipToOutline(true); // 눌렀을 때 퍼지는 물결도 둥근 모서리에서 잘리게
         row.findViewById(R.id.quote_stripe).setBackground(Ui.rounded(h.color().color, Ui.dp(c, 2)));
         ((TextView) row.findViewById(R.id.quote_text)).setText("“" + h.text() + "”");
         row.findViewById(R.id.quote_missing).setVisibility(missing ? View.VISIBLE : View.GONE);

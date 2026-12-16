@@ -18,7 +18,6 @@ import android.nfc.Tag;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -34,9 +33,11 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import com.example.myapplication.R;
 import com.example.myapplication.ui.common.Ui;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -58,6 +59,8 @@ public class ContextActivity extends AppCompatActivity {
 
     private ContextStore store;
     private LinearLayout content;
+    /** 지금 채우고 있는 묶음의 카드 안. heading()을 부를 때마다 새로 만든다 */
+    private LinearLayout section;
     @Nullable
     private NfcAdapter nfc;
     /** 다음에 대는 태그에 할 일 (null이면 태그를 읽어 세션만 바꾼다) */
@@ -104,7 +107,7 @@ public class ContextActivity extends AppCompatActivity {
         page.setBackgroundColor(Ui.themeColor(this, com.google.android.material.R.attr.colorSurface));
         MaterialToolbar toolbar = new MaterialToolbar(this);
         toolbar.setTitle("상황 설정 · 비콘과 NFC");
-        toolbar.setNavigationIcon(com.example.myapplication.R.drawable.ic_back);
+        toolbar.setNavigationIcon(R.drawable.ic_back);
         toolbar.setNavigationOnClickListener(v -> finish());
         Ui.padForSystemBars(toolbar, true, false);
         page.addView(toolbar);
@@ -133,7 +136,7 @@ public class ContextActivity extends AppCompatActivity {
     private void buildModeSection() {
         heading("지금 세션");
         modeText = body("");
-        modeText.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
+        modeText.setTextAppearance(R.style.TextAppearance_SlimeNews_TitleMedium);
         add(modeText, 4);
         caption("눌러서 직접 변경");
         ChipGroup chips = new ChipGroup(this);
@@ -152,8 +155,7 @@ public class ContextActivity extends AppCompatActivity {
         heading("현관 비콘");
         caption("비콘 연결: 집 안 / 비콘 끊김: 집 밖(출근길)");
         doorStatus = new TextView(this);
-        doorStatus.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        doorStatus.setTypeface(doorStatus.getTypeface(), Typeface.BOLD);
+        doorStatus.setTextAppearance(R.style.TextAppearance_SlimeNews_HeadlineSmall);
         add(doorStatus, 8);
         rssiText = body("");
         rssiText.setTypeface(Typeface.MONOSPACE);
@@ -199,7 +201,7 @@ public class ContextActivity extends AppCompatActivity {
         add(button("비콘 저장", v -> saveBeacon()), 4);
 
         scanModeText = body("");
-        scanModeText.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        scanModeText.setTextAppearance(R.style.TextAppearance_SlimeNews_BodySmall);
         add(scanModeText, 8);
         monitorButton = button("", v -> {
             if (store.isMonitoring()) BeaconWatcher.stop(this);
@@ -328,7 +330,7 @@ public class ContextActivity extends AppCompatActivity {
         boolean inside = store.isBeaconInside();
         doorStatus.setText(!on ? "비콘 감지 꺼짐" : inside ? "비콘 연결됨 · 집 안" : "비콘 끊김 · 집 밖");
         doorStatus.setTextColor(Ui.themeColor(this, on && inside
-                ? androidx.appcompat.R.attr.colorPrimary
+                ? com.google.android.material.R.attr.colorOnPrimaryContainer
                 : com.google.android.material.R.attr.colorOnSurfaceVariant));
         if (!hasScanPermissions()) rssiText.setText("실시간 신호: 권한 필요 (아래 '감지 시작')");
         else if (previewRssi == null) rssiText.setText("실시간 신호: 안 잡힘");
@@ -445,22 +447,15 @@ public class ContextActivity extends AppCompatActivity {
     // 기록
 
     private void buildLogSection() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView h = new TextView(this);
-        h.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        h.setTypeface(h.getTypeface(), Typeface.BOLD);
-        h.setText("기록");
-        row.addView(h, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        MaterialButton clear = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
-        clear.setText("지우기");
-        clear.setOnClickListener(v -> store.clearLog());
-        row.addView(clear);
-        add(row, 20);
+        heading("기록");
         logText = body("");
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setTextSize(11f);
         add(logText, 4);
+        MaterialButton clear = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
+        clear.setText("지우기");
+        clear.setOnClickListener(v -> store.clearLog());
+        add(clear, 4);
     }
 
     private void refresh() {
@@ -478,22 +473,35 @@ public class ContextActivity extends AppCompatActivity {
 
     private void heading(String text) {
         TextView t = new TextView(this);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        t.setTypeface(t.getTypeface(), Typeface.BOLD);
+        t.setTextAppearance(R.style.TextAppearance_SlimeNews_TitleSmall);
+        t.setTextColor(getColor(R.color.brand_text));
         t.setText(text);
-        add(t, 20);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.setMargins(Ui.dp(this, 4), Ui.dp(this, 20), 0, Ui.dp(this, 8));
+        content.addView(t, titleParams);
+
+        MaterialCardView card = new MaterialCardView(this, null,
+                com.google.android.material.R.attr.materialCardViewFilledStyle);
+        section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        int side = Ui.dp(this, 16);
+        section.setPadding(side, Ui.dp(this, 12), side, side);
+        card.addView(section);
+        content.addView(card, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private TextView body(String text) {
         TextView t = new TextView(this);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        t.setTextAppearance(R.style.TextAppearance_SlimeNews_BodyMedium);
         t.setText(text);
         return t;
     }
 
     private void caption(String text) {
         TextView t = new TextView(this);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        t.setTextAppearance(R.style.TextAppearance_SlimeNews_BodySmall);
         t.setTextColor(Ui.themeColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant));
         t.setText(text);
         add(t, 4);
@@ -510,7 +518,7 @@ public class ContextActivity extends AppCompatActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Ui.dp(this, marginTopDp);
-        content.addView(view, lp);
+        section.addView(view, lp);
     }
 
     private static float clamp(int v, int min, int max) {

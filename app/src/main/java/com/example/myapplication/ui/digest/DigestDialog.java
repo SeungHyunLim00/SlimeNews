@@ -3,7 +3,6 @@ package com.example.myapplication.ui.digest;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -34,7 +33,7 @@ import java.util.Set;
 /**
  * '모은 소식' 팝업. 토픽 하나가 슬라임 버블 하나다.
  *
- * <p>버블을 누르면 그 토픽의 기사가 아래에 나오고, 그중 하나라도 읽으면 버블이 터진다. 닫아도 리스트 탭에
+ * <p>버블을 누르면 그 토픽의 기사가 아래에 나오고, 그중 하나라도 읽으면 버블이 터진다. 닫아도 최신 뉴스 탭에
  * 카드로 남는다. 언제 띄울지는 {@link DigestController}가 정한다.
  */
 public final class DigestDialog {
@@ -78,7 +77,7 @@ public final class DigestDialog {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(context, 20);
         card.setPadding(pad, pad, pad, pad);
-        card.setBackground(Ui.rounded(Ui.themeColor(context, com.google.android.material.R.attr.colorSurface),
+        card.setBackground(Ui.rounded(context.getColor(R.color.card),
                 Ui.dp(context, 28)));
 
         // 머리말: 슬라임 + 제목 + ✕
@@ -94,8 +93,7 @@ public final class DigestDialog {
         LinearLayout titles = new LinearLayout(context);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(context);
-        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        title.setTextAppearance(R.style.TextAppearance_SlimeNews_HeadlineSmall);
         title.setText(mode.digestTitle());
         titles.addView(title);
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -111,15 +109,18 @@ public final class DigestDialog {
 
         // 진행: 3 / 8
         progressText = new TextView(context);
-        progressText.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+        progressText.setTextAppearance(R.style.TextAppearance_SlimeNews_LabelLarge);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.topMargin = Ui.dp(context, 12);
         card.addView(progressText, plp);
         progress = new LinearProgressIndicator(context);
+        progress.setTrackThickness(Ui.dp(context, 8));
         progress.setMax(Math.max(1, stories.size()));
-        card.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        barParams.topMargin = Ui.dp(context, 6);
+        card.addView(progress, barParams);
 
         // 버블
         bubbles = new DigestBubbleView(context);
@@ -269,8 +270,7 @@ public final class DigestDialog {
         Story story = stories.get(index);
         panel.removeAllViews();
         TextView head = new TextView(context);
-        head.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        head.setTypeface(head.getTypeface(), Typeface.BOLD);
+        head.setTextAppearance(R.style.TextAppearance_SlimeNews_TitleSmall);
         head.setText(story.label() + (story.sources() > 1 ? "  ·  " + story.sources() + "개 언론사" : "")
                 + (story.breaking() ? "  ·  속보" : ""));
         panel.addView(head);
@@ -280,7 +280,7 @@ public final class DigestDialog {
             if (a == null) continue;
             boolean done = read.contains(id);
             TextView row = new TextView(context);
-            row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            row.setTextAppearance(R.style.TextAppearance_SlimeNews_BodyMedium);
             row.setText(a.title() + "  ·  " + a.source());
             row.setMaxLines(2);
             row.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -290,7 +290,7 @@ public final class DigestDialog {
                 row.setAlpha(0.45f);
                 row.setPaintFlags(row.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             } else {
-                row.setBackgroundResource(android.R.drawable.list_selector_background);
+                row.setBackgroundResource(Ui.selectableBackground(context));
                 row.setOnClickListener(v -> readArticle(id));
             }
             panel.addView(row);

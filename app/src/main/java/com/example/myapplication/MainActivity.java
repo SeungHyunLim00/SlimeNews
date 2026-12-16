@@ -52,7 +52,6 @@ import com.example.myapplication.viewmodel.NewsViewModel;
 import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.regex.Matcher;
@@ -61,7 +60,7 @@ import java.util.regex.Pattern;
 /**
  * 앱의 하나뿐인 Activity. 화면을 겹쳐 놓고 무엇을 보일지 정한다.
  *
- * <p>아래부터 홈(버블, 리스트, 보관함, 설정 탭), 스크랩, 원문 순으로 쌓인다. 업무 중에는 맨 위를 잠금 화면이
+ * <p>아래부터 홈(내 슬라임, 최신 뉴스, 보관함, 설정 탭), 스크랩, 원문 순으로 쌓인다. 업무 중에는 맨 위를 잠금 화면이
  * 덮는다. 데이터가 바뀌면 어디가 바뀌었든 {@link #render()}를 부르고, 각 화면이 알아서 달라진 곳만 고친다.
  */
 public class MainActivity extends AppCompatActivity implements Navigator {
@@ -136,7 +135,6 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        DynamicColors.applyToActivityIfAvailable(this); // 안드로이드 12부터 배경화면 색을 따라간다
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
@@ -373,11 +371,11 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         boolean noArticles = news.getArticles().isEmpty();
         boolean needsArticles = tab == R.id.tab_map || tab == R.id.tab_feed;
         boolean showEmpty = needsArticles && noArticles;
-        setVisible(emptyView, showEmpty);
-        setVisible(mapTab.getRoot(), tab == R.id.tab_map && !showEmpty);
-        setVisible(feedTab.getRoot(), tab == R.id.tab_feed && !showEmpty);
-        setVisible(archiveTab.getRoot(), tab == R.id.tab_archive);
-        setVisible(settingsTab.getRoot(), tab == R.id.tab_settings);
+        showTab(emptyView, showEmpty);
+        showTab(mapTab.getRoot(), tab == R.id.tab_map && !showEmpty);
+        showTab(feedTab.getRoot(), tab == R.id.tab_feed && !showEmpty);
+        showTab(archiveTab.getRoot(), tab == R.id.tab_archive);
+        showTab(settingsTab.getRoot(), tab == R.id.tab_settings);
 
         if (tab == R.id.tab_feed) {
             news.clearUnseen();
@@ -418,6 +416,21 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         setVisible(emptyView.findViewById(R.id.empty_demo), state.isError());
         TextView text = emptyView.findViewById(R.id.empty_text);
         text.setText(state.isError() ? state.error() : "언론사 RSS에서 최신 기사를 불러오는 중…");
+    }
+
+    /** 탭을 바꾸면 새 탭이 살짝 올라오며 나타난다. render는 자주 불리므로 이미 보이는 탭은 건드리지 않는다. */
+    private static void showTab(View view, boolean visible) {
+        boolean shown = view.getVisibility() == View.VISIBLE;
+        if (visible == shown) {
+            return;
+        }
+        view.animate().cancel();
+        setVisible(view, visible);
+        if (visible) {
+            view.setAlpha(0f);
+            view.setTranslationY(Ui.dp(view.getContext(), 12));
+            view.animate().alpha(1f).translationY(0f).setDuration(200).start();
+        }
     }
 
     private static void setVisible(View view, boolean visible) {

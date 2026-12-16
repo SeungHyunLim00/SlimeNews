@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 리스트 탭의 머리말. 기사 카드와 함께 스크롤된다 -->
+<!-- 최신 뉴스 탭의 머리말. 기사 카드와 함께 스크롤된다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -7,72 +7,77 @@
     android:layout_marginBottom="12dp"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="최신 뉴스"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <View
-            android:id="@+id/live_dot"
-            android:layout_width="8dp"
-            android:layout_height="8dp"
-            android:background="@drawable/dot_red" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="LIVE"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:textColor="@color/new_red"
-            android:textStyle="bold" />
-    </LinearLayout>
-
     <!-- 지금 세션 (휴식 중이면 '다시 업무로') -->
     <TextView
         android:id="@+id/feed_context"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="?attr/selectableItemBackground"
-        android:paddingVertical="4dp"
+        android:background="@drawable/bg_pill"
+        android:gravity="center_vertical"
+        android:minHeight="36dp"
+        android:paddingHorizontal="14dp"
         android:textAppearance="?attr/textAppearanceLabelLarge"
-        android:textColor="?attr/colorPrimary" />
+        android:textColor="@color/brand_text" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="최신 뉴스"
+            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_live"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="3dp">
+
+            <View
+                android:id="@+id/live_dot"
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:background="@drawable/dot_red" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="LIVE"
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:textColor="@color/new_red"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 
     <!-- 모은 소식 한 줄 (밤새 소식 / 그동안 소식): 누르면 버블 팝업, 오른쪽으로 밀면 사라짐 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/feed_digest"
-        style="@style/Widget.Material3.CardView.Filled"
+        style="@style/Widget.SlimeNews.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:clickable="true"
         android:focusable="true"
-        android:layout_marginTop="12dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorSecondaryContainer">
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_hero"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="8dp">
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
 
             <com.example.myapplication.ui.common.SlimeView
                 android:id="@+id/feed_digest_slime"
@@ -93,17 +98,17 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/TextAppearance.SlimeNews.SectionTitle"
+                    android:textColor="@color/on_hero" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:alpha="0.6"
+                    android:alpha="0.75"
                     android:text="밀어서 지우기 →"
-                    android:textAppearance="?attr/textAppearanceLabelSmall" />
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textColor="@color/on_hero" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -113,18 +118,18 @@
         android:id="@+id/feed_reco"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="24dp"
         android:visibility="gone" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/feed_error"
-        style="@style/Widget.Material3.CardView.Filled"
+        style="@style/Widget.SlimeNews.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:visibility="gone"
         app:cardBackgroundColor="?attr/colorErrorContainer"
-        app:cardCornerRadius="12dp">
+        app:cardCornerRadius="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -144,18 +149,22 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/feed_error_retry"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.SlimeNews.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="다시 시도" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 1줄: 언론사 (여러 개 체크 가능, '전체 언론사' = 모두) -->
+    <!-- 1줄: 언론사 (여러 개 체크 가능, '전체 언론사' = 모두). 칩이 화면 끝까지 흘러가도록 목록의 여백만큼 밖으로 뺀다 -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginStart="-16dp"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="-16dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
@@ -170,7 +179,10 @@
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginStart="-16dp"
+        android:layout_marginEnd="-16dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup

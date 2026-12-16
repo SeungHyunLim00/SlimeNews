@@ -30,20 +30,21 @@
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
             android:paddingTop="8dp"
-            android:paddingBottom="16dp" />
+            android:paddingBottom="24dp" />
     </androidx.core.widget.NestedScrollView>
 
     <FrameLayout
         android:id="@+id/scrap_bottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainer"
+        android:background="@drawable/bg_bottom_bar"
         android:elevation="8dp"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="10dp">
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="12dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/scrap_open_original"
+            style="@style/Widget.SlimeNews.Button.Large"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="원문에서 이어 읽기" />

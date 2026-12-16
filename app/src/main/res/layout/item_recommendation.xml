@@ -2,20 +2,18 @@
 <!-- 추천 기사 카드: 분야 + 제목 + 관심 키워드 태그 -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/Widget.Material3.CardView.Outlined"
+    style="@style/Widget.SlimeNews.Card"
     android:layout_width="260dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="10dp"
+    android:layout_marginEnd="12dp"
     android:clickable="true"
-    android:focusable="true"
-    app:strokeColor="?attr/colorPrimary"
-    app:strokeWidth="1.5dp">
+    android:focusable="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
         <TextView
             android:id="@+id/reco_category"
@@ -26,9 +24,8 @@
             android:id="@+id/reco_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
             android:lines="3"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
 
@@ -36,7 +33,7 @@
             android:id="@+id/reco_keywords"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="12dp"
             app:chipSpacingHorizontal="6dp"
             app:singleLine="true" />
     </LinearLayout>

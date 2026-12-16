@@ -28,10 +28,11 @@ class BackupSettings {
     private final Runnable pickFile;
     private final BackupStore store;
 
-    private final MaterialButton fileButton;
-    private final MaterialButton notionButton;
+    private final TextView fileText;
+    private final TextView notionText;
     private final MaterialSwitch autoSwitch;
-    private final MaterialButton daysButton;
+    private final View daysRow;
+    private final TextView daysText;
     private final MaterialButton backupNowButton;
     private final TextView resultText;
 
@@ -41,16 +42,17 @@ class BackupSettings {
         this.pickFile = pickFile;
         store = new BackupStore(activity);
 
-        fileButton = root.findViewById(R.id.backup_file);
-        notionButton = root.findViewById(R.id.backup_notion);
+        fileText = root.findViewById(R.id.backup_file_value);
+        notionText = root.findViewById(R.id.backup_notion_value);
         autoSwitch = root.findViewById(R.id.backup_auto);
-        daysButton = root.findViewById(R.id.backup_days);
+        daysRow = root.findViewById(R.id.backup_days);
+        daysText = root.findViewById(R.id.backup_days_value);
         backupNowButton = root.findViewById(R.id.backup_now);
         resultText = root.findViewById(R.id.backup_result);
 
-        fileButton.setOnClickListener(v -> onFileClick());
-        notionButton.setOnClickListener(v -> onNotionClick());
-        daysButton.setOnClickListener(v -> chooseDays());
+        root.findViewById(R.id.backup_file).setOnClickListener(v -> onFileClick());
+        root.findViewById(R.id.backup_notion).setOnClickListener(v -> onNotionClick());
+        daysRow.setOnClickListener(v -> chooseDays());
         backupNowButton.setOnClickListener(v -> backupNow());
         autoSwitch.setChecked(store.isAuto());
         autoSwitch.setOnCheckedChangeListener((button, checked) -> {
@@ -66,14 +68,14 @@ class BackupSettings {
         boolean hasFile = store.file() != null;
         boolean hasNotion = store.hasNotion();
         boolean hasTarget = hasFile || hasNotion;
-        fileButton.setText(hasFile ? "파일: " + store.fileName() : "백업할 .md 파일 정하기");
-        notionButton.setText(hasNotion ? "노션: " + store.notionTitle() : "노션 연결하기");
+        fileText.setText(hasFile ? store.fileName() : "선택 안 함");
+        notionText.setText(hasNotion ? store.notionTitle() : "연결 안 됨");
 
         boolean auto = hasTarget && store.isAuto();
         autoSwitch.setEnabled(hasTarget);
         autoSwitch.setChecked(auto);
-        daysButton.setVisibility(auto ? View.VISIBLE : View.GONE);
-        daysButton.setText("주기: " + daysLabel(store.days()));
+        daysRow.setVisibility(auto ? View.VISIBLE : View.GONE);
+        daysText.setText(daysLabel(store.days()));
         backupNowButton.setVisibility(hasTarget ? View.VISIBLE : View.GONE);
 
         boolean backedUp = store.resultAt() != 0;

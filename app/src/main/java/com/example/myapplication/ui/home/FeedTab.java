@@ -30,6 +30,7 @@ import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
 import com.example.myapplication.ui.common.SingleViewAdapter;
 import com.example.myapplication.ui.common.SwipeRightToDismiss;
+import com.example.myapplication.ui.common.Ui;
 import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.viewmodel.InsightsViewModel;
 import com.example.myapplication.viewmodel.NewsViewModel;
@@ -47,7 +48,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * '리스트' 탭. 머리말(세션, 모은 소식, 추천, 필터) 아래에 최신 기사 카드가 이어진다.
+ * '최신 뉴스' 탭. 머리말(세션, 모은 소식, 추천, 필터) 아래에 최신 기사 카드가 이어진다.
  *
  * <p>{@link #render()}는 데이터가 바뀔 때마다 불린다. 머리말의 칩이나 추천 카드를 매번 새로 만들면
  * 가로로 넘겨 둔 위치가 풀리기 때문에, 내용을 요약한 key를 적어 두고 달라졌을 때만 다시 만든다.
@@ -98,6 +99,7 @@ public class FeedTab {
         root = inflater.inflate(R.layout.tab_feed, parent, false);
         refreshLayout = root.findViewById(R.id.feed_refresh);
         refreshLayout.setOnRefreshListener(news::refreshNow);
+        refreshLayout.setColorSchemeColors(Ui.themeColor(context, androidx.appcompat.R.attr.colorPrimary));
 
         RecyclerView list = root.findViewById(R.id.feed_list);
         // LayoutManager를 먼저 정해야 한다. 없으면 아래에서 머리말을 inflate할 때 LayoutParams를 못 만들어 죽는다.

@@ -545,7 +545,6 @@ public class ReaderScreen {
                         webView.evaluateJavascript("window.__slime && window.__slime.focus(" + h.id() + ")", null);
                     },
                     () -> scraps.removeHighlight(h.id()));
-            row.setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8));
             list.addView(row);
         }
     }
