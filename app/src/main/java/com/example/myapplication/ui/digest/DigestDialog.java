@@ -15,7 +15,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.example.myapplication.R;
 import com.example.myapplication.context.ContextMode;
@@ -37,12 +36,12 @@ import java.util.Set;
 public final class DigestDialog {
 
     public interface Host {
-        /** 기사 열기 (팝업은 잠깐 닫고, 기사를 다 보면 다시 띄운다) */
-        void openFromDigest(String articleId);
+        /**
+         * 기사 열기. 팝업(digest)은 숨겨 두었으니 호스트(화면)가 들고 있다가,
+         * 기사를 닫으면 {@link #resume()}, 화면이 사라지면 {@link #dismiss()} 한다.
+         */
+        void openFromDigest(DigestDialog digest, String articleId);
     }
-
-    /** 닫을 때 한마디 (AI 같지 않게) */
-    public static final String CLOSE_NOTE = "리스트 탭 맨 위에 남겨 두었어요. 오른쪽으로 밀면 지워져요.";
 
     private final Context context;
     private final NewsViewModel vm;
@@ -298,38 +297,27 @@ public final class DigestDialog {
         store.markDigestRead(articleId);
         justRead = articleId;
         closingForArticle = true;
-        parked = this;
         dialog.hide();
-        host.openFromDigest(articleId);
+        host.openFromDigest(this, articleId);
     }
 
-    /** 기사를 열면서 숨겨 둔 팝업 (없으면 null) */
-    @androidx.annotation.Nullable
-    private static DigestDialog parked;
-
-    /** 기사를 닫고 돌아왔을 때: 숨겨 둔 팝업을 다시 보여 주고 그 버블을 터뜨린다. 보여 줬으면 true */
-    public static boolean resumeParked() {
-        DigestDialog d = parked;
-        if (d == null) return false;
-        parked = null;
-        d.closingForArticle = false;
-        d.dialog.show();
-        d.handler.postDelayed(d::popJustRead, 350);
-        return true;
+    /** 기사를 닫고 돌아왔을 때: 숨겨 둔 팝업을 다시 보여 주고 그 버블을 터뜨린다 */
+    public void resume() {
+        closingForArticle = false;
+        dialog.show();
+        handler.postDelayed(this::popJustRead, 350);
     }
 
-    /** 화면(Activity)이 없어질 때: 숨겨 둔 팝업을 정리한다 (다시 뜨면 새 팝업으로 대신한다) */
-    public static void discardParked() {
-        DigestDialog d = parked;
-        parked = null;
-        if (d != null) d.dialog.dismiss();
+    /** 화면(Activity)이 없어질 때 숨겨 둔 팝업을 정리한다 (다시 뜨면 새 팝업으로 대신한다) */
+    public void dismiss() {
+        handler.removeCallbacksAndMessages(null);
+        dialog.dismiss();
     }
 
     private void closeByUser() {
         if (closingForArticle) return;
         store.dismissDigest();
         dialog.dismiss();
-        Toast.makeText(context, CLOSE_NOTE, Toast.LENGTH_LONG).show();
     }
 
     /** 기사를 보고 돌아왔는데 다 읽었으면 이번 세션의 모은 소식을 닫는다 */

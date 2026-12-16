@@ -57,7 +57,7 @@ public class BreakingWorker extends Worker {
         if (!store.breakingAlerts() || store.mode() == ContextMode.WORK) return Result.success();
         if (store.breakingSentToday() >= MAX_PER_DAY) return Result.success();
         try {
-            NewsRepository.create(context).refresh();
+            NewsRepository.refreshNow(context);
         } catch (Exception e) {
             Log.w(TAG, "refresh failed", e);
             return Result.success();

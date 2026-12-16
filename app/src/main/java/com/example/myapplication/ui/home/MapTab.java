@@ -46,7 +46,7 @@ public class MapTab {
     private final TextView emptyText;
     private final TextView title;
     private final MaterialButtonToggleGroup periodToggle;
-    private final android.widget.Button editButton;
+    private final com.google.android.material.button.MaterialButton editButton;
     private final boolean debuggable;
     private String legendKey = "";
     private int bubbleCount = 0;

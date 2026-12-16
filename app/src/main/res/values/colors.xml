@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <!-- 새 기사 표시 (빨간 점, NEW 배지, LIVE) -->
     <color name="new_red">#FFFF3B30</color>

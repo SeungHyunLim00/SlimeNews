@@ -90,6 +90,15 @@ public final class SemanticEngine implements AutoCloseable {
         return status;
     }
 
+    /**
+     * 이 엔진의 형태소 분석기로 작업 하나 하기 (분석기는 엔진 스레드 전용이라 그 스레드에서 돌린다).
+     * 분석기를 못 불렀으면 null 을 넘겨 준다. (블로킹, 메인 스레드 금지)
+     */
+    @Nullable
+    public <T> T withNouns(java.util.function.Function<KoreanNouns, T> task) {
+        return call(() -> task.apply(nouns));
+    }
+
     /** 형태소 분석기라도 있으면 분석할 수 있다 */
     public boolean canAnalyze() {
         return status == SemanticStatus.READY || status == SemanticStatus.NOUNS_ONLY;

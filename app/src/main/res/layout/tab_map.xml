@@ -32,7 +32,7 @@
             app:selectionRequired="true"
             app:singleSelection="true">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/period_today"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
@@ -41,7 +41,7 @@
                 android:paddingHorizontal="12dp"
                 android:text="오늘" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/period_week"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
@@ -87,7 +87,7 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/map_empty_go_feed"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
@@ -150,7 +150,7 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/map_fit"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
@@ -160,7 +160,7 @@
                 android:visibility="gone" />
 
             <!-- 수정 모드: 버블이 멈추고, 겹쳐서 묶기 / 떼어서 풀기 / 탭해서 제목 고치기 -->
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/map_edit"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"

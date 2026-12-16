@@ -33,7 +33,6 @@ public class DigestBubbleView extends View {
     private static final int[] COLORS = {0xFF5BC98F, 0xFF4FA7E8, 0xFF9B7BEA, 0xFFF2A541, 0xFF45C1B6, 0xFFE57AA8, 0xFF7FB955};
     private static final int BREAKING_RING = 0xFFFF3B30;
     private static final long POP_MS = 420L;
-    private static final long SQUISH_MS = 380L;
 
     static final class Bubble {
         String label;
@@ -42,10 +41,8 @@ public class DigestBubbleView extends View {
         int color;
         float x, y, vx, vy, r;
         float phase;
-        /** 다 읽어서 터지는 중 (시작 시각, 0 = 아님) */
+        /** 터지는 중 (시작 시각, 0 = 아님) */
         long popStart = 0L;
-        /** 하나 읽어서 '찌그러지는' 중 (시작 시각) */
-        long squishStart = 0L;
         boolean gone = false;
     }
 
@@ -75,7 +72,8 @@ public class DigestBubbleView extends View {
         ring.setStrokeWidth(3.5f * d);
         ring.setColor(BREAKING_RING);
         text.setColor(0xFFFFFFFF);
-        text.setTextSize(14 * getResources().getDisplayMetrics().scaledDensity);
+        text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14,
+                getResources().getDisplayMetrics()));
         text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setShadowLayer(3f, 0f, 1f, 0x40000000);
     }
@@ -105,18 +103,7 @@ public class DigestBubbleView extends View {
         if (b.gone || b.popStart > 0) return;
         // 기사 하나만 읽어도 버블 전체가 터진다 (남은 기사가 있어도)
         b.remaining = 0;
-        burst(b, 18);
-        b.popStart = System.currentTimeMillis();
-        invalidate();
-    }
-
-    /** 처음 보여 줄 때, 다른 곳에서 이미 다 읽은 버블은 바로 터뜨린다 */
-    public void popNow(int index) {
-        if (index < 0 || index >= bubbles.size()) return;
-        Bubble b = bubbles.get(index);
-        if (b.gone) return;
-        b.remaining = 0;
-        burst(b, 14);
+        burst(b);
         b.popStart = System.currentTimeMillis();
         invalidate();
     }
@@ -129,7 +116,8 @@ public class DigestBubbleView extends View {
         return (44f + 6f * Math.min(b.remaining, 3)) * d;
     }
 
-    private void burst(Bubble b, int count) {
+    private void burst(Bubble b) {
+        int count = 18;
         long now = System.currentTimeMillis();
         for (int i = 0; i < count; i++) {
             Drop p = new Drop();
@@ -233,12 +221,6 @@ public class DigestBubbleView extends View {
                     b.gone = true;
                     continue;
                 }
-            } else if (b.squishStart > 0) {
-                float p = Math.min(1f, (now - b.squishStart) / (float) SQUISH_MS);
-                float wobble = (float) Math.sin(p * Math.PI * 3) * (1f - p) * 0.18f;
-                sx = 1f + wobble;
-                sy = 1f - wobble;
-                if (p >= 1f) b.squishStart = 0L;
             } else {
                 float t = now / 1000f;
                 float breathe = (float) Math.sin(t * 1.6f + b.phase) * 0.025f;

@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -62,7 +61,7 @@ public class SessionWorker extends Worker {
 
         // 1) 최신 뉴스 받기 (실패해도 가지고 있는 기사로)
         try {
-            NewsRepository.create(context).refresh();
+            NewsRepository.refreshNow(context);
         } catch (Exception e) {
             Log.w(TAG, "refresh failed", e);
         }
@@ -87,32 +86,32 @@ public class SessionWorker extends Worker {
         } catch (Throwable t) {
             Log.w(TAG, "KOMORAN load failed", t);
         }
-        List<Story> stories = DigestBuilder.build(articles, interestWords(dao), from, to, nouns, fixedLabels);
+        List<Story> stories = DigestBuilder.build(articles, interestWords(dao, articles), from, to, nouns, fixedLabels);
         store.saveDigest(stories);
         int count = DigestBuilder.articleCount(stories);
         store.log(mode.digestTitle() + " " + count + "건 준비");
 
-        // 3) 알림 (출근길·퇴근길만, 하루 최대 2번)
-        if (mode.notify && count > 0) Notifier.session(context, mode, count, DigestBuilder.breakingCount(stories));
+        // 3) 알림 (출근길·퇴근길만). 0개여도 보낸다: 퇴근 태그의 "정리하고 있어요…" 알림을 끝맺어야 하므로
+        if (mode.notify) Notifier.session(context, mode, count, DigestBuilder.breakingCount(stories));
         return Result.success();
     }
 
+    /** DB 의 모든 기사 (최신순). 화면(레포지터리)과 같게 예전 분류 태그는 걸러서, 잠금 화면과 같은 토픽이 나오게 한다 */
     static List<Article> loadArticles(NewsDao dao) {
         List<Article> list = new ArrayList<>();
-        for (ArticleEntity e : dao.allArticles()) list.add(e.toDomain());
+        for (ArticleEntity e : dao.allArticles()) {
+            Article a = e.toDomain();
+            list.add(a.withKeywords(KeywordEngine.cleanKeywords(a.keywords())));
+        }
         list.sort(Comparator.comparingLong(Article::publishedAt).reversed());
         return list;
     }
 
     /** 내 관심 키워드: 하이라이트한 기사들의 키워드 + 제목 단어 */
-    static Set<String> interestWords(NewsDao dao) {
-        Set<String> words = new HashSet<>();
-        for (String id : dao.highlightedArticleIds()) {
-            ArticleEntity e = dao.article(id);
-            if (e == null) continue;
-            for (String k : e.keywords) words.add(k.toLowerCase(Locale.ROOT));
-            words.addAll(KeywordEngine.tokenize(e.title));
-        }
-        return words;
+    static Set<String> interestWords(NewsDao dao, List<Article> articles) {
+        Set<String> ids = new HashSet<>(dao.highlightedArticleIds());
+        List<Article> highlighted = new ArrayList<>();
+        for (Article a : articles) if (ids.contains(a.id())) highlighted.add(a);
+        return DigestBuilder.interestWords(highlighted);
     }
 }

@@ -6,7 +6,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.AttrRes;
@@ -127,14 +126,5 @@ public final class Ui {
             return insets;
         });
         ViewCompat.requestApplyInsets(view);
-    }
-
-    /** 레이아웃 여백(margin) 설정 */
-    public static void setMargins(View view, int left, int top, int right, int bottom) {
-        ViewGroup.LayoutParams lp = view.getLayoutParams();
-        if (lp instanceof ViewGroup.MarginLayoutParams m) {
-            m.setMargins(left, top, right, bottom);
-            view.setLayoutParams(m);
-        }
     }
 }

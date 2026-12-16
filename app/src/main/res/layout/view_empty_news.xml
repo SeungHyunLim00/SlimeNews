@@ -38,14 +38,14 @@
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/empty_retry"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:text="다시 시도" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/empty_demo"
         style="@style/Widget.Material3.Button.OutlinedButton"
         android:layout_width="wrap_content"

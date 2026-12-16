@@ -9,8 +9,6 @@ import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
-import com.example.myapplication.data.Highlight;
-import com.example.myapplication.data.HighlightColor;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.data.remote.FeedConfig;
 import com.example.myapplication.data.remote.RawArticle;
@@ -157,20 +155,16 @@ public class RssParserTest {
         for (String k : keywords) assertFalse(KeywordEngine.isGenericTag(k));
     }
 
+    /** 버블 제목은 기사 제목을 줄인 말: [속보] 같은 말머리는 빼고, 제목에 있는 단어만 쓴다 */
     @Test
-    public void bubbleLabelUsesHighlightThenTitle() {
+    public void bubbleLabelComesFromTitle() {
         CorpusIndex index = indexOf(RssParser.parse(xml, feed));
         String title = "[속보] 반도체 수출 늘자 환율 안정…항만 물류도 활기";
 
-        String fromTitle = KeywordEngine.bubbleLabel(title, Collections.emptyList(), index);
-        assertFalse(fromTitle.contains("속보"));
-        String[] titleLines = fromTitle.split("\n");
-        assertTrue(titleLines.length >= 1 && titleLines.length <= 2);
-        for (String line : titleLines) assertTrue(title.contains(line));
-
-        Highlight hl = new Highlight(1, "a", "항만 물동량도 함께 늘어 물류 업계에 활기", "", "", HighlightColor.YELLOW, 0L);
-        String fromHighlight = KeywordEngine.bubbleLabel(title, Collections.singletonList(hl), index);
-        for (String line : fromHighlight.split("\n")) assertTrue(hl.text().contains(line));
+        String label = KeywordEngine.titleLabel(title, index);
+        assertFalse(label.isEmpty());
+        assertFalse(label.contains("속보"));
+        for (String word : label.split("\\s+")) assertTrue(title.contains(word));
     }
 
     private static Article article(String id, String... keywords) {

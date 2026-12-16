@@ -57,8 +57,6 @@ public class SettingsTab {
             BreakingWorker.schedule(c);
         });
         content.addView(breaking, lp(c, 4));
-        content.addView(caption(c, "정말 큰 소식만, 하루 세 번까지 보내요. 업무중에는 보내지 않아요."), lp(c, 0));
-        content.addView(caption(c, "출근길·퇴근길 알림은 하루 한 번씩만 와요."), lp(c, 8));
 
         // 원문 화면
         content.addView(section(c, "원문 보기"), lp(c, 24));
@@ -67,11 +65,10 @@ public class SettingsTab {
         ads.setChecked(com.example.myapplication.ui.reader.AdBlocker.isEnabled(c));
         ads.setOnCheckedChangeListener((b, on) -> com.example.myapplication.ui.reader.AdBlocker.setEnabled(c, on));
         content.addView(ads, lp(c, 4));
-        content.addView(caption(c, "언론사 페이지의 광고 배너와 추천 광고를 숨겨요. 기사가 이상하게 보이면 꺼 주세요."), lp(c, 0));
 
         // 상황 (세션)
         content.addView(section(c, "출퇴근 세션"), lp(c, 24));
-        sessionText = caption(c, "");
+        sessionText = caption(c);
         content.addView(sessionText, lp(c, 4));
         MaterialButton open = new MaterialButton(c, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         open.setText("상황 설정 (현관 비콘 · NFC 책상 태그)");
@@ -96,11 +93,10 @@ public class SettingsTab {
         return t;
     }
 
-    private static TextView caption(Context c, String text) {
+    private static TextView caption(Context c) {
         TextView t = new TextView(c);
         t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         t.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        t.setText(text);
         return t;
     }
 

@@ -52,7 +52,7 @@
         android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/lock_break"
         style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="wrap_content"

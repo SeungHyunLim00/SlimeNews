@@ -52,6 +52,20 @@
                     android:textSize="10sp"
                     android:textStyle="bold" />
 
+                <!-- 내 관심 키워드와 맞는 기사: "# 금리" (순서는 그대로 최신순) -->
+                <TextView
+                    android:id="@+id/article_interest"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:ellipsize="end"
+                    android:maxWidth="120dp"
+                    android:singleLine="true"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorPrimary"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <Space
                     android:layout_width="0dp"
                     android:layout_height="0dp"

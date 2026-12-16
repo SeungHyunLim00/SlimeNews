@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 쌓인 뉴스 고르기 (밤새 소식 / 일하는 동안 소식). 버블 지도와 같은 방법으로 묶고 이름 붙인다.
+ * 쌓인 뉴스 고르기 (밤새 소식 / 그동안 소식). 업무 중 잠금 화면의 '토픽 N개'도 같은 계산을 쓴다. 버블 지도와 같은 방법으로 묶고 이름 붙인다.
  *
  * 1) 기간 안에 구독 언론사가 낸 기사만 (최근 것부터 최대 {@link #MAX_CANDIDATES}개)
  * 2) 버블 지도와 같은 관계 계산({@link Insights#relations}): 제목 명사가 겹치는 기사끼리 연결
@@ -156,6 +156,16 @@ public final class DigestBuilder {
 
     public static boolean isBreaking(Article a) {
         return a.title().contains("속보");
+    }
+
+    /** 내 관심 키워드(소문자): 하이라이트한 기사들의 키워드 + 제목 단어. 워커와 잠금 화면이 같이 쓴다 */
+    public static Set<String> interestWords(List<Article> highlighted) {
+        Set<String> words = new HashSet<>();
+        for (Article a : highlighted) {
+            for (String k : a.keywords()) words.add(k.toLowerCase(Locale.ROOT));
+            words.addAll(KeywordEngine.tokenize(a.title()));
+        }
+        return words;
     }
 
     public static int articleCount(List<Story> stories) {

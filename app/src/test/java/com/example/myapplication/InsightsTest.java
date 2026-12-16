@@ -4,7 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.example.myapplication.ai.ArticleSemantics;
 import com.example.myapplication.ai.CorpusIndex;
+import com.example.myapplication.ai.KeywordEngine;
+import com.example.myapplication.ai.Vectors;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Category;
 import com.example.myapplication.data.Highlight;
@@ -12,8 +15,6 @@ import com.example.myapplication.data.HighlightColor;
 import com.example.myapplication.data.Insights;
 import com.example.myapplication.data.MapPeriod;
 import com.example.myapplication.data.Recommendation;
-import com.example.myapplication.data.ScrapSummary;
-import com.example.myapplication.data.SummaryEngine;
 import com.example.myapplication.data.WeightedKeyword;
 
 import org.junit.Test;
@@ -26,7 +27,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 버블 지도: 기간 안에 읽은 기사만 (밑줄 친 기사 = 진한 버블, 읽기만 한 기사 = 흐린 버블) */
+/**
+ * 버블 지도·추천 계산.
+ * - 지도: 기간 안에 밑줄 친 기사(진한 버블) → '버블에 추가'한 기사
+ * - 버블 제목: 기사 제목에서 (한 번 정한 제목이 있으면 그대로)
+ * - 연결: 기사 벡터(제목 + 밑줄) 유사도, 벡터가 없으면 같은 키워드
+ */
 public class InsightsTest {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -51,17 +57,24 @@ public class InsightsTest {
     }
 
     private static Insights compute(List<Article> articles, List<Highlight> highlights, MapPeriod period) {
-        return compute(articles, highlights, Collections.emptyMap(), period);
+        return compute(articles, highlights, Collections.emptyMap(), Collections.emptyMap(), period);
     }
 
     private static Insights compute(List<Article> articles, List<Highlight> highlights,
-                                    Map<String, ScrapSummary> summaries, MapPeriod period) {
-        return Insights.compute(articles, highlights, summaries, Collections.emptyMap(),
+                                    Map<String, ArticleSemantics> semantics, Map<String, String> fixedLabels,
+                                    MapPeriod period) {
+        return Insights.compute(articles, highlights, semantics, Collections.emptyList(), fixedLabels,
                 CorpusIndex.EMPTY, period, NOW, KST);
     }
 
-    private static float[] unit(float... v) {
-        return com.example.myapplication.ai.Vectors.normalize(v);
+    private static ArticleSemantics sem(float[] vector, List<WeightedKeyword> keywords, String... titleWords) {
+        List<WeightedKeyword> title = new java.util.ArrayList<>();
+        for (String w : titleWords) title.add(new WeightedKeyword(w, 1f));
+        return new ArticleSemantics("s", Vectors.normalize(vector), keywords, title);
+    }
+
+    private static List<String> mapIds(Insights insights) {
+        return insights.mapArticles().stream().map(Article::id).toList();
     }
 
     @Test
@@ -70,34 +83,30 @@ public class InsightsTest {
                 article("rate", "기준금리 동결", NOW - 3 * HOUR),
                 article("loan", "대출 이자 부담", NOW - 2 * HOUR),
                 article("chip", "반도체 수출", NOW - HOUR));
-        // 글자는 안 겹치지만(기준금리 / 이자) 뜻이 가까운 두 기사
         List<Highlight> highlights = Arrays.asList(
                 hl(1, "rate", "한국은행이 기준금리를 동결했다", NOW - 3 * HOUR),
                 hl(2, "loan", "가계의 이자 부담이 커졌다", NOW - 2 * HOUR),
                 hl(3, "chip", "반도체 수출이 늘었다", NOW - HOUR));
-        Map<String, com.example.myapplication.ai.ArticleSemantics> sem = new HashMap<>();
-        sem.put("rate", new com.example.myapplication.ai.ArticleSemantics("s", unit(1f, 0.1f, 0f),
-                Arrays.asList(new WeightedKeyword("기준금리", 1f), new WeightedKeyword("한국은행", 0.8f))));
-        sem.put("loan", new com.example.myapplication.ai.ArticleSemantics("s", unit(0.9f, 0.3f, 0f),
+        // 글자는 안 겹치지만(기준금리 / 이자) 뜻이 가까운 두 기사
+        Map<String, ArticleSemantics> semantics = new HashMap<>();
+        semantics.put("rate", sem(new float[]{1f, 0.1f, 0f},
+                Arrays.asList(new WeightedKeyword("기준금리", 1f), new WeightedKeyword("한국은행", 0.8f)),
+                "기준금리", "동결"));
+        semantics.put("loan", sem(new float[]{0.9f, 0.3f, 0f},
                 Arrays.asList(new WeightedKeyword("이자", 1f), new WeightedKeyword("가계", 0.7f))));
-        sem.put("chip", new com.example.myapplication.ai.ArticleSemantics("s", unit(0f, 0.2f, 1f),
+        semantics.put("chip", sem(new float[]{0f, 0.2f, 1f},
                 Arrays.asList(new WeightedKeyword("반도체", 1f), new WeightedKeyword("수출", 0.9f))));
 
-        Insights insights = Insights.compute(articles, highlights, Collections.emptyMap(), sem,
-                CorpusIndex.EMPTY, MapPeriod.TODAY, NOW, KST);
+        Insights insights = compute(articles, highlights, semantics, Collections.emptyMap(), MapPeriod.TODAY);
 
         // rate–loan 만 연결 (코사인 ≈ 0.96 → 가장 굵게), chip 은 따로
         assertEquals(1, insights.mapRelations().size());
         assertEquals(3, insights.mapRelations().get(0).strength());
         assertTrue(insights.mapRelations().get(0).shared().isEmpty());
-        // 버블 제목 = 분석한 핵심 단어 두 개 (밑줄 문장에 나온 순서)
-        assertEquals("한국은행\n기준금리", insights.mapLabels().get("rate"));
-        // 내 관심 키워드도 분석 결과에서
+        // 버블 제목 = 제목의 핵심 단어 (밑줄과 상관없이)
+        assertEquals(KeywordEngine.shortLabel(Arrays.asList("기준금리", "동결")), insights.mapLabels().get("rate"));
+        // 내 관심 키워드는 분석 결과에서
         assertTrue(insights.interestKeywords().stream().anyMatch(k -> k.word().equals("반도체")));
-    }
-
-    private static List<String> mapIds(Insights insights) {
-        return insights.mapArticles().stream().map(Article::id).toList();
     }
 
     @Test
@@ -111,10 +120,9 @@ public class InsightsTest {
     @Test
     public void mapShowsHighlightedThenPinnedArticles() {
         List<Article> articles = Arrays.asList(
-                // RSS 키워드는 모두 '경제'로 같지만, 밑줄 친 기사의 관계는 밑줄 친 문장으로만 정한다
-                article("a", "기준금리 동결 결정", NOW - 5 * HOUR, "경제"),
-                article("b", "주택담보대출 금리 상승", NOW - 4 * HOUR, "경제"),
-                article("c", "반도체 수출 호조", NOW - 3 * HOUR, "경제"),
+                article("a", "기준금리 동결 결정", NOW - 5 * HOUR, "통화정책"),
+                article("b", "주택담보대출 금리 상승", NOW - 4 * HOUR, "부동산"),
+                article("c", "반도체 수출 호조", NOW - 3 * HOUR, "산업"),
                 pinned("p", "버블에 추가한 기사", NOW - 2 * HOUR, "날씨"),
                 article("r", "읽기만 한 기사", NOW - 1 * HOUR, "날씨"),
                 article("u", "읽지 않은 기사", 0L, "경제"));
@@ -127,13 +135,11 @@ public class InsightsTest {
 
         // 밑줄 친 기사(최근 순) → '버블에 추가'한 기사. 읽기만 한 r 과 읽지 않은 u 는 없다
         assertEquals(Arrays.asList("c", "b", "a", "p"), mapIds(insights));
-        // 밑줄 친 문장에 '기준금리'가 공통인 a-b 만 연결된다
+        // 분석 전(벡터 없음)에는 같은 키워드로 잇는다: 밑줄 문장에 '기준금리'가 공통인 a-b 만
         assertEquals(1, insights.mapRelations().size());
         assertTrue(insights.mapRelations().get(0).shared().contains("기준금리"));
-        // 밑줄 친 기사의 제목은 밑줄 친 문장에서
-        for (String line : insights.mapLabels().get("c").split("\n")) {
-            assertTrue("반도체 수출이 늘었다".contains(line));
-        }
+        // 버블 제목은 밑줄 문장이 아니라 기사 제목에서
+        assertEquals(KeywordEngine.titleLabel("반도체 수출 호조", CorpusIndex.EMPTY), insights.mapLabels().get("c"));
     }
 
     @Test
@@ -152,17 +158,14 @@ public class InsightsTest {
     }
 
     @Test
-    public void bubbleTitleComesFromAutoSummary() {
-        List<Article> articles = Collections.singletonList(article("a", "기사", NOW - HOUR));
-        List<Highlight> highlights = Collections.singletonList(
-                hl(1, "a", "환율이 오르자 수입 물가가 뛰었다", NOW - HOUR));
-        Map<String, ScrapSummary> summaries = new HashMap<>();
-        summaries.put("a", new ScrapSummary("a", "요약", Collections.emptyList(),
-                Arrays.asList(new WeightedKeyword("수입 물가", 1f), new WeightedKeyword("환율", 0.8f)),
-                SummaryEngine.GEMINI_NANO));
+    public void savedBubbleTitleIsKept() {
+        List<Article> articles = Collections.singletonList(article("a", "환율 급등에 수입 물가 비상", NOW - HOUR));
+        List<Highlight> highlights = Collections.singletonList(hl(1, "a", "환율이 오르자 수입 물가가 뛰었다", NOW - HOUR));
+        Map<String, String> saved = Collections.singletonMap("a", "환율 급등");
 
-        // 요약 키워드 두 개를 밑줄 문장에 나온 순서대로
-        assertEquals("환율\n수입 물가", compute(articles, highlights, summaries, MapPeriod.TODAY).mapLabels().get("a"));
+        // 한 번 정해 저장한 제목(또는 사용자가 고친 제목)은 다시 계산하지 않는다
+        assertEquals("환율 급등",
+                compute(articles, highlights, Collections.emptyMap(), saved, MapPeriod.TODAY).mapLabels().get("a"));
     }
 
     @Test

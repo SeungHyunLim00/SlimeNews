@@ -26,8 +26,8 @@ import java.util.Set;
  * @param recommendations 내 관심 키워드와 겹치는, 아직 읽지 않은 기사
  * @param mapArticles     버블 지도에 올릴 기사 = 기간(오늘/이번 주) 안에 내가 읽은 기사.
  *                        하이라이트한 기사가 먼저(진한 버블), 그다음 읽기만 한 기사(흐린 버블)
- * @param mapRelations    버블 연결 (밑줄 친 기사끼리는 임베딩 유사도, 나머지는 키워드)
- * @param mapLabels       버블 제목 (밑줄 친 문장의 핵심 단어 두 개, 읽기만 한 기사는 제목의 핵심 단어)
+ * @param mapRelations    버블 연결 (기사 벡터 = 제목 50% + 밑줄 평균 50% 의 임베딩 유사도, 벡터가 없으면 키워드)
+ * @param mapLabels       버블 제목 (기사 제목의 핵심 단어. 한 번 정하면 map_labels 에 저장돼 바뀌지 않는다)
  */
 public record Insights(
         CorpusIndex index,
@@ -53,19 +53,13 @@ public record Insights(
     /** 버블마다 AI 연결은 2개까지 (3개면 선이 너무 많아 덩어리가 아니라 거미줄처럼 보였다) */
     private static final int LINKS_PER_BUBBLE = 2;
 
-    public float interestTotalWeight() {
-        float sum = 0f;
-        for (WeightedKeyword k : interestKeywords) sum += k.weight();
-        return sum;
-    }
-
     /**
      * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 예전 TF-IDF 방식
      * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
      * @param fixedLabels 한 번 정해 저장한 버블 제목 (있으면 다시 계산하지 않는다)
      */
     public static Insights compute(List<Article> articles, List<Highlight> highlights,
-                                   Map<String, ScrapSummary> summaries, Map<String, ArticleSemantics> semantics,
+                                   Map<String, ArticleSemantics> semantics,
                                    List<Relation> userLinks, Map<String, String> fixedLabels,
                                    CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
         // ── 내 관심 키워드 + 추천 (전체 하이라이트 기준) ──

@@ -18,7 +18,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -72,11 +71,11 @@ public class ReaderScreen {
     private final MaterialToolbar toolbar;
     private final View notice;
     private final TextView noticeText;
-    private final Button noticeAction;
+    private final com.google.android.material.button.MaterialButton noticeAction;
     private final LinearProgressIndicator progress;
     private final ImageView penIcon;
     private final LinearLayout pens;
-    private final Button showHighlights;
+    private final com.google.android.material.button.MaterialButton showHighlights;
     private final HighlightWebView webView;
     private final Handler handler = new Handler(Looper.getMainLooper());
 

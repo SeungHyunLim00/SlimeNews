@@ -51,7 +51,6 @@ public final class ContextStore {
     private static final String KEY_DIGEST_STORIES = "digest_stories";
     private static final String KEY_DIGEST_READ = "digest_read";
     private static final String KEY_DIGEST_DISMISSED = "digest_dismissed";
-    private static final String KEY_DIGEST_SHOWN = "digest_shown";
     private static final String KEY_DIGEST_CARD_HIDDEN = "digest_card_hidden";
     // 속보 알림
     private static final String KEY_BREAKING = "breaking_alerts";
@@ -149,7 +148,6 @@ public final class ContextStore {
                 .putString(KEY_DIGEST_STORIES, Story.toJson(stories))
                 .remove(KEY_DIGEST_READ)
                 .putBoolean(KEY_DIGEST_DISMISSED, false)
-                .putBoolean(KEY_DIGEST_SHOWN, false)
                 .putBoolean(KEY_DIGEST_CARD_HIDDEN, false)
                 .apply();
         notifyChanged();
@@ -196,14 +194,6 @@ public final class ContextStore {
         notifyChanged();
     }
 
-    /** 이번 세션에 팝업을 이미 저절로 한 번 띄웠는지 */
-    public boolean wasDigestAutoShown() {
-        return prefs.getBoolean(KEY_DIGEST_SHOWN, false);
-    }
-
-    public void markDigestAutoShown() {
-        prefs.edit().putBoolean(KEY_DIGEST_SHOWN, true).apply();
-    }
 
     // ── 속보 알림 ──
 

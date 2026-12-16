@@ -42,7 +42,7 @@
         android:paddingHorizontal="16dp"
         android:paddingVertical="10dp">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/scrap_open_original"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -5,6 +5,11 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+
+import androidx.annotation.DrawableRes;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -14,9 +19,10 @@ import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 
 /**
- * 꼭 필요한 알림만: 출근길·퇴근길 세션 (하루 최대 2번) + 고른 속보 (설정에서 끌 수 있음, 업무중에는 안 보냄).
+ * 꼭 필요한 알림만: NFC 태그 결과 + 출근길·퇴근길 세션 + 고른 속보 (설정에서 끌 수 있음, 업무중에는 안 보냄).
+ * 태그 결과와 세션 알림은 같은 자리(ID_SESSION)를 써서, 퇴근 태그 → 소식 준비가 한 알림에서 이어진다.
  */
-final class Notifier {
+public final class Notifier {
     private Notifier() {
     }
 
@@ -29,22 +35,63 @@ final class Notifier {
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
     }
 
-    /** 출근길: "밤새 소식 8건 · 속보 1건" / 퇴근길: "그동안 소식 8건" */
+    /**
+     * 출퇴근 알림 (앱을 띄우지 않고 알림만 한 번). 누르면 모은 소식 팝업이 열린다.
+     * 출근길: "출근길이에요 / 밤새 모인 소식 8개를 확인해 보세요"
+     * 퇴근길: "퇴근했습니다 / 그동안 모인 소식 8개를 확인해 보세요"
+     */
     static void session(Context context, ContextMode mode, int articles, int breaking) {
         String title;
         String text;
+        int slime;
         if (mode == ContextMode.COMMUTE_IN) {
-            title = "좋은 아침이에요. 출근길 소식이 왔어요";
-            text = "밤새 소식 " + articles + "건" + (breaking > 0 ? " · 속보 " + breaking + "건" : "");
+            title = "출근길이에요";
+            text = articles > 0
+                    ? "밤새 모인 소식 " + articles + "개를 확인해 보세요" + (breaking > 0 ? " (속보 " + breaking + "개)" : "")
+                    : "밤새 새로 모인 소식은 없어요";
+            slime = R.drawable.slime_sleep;
         } else {
-            title = "오늘도 고생 많으셨어요";
-            text = "그동안 소식 " + articles + "건, 퇴근길에 터뜨려 보세요";
+            title = "퇴근했습니다";
+            text = articles > 0
+                    ? "그동안 모인 소식 " + articles + "개를 확인해 보세요"
+                    : "그동안 새로 모인 소식은 없어요";
+            slime = R.drawable.slime_happy;
         }
         Intent open = new Intent(context, MainActivity.class)
                 .putExtra(ContextEngine.EXTRA_OPEN_DIGEST, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         post(context, CHANNEL_SESSION, "출근길·퇴근길", NotificationManager.IMPORTANCE_DEFAULT,
-                ID_SESSION, title, text, open);
+                ID_SESSION, title, text, open, slime);
+    }
+
+    /**
+     * NFC 태그를 찍었을 때: 토스트 대신 알림창에 바로 띄운다.
+     * 퇴근이면 소식을 모는 동안 "정리하고 있어요"로 두었다가, 준비되면 같은 알림이 "모인 소식 N개"로 바뀐다.
+     */
+    public static void tagged(Context context, ContextMode mode) {
+        String title;
+        String text;
+        int slime;
+        boolean openDigest = false;
+        if (mode == ContextMode.WORK) {
+            title = "업무를 시작했어요";
+            text = "일하는 동안 소식을 모아 둘게요";
+            slime = R.drawable.slime_work;
+        } else if (mode == ContextMode.COMMUTE_OUT) {
+            title = "퇴근했습니다";
+            text = "그동안 모인 소식을 정리하고 있어요…";
+            slime = R.drawable.slime_happy;
+            openDigest = true;
+        } else {
+            title = "지금: " + mode.label;
+            text = "태그를 인식했어요";
+            slime = R.drawable.slime_happy;
+        }
+        Intent open = new Intent(context, MainActivity.class)
+                .putExtra(ContextEngine.EXTRA_OPEN_DIGEST, openDigest)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        post(context, CHANNEL_SESSION, "출근길·퇴근길", NotificationManager.IMPORTANCE_DEFAULT,
+                ID_SESSION, title, text, open, slime);
     }
 
     static void breaking(Context context, Article article) {
@@ -52,11 +99,12 @@ final class Notifier {
                 .putExtra(ContextEngine.EXTRA_ARTICLE, article.id())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         post(context, CHANNEL_BREAKING, "속보", NotificationManager.IMPORTANCE_HIGH,
-                ID_BREAKING, "속보 · " + article.source(), article.title(), open);
+                ID_BREAKING, "속보 · " + article.source(), article.title(), open, 0);
     }
 
+    /** @param slime 알림에 넣을 슬라임 그림 (0 = 없음) */
     private static void post(Context context, String channel, String channelName, int importance, int id,
-                             String title, String text, Intent open) {
+                             String title, String text, Intent open, @DrawableRes int slime) {
         NotificationManagerCompat nm = NotificationManagerCompat.from(context);
         if (!nm.areNotificationsEnabled()) return;
         context.getSystemService(NotificationManager.class)
@@ -67,13 +115,32 @@ final class Notifier {
                 .setSmallIcon(R.drawable.ic_bubbles)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(pi)
-                .setAutoCancel(true);
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true); // 누르면 사라지는 한 번짜리 알림
+        Bitmap picture = slime != 0 ? BitmapFactory.decodeResource(context.getResources(), slime) : null;
+        if (picture != null) {
+            // 접힌 알림: 오른쪽에 작은 슬라임 / 펼친 알림: 슬라임 그림을 크게
+            b.setLargeIcon(square(picture))
+                    .setStyle(new NotificationCompat.BigPictureStyle()
+                            .bigPicture(picture)
+                            .bigLargeIcon((Bitmap) null)
+                            .setSummaryText(text));
+        } else {
+            b.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
+        }
         try {
             nm.notify(id, b.build());
         } catch (SecurityException ignored) {
             // 알림 권한이 없으면 조용히 넘어간다
         }
+    }
+
+    /** 알림 아이콘은 정사각형으로 잘려 보이므로, 가로로 긴 슬라임을 투명 정사각형 가운데에 놓는다 */
+    private static Bitmap square(Bitmap src) {
+        int size = Math.max(src.getWidth(), src.getHeight());
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        new Canvas(out).drawBitmap(src, (size - src.getWidth()) / 2f, (size - src.getHeight()) / 2f, null);
+        return out;
     }
 }

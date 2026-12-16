@@ -47,7 +47,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:launchMode="singleTask"
             android:theme="@style/Theme.MyApplication"
             android:windowSoftInputMode="adjustResize">
@@ -64,7 +63,16 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- slimenews://tag/desk (work, leave) 가 적힌 NFC 태그를 대면 앱이 꺼져 있어도 열린다 -->
+        </activity>
+
+        <!-- slimenews://tag/desk (work, leave) 가 적힌 NFC 태그: 화면 없이 세션만 바꾸고 닫힌다 (앱을 강제로 띄우지 않음) -->
+        <activity
+            android:name=".context.NfcTagActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
 

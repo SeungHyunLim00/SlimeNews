@@ -112,8 +112,7 @@ public class NewsViewModel extends AndroidViewModel {
     };
     private final Observer<Map<String, ScrapSummary>> summariesObserver = map -> {
         summaries = map;
-        summariesLoaded = true;
-        recomputeInsights(); // 버블 제목 = 자동 요약
+        summariesLoaded = true; // 요약은 버블 지도 계산에 쓰지 않는다 (버블 제목은 기사 제목에서)
         autoSummarize();
         notifyChanged();
     };
@@ -202,10 +201,6 @@ public class NewsViewModel extends AndroidViewModel {
         return refreshState;
     }
 
-    public long getLastUpdatedAt() {
-        return lastUpdatedAt;
-    }
-
     /** 아직 '리스트' 탭에서 확인하지 않은 신규 기사 수 */
     public int getUnseenNewCount() {
         return unseenNewCount;
@@ -277,7 +272,6 @@ public class NewsViewModel extends AndroidViewModel {
         final int generation = insightsGeneration.incrementAndGet();
         final List<Article> a = articles;
         final List<Highlight> h = highlights;
-        final Map<String, ScrapSummary> s = summaries;
         final List<Relation> links = userLinks;
         final Map<String, String> fixedLabels = mapLabels;
         final Map<String, ArticleSemantics> sem = new HashMap<>(semantics);
@@ -289,7 +283,7 @@ public class NewsViewModel extends AndroidViewModel {
                 index = CorpusIndex.of(a);
                 indexedArticles = a;
             }
-            Insights result = Insights.compute(a, h, s, sem, links, fixedLabels, index, period,
+            Insights result = Insights.compute(a, h, sem, links, fixedLabels, index, period,
                     System.currentTimeMillis(), java.time.ZoneId.systemDefault());
             mainHandler.post(() -> {
                 if (generation == insightsGeneration.get()) {
@@ -442,12 +436,12 @@ public class NewsViewModel extends AndroidViewModel {
         });
     }
 
-    /** 공유로 가져온 글의 진짜 제목 (페이지가 열리면 원문 화면이 알려준다) */
     /** 수정 모드에서 사용자가 직접 고친 버블 제목 */
     public void setMapLabel(String articleId, String label) {
         dbExecutor.execute(() -> repository.setMapLabel(articleId, label));
     }
 
+    /** 공유로 가져온 글의 진짜 제목 (페이지가 열리면 원문 화면이 알려준다) */
     public void updateTitle(String articleId, String title) {
         dbExecutor.execute(() -> repository.updateTitle(articleId, title));
     }
@@ -456,6 +450,29 @@ public class NewsViewModel extends AndroidViewModel {
         if (unseenNewCount == 0) return;
         unseenNewCount = 0;
         notifyChanged();
+    }
+
+    /**
+     * 업무 중 잠금 화면용: 지금 휴식·퇴근하면 '그동안 소식'에 나올 토픽(버블) 수.
+     * SessionWorker 와 같은 계산(DigestBuilder + 형태소 분석)을 해서 두 화면의 숫자가 같다.
+     * 결과는 메인 스레드에서 onResult 로 돌려준다.
+     */
+    public void countGatheredTopics(long from, java.util.function.IntConsumer onResult) {
+        final List<Article> all = articles;
+        final List<Highlight> h = highlights;
+        final Map<String, String> labels = mapLabels;
+        semanticWorker.execute(() -> {
+            Set<String> ids = new HashSet<>();
+            for (Highlight x : h) ids.add(x.articleId());
+            List<Article> highlighted = new ArrayList<>();
+            for (Article a : all) if (ids.contains(a.id())) highlighted.add(a);
+            Set<String> interests = com.example.myapplication.context.DigestBuilder.interestWords(highlighted);
+            long now = System.currentTimeMillis();
+            List<com.example.myapplication.context.Story> stories = semanticEngine.withNouns(nouns ->
+                    com.example.myapplication.context.DigestBuilder.build(all, interests, from, now, nouns, labels));
+            int count = stories == null ? 0 : stories.size();
+            mainHandler.post(() -> onResult.accept(count));
+        });
     }
 
     // ───────────── 하이라이트 ─────────────

@@ -109,7 +109,7 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnErrorContainer" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/feed_error_retry"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"

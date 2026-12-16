@@ -50,6 +50,8 @@ public class NewsRepository {
     /** 기사 id → 고정된 버블 제목 */
     public final LiveData<Map<String, String>> mapLabels;
 
+    /** 화면용 LiveData 를 만들므로 메인 스레드에서만 만든다 (ViewModel). 백그라운드 작업은 {@link #refreshNow} */
+    @androidx.annotation.MainThread
     public NewsRepository(NewsDao dao, RssNewsSource source) {
         this.dao = dao;
         this.source = source;
@@ -87,6 +89,7 @@ public class NewsRepository {
         });
     }
 
+    @androidx.annotation.MainThread
     public static NewsRepository create(Context context) {
         return new NewsRepository(NewsDatabase.get(context).newsDao(), new RssNewsSource());
     }
@@ -103,7 +106,21 @@ public class NewsRepository {
     }
 
     /** RSS 에서 새 기사를 받아 키워드를 계산한 뒤 저장하고, 오래된 기사를 정리한다 */
+    @androidx.annotation.WorkerThread
     public RefreshResult refresh() throws InterruptedException {
+        return refresh(dao, source);
+    }
+
+    /**
+     * WorkManager 작업(세션·속보)용: 화면용 LiveData 없이 새 기사만 받아 저장한다.
+     * (예전에는 워커가 레포지터리를 통째로 만들어 메인 스레드 전용인 LiveData 를 백그라운드에서 만들었다)
+     */
+    @androidx.annotation.WorkerThread
+    public static RefreshResult refreshNow(Context context) throws InterruptedException {
+        return refresh(NewsDatabase.get(context).newsDao(), new RssNewsSource());
+    }
+
+    private static RefreshResult refresh(NewsDao dao, RssNewsSource source) throws InterruptedException {
         RssNewsSource.Result fetched = source.fetchAll();
         List<ArticleEntity> existing = dao.allArticles();
         Set<String> existingIds = new HashSet<>();

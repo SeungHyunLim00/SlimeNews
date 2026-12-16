@@ -588,6 +588,13 @@ public class GooMapView extends View {
         b.placed = true;
     }
 
+    /** 묶기·풀기 성공 진동. CONFIRM 은 안드로이드 11(API 30)부터라 그 전 기기는 길게 누름 진동으로 */
+    private void confirmHaptic() {
+        performHapticFeedback(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                ? android.view.HapticFeedbackConstants.CONFIRM
+                : android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+
     /**
      * 수정 모드에서 버블을 놓았을 때.
      * - 다른 버블 위에 겹쳐 놓으면: 두 기사 묶기
@@ -597,7 +604,7 @@ public class GooMapView extends View {
         Body target = dropTarget(moving);
         if (target != null) {
             if (nodeDropListener != null) {
-                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                confirmHaptic();
                 nodeDropListener.onNodeDrop(moving.id(), target.id());
             }
             return;
@@ -609,7 +616,7 @@ public class GooMapView extends View {
             if (partner == null) continue;
             float d = (float) Math.hypot(partner.x - moving.x, partner.y - moving.y);
             if (d > (partner.r + moving.r) * BRIDGE_REACH) {
-                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                confirmHaptic();
                 moving.links.remove(partner.id());
                 partner.links.remove(moving.id());
                 nodeDetachListener.onNodeDetach(moving.id(), partner.id());

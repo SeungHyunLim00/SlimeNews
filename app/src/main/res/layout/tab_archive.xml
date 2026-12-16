@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 보관함 탭: 제목·검색창은 고정, 내용(archive_content)은 코드에서 채운다 -->
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/archive_scroll"
+<!-- 보관함 탭: 제목·검색창은 위에 고정, 아래 목록(archive_list)은 RecyclerView 로 재사용하며 그린다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="16dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -25,6 +27,15 @@
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
+        <!-- 기기 안 AI 상태: 요약 엔진(Gemini Nano / 경량 모델) + 키워드·버블 연결 엔진 -->
+        <TextView
+            android:id="@+id/archive_ai"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
         <!-- 검색: 기사 제목·칠한 문장·요약 키워드에서 찾는다 (이미 불러온 목록 안에서 걸러서 빠르다) -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/archive_search_box"
@@ -34,8 +45,7 @@
             android:layout_marginTop="12dp"
             android:hint="제목·문장·키워드 검색"
             android:visibility="gone"
-            app:endIconMode="clear_text"
-            xmlns:app="http://schemas.android.com/apk/res-auto">
+            app:endIconMode="clear_text">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/archive_search"
@@ -45,11 +55,14 @@
                 android:inputType="text"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
-
-        <LinearLayout
-            android:id="@+id/archive_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
     </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/archive_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="16dp" />
+</LinearLayout>

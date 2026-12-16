@@ -27,7 +27,6 @@ import com.example.myapplication.context.TagRole;
 import com.example.myapplication.context.BeaconWatcher;
 import com.example.myapplication.context.BreakingWorker;
 import com.example.myapplication.context.SessionWorker;
-import com.example.myapplication.data.remote.NewsFeeds;
 import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.ui.home.SettingsTab;
 import com.example.myapplication.data.Article;
@@ -75,6 +74,12 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     // 세션 알림 누를 시 팝업을 띄워 달라는 요청
     private boolean digestRequested = false;
     private boolean digestShowing = false;
+    /** 그동안 소식에서 기사를 열면서 숨겨 둔 팝업 (기사를 닫으면 다시 보여 준다) */
+    @Nullable
+    private DigestDialog parkedDigest;
+    /** 잠금 화면 토픽 수를 마지막으로 센 기준 (기사 목록 + 업무 시작 시각) */
+    @Nullable
+    private String lockCountKey;
     //해당 기사는 요약 되었는지
     private String digestRequestedFor = "";
 
@@ -192,11 +197,29 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         // 비콘 감지를 켜 둔 채 휴대폰을 다시 켰거나 앱이 정리됐으면 다시 등록
         BeaconWatcher.resumeIfNeeded(this);
         BreakingWorker.schedule(this);
+        askNotificationPermission();
 
         if (savedInstanceState == null) {
             handleShareIntent(getIntent());
             handleContextIntent(getIntent());
         }
+    }
+
+    /** 알림 권한 요청 창 (결과와 상관없이 앱은 동작한다. 거절하면 알림만 안 러) */
+    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                    });
+
+    /**
+     * 안드로이드 13+ 는 알림 권한을 받아야 출퇴근·속보 알림이 뜬다.
+     * (예전에는 상황 설정에서 비콘을 켤 때만 물어봐서, NFC 만 쓰면 알림이 안 떴다)
+     */
+    private void askNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
     }
 
     /** 앱이 이미 켜져 있을 때 다른 앱에서 공유한 경우 */
@@ -208,14 +231,12 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         handleContextIntent(intent);
     }
 
-    /** NFC 태그로 앱이 열렸을 때(slimenews://tag/...) 세션 알림을 눌러 열린 경우 */
+    /**
+     * 알림을 눌러 열린 경우: 출퇴근길 알림 → 모은 소식 팝업, 속보 알림 → 그 기사.
+     * (NFC 태그는 화면 없는 NfcTagActivity 가 처리해서 앱이 강제로 열리지 않는다)
+     */
     private void handleContextIntent(@Nullable Intent intent) {
         if (intent == null) return;
-        TagRole role = NfcTags.roleOf(intent);
-        if (role != null) {
-            ContextEngine.onTag(this, role);
-            Toast.makeText(this, role.label + " → " + contextStore.mode().label, Toast.LENGTH_SHORT).show();
-        }
         if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_DIGEST, false)) {
             intent.removeExtra(ContextEngine.EXTRA_OPEN_DIGEST);
             bottomNav.setSelectedItemId(R.id.tab_feed);
@@ -237,8 +258,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
                 TagRole role = NfcTags.roleOf(tag, contextStore);
                 if (role == null) return;
                 ContextEngine.onTag(this, role);
-                runOnUiThread(() -> Toast.makeText(this, role.label + " → " + contextStore.mode().label,
-                        Toast.LENGTH_SHORT).show());
+                com.example.myapplication.context.Notifier.tagged(this, contextStore.mode()); // 토스트 대신 알림창에
             }, android.nfc.NfcAdapter.FLAG_READER_NFC_A | android.nfc.NfcAdapter.FLAG_READER_NFC_B
                     | android.nfc.NfcAdapter.FLAG_READER_NFC_F | android.nfc.NfcAdapter.FLAG_READER_NFC_V, null);
         }
@@ -252,8 +272,9 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     /**
      * 세션에 맞춰 화면 바꾸기.
-     * - 업무중: 뉴스 위에 잠금 화면 ("지금까지 N건 모였어요" + '휴식 시간' 버튼)
-     * - 출근길·휴식·퇴근길: 모은 소식 버블 팝업을 한 번 띄운다 (✕ 로 닫으면 이번 세션엔 다시 안 띄움)
+     * - 업무중: 뉴스 위에 잠금 화면 ("지금까지 토픽 N개 모였어요" + '휴식 시간' 버튼)
+     * - 출근길·휴식·퇴근길: 모은 소식 팝업은 저절로 띄우지 않는다.
+     *   알림을 누르거나 리스트 탭의 한 줄 카드를 눌렀을 때만 띄운다.
      */
     private void renderContext() {
         if (contextStore == null) return;
@@ -271,12 +292,19 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             lockView = null;
         }
         if (lockView != null) {
-            int gathered = 0;
-            for (Article a : vm.getArticles()) {
-                if (a.publishedAt() >= contextStore.workStart() && NewsFeeds.isFeedSource(a.source())) gathered++;
+            // 휴식·퇴근 때 '그동안 소식'에 나올 버블(토픽) 수와 같은 계산. 기사 목록이 바뀔 때만 다시 셈다
+            String key = System.identityHashCode(vm.getArticles()) + "/" + contextStore.workStart();
+            if (!key.equals(lockCountKey)) {
+                lockCountKey = key;
+                View lock = lockView;
+                vm.countGatheredTopics(contextStore.workStart(), topics -> {
+                    if (lockView != lock) return; // 그사이 잠금이 풀렸음
+                    ((TextView) lock.findViewById(R.id.lock_count)).setText(topics > 0
+                            ? "지금까지 토픽 " + topics + "개 모였어요" : "아직 모인 소식이 없어요");
+                });
             }
-            ((TextView) lockView.findViewById(R.id.lock_count)).setText(gathered > 0
-                    ? "지금까지 " + gathered + "건 모였어요" : "업데이트 된 기사가 없어요");
+        } else {
+            lockCountKey = null;
         }
 
         // 속보 알림을 눌러 열린 기사
@@ -296,23 +324,25 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         if (digestShowing || readerScreen != null || scrapScreen != null) return;
         // 그동안 소식 → 기사 → 뒤로: 숨겨 둔 같은 팝업을 다시 보여 주고 그 버블을 터뜨린다
-        if (DigestDialog.resumeParked()) {
+        if (parkedDigest != null) {
+            DigestDialog d = parkedDigest;
+            parkedDigest = null;
+            d.resume();
             reopenDigest = false;
             digestShowing = true;
             root.postDelayed(this::watchDigestClosed, 500);
             return;
         }
         DigestDialog.finishIfDone(this, vm, contextStore);
-        boolean auto = !contextStore.wasDigestAutoShown();
-        if (reopenDigest || digestRequested || auto) {
+        if (reopenDigest || digestRequested) {
             reopenDigest = false;
             digestRequested = false;
-            if (DigestDialog.showIfNeeded(this, vm, contextStore, articleId -> {
+            if (DigestDialog.showIfNeeded(this, vm, contextStore, (digest, articleId) -> {
                 digestShowing = false;
-                reopenDigest = true;
+                parkedDigest = digest; // 기사를 닫으면 이 팝업으로 돌아온다
+                reopenDigest = true;   // (화면이 다시 만들어져 parkedDigest 가 없어졌으면 새 팝업으로)
                 openArticle(articleId);
             })) {
-                contextStore.markDigestAutoShown();
                 digestShowing = true;
                 // 팝업이 닫히면(✕·뒤로) 다시 그릴 수 있게
                 root.postDelayed(this::watchDigestClosed, 500);
@@ -408,7 +438,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Override
     protected void onDestroy() {
         if (readerScreen != null) readerScreen.destroy();
-        DigestDialog.discardParked();
+        if (parkedDigest != null) parkedDigest.dismiss();
         super.onDestroy();
     }
 

@@ -50,7 +50,7 @@ import java.util.TreeSet;
 public class FeedTab {
 
     /** 카드 한 장에 필요한 값. record 라서 내용이 같으면 equals 가 true → 바뀐 카드만 다시 그린다 */
-    record FeedItem(Article article, boolean isNew, int highlightCount) {
+    record FeedItem(Article article, boolean isNew, int highlightCount, @Nullable String interest) {
     }
 
     private final View root;
@@ -136,12 +136,22 @@ public class FeedTab {
         renderRecommendations();
 
         Map<String, Integer> counts = vm.highlightCounts();
+        // 내 관심 키워드(최대 8개, 소문자 → 보여 줄 단어). 기사 키워드와 정확히 같을 때만 표시한다
+        Map<String, String> interests = new java.util.HashMap<>();
+        for (com.example.myapplication.data.WeightedKeyword k : vm.getInsights().interestKeywords()) {
+            interests.put(k.word().toLowerCase(java.util.Locale.ROOT), k.word());
+        }
         List<FeedItem> items = new ArrayList<>();
         for (Article a : articles) { // DB 가 최신순으로 정렬해 준다
             if (filter != null && a.category() != filter) continue;
             if (!selectedSources.isEmpty() && !selectedSources.contains(a.source())) continue;
             Integer c = counts.get(a.id());
-            items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c));
+            String interest = null;
+            for (String kw : a.keywords()) {
+                interest = interests.get(kw.toLowerCase(java.util.Locale.ROOT));
+                if (interest != null) break;
+            }
+            items.add(new FeedItem(a, vm.isNew(a), c == null ? 0 : c, interest));
         }
         articleAdapter.submitList(items);
     }
@@ -407,7 +417,7 @@ public class FeedTab {
 
     private static final class ArticleHolder extends RecyclerView.ViewHolder {
         final View stripe;
-        final TextView category, newBadge, time, title, summary, source, highlights;
+        final TextView category, newBadge, interest, time, title, summary, source, highlights;
         final View pen;
 
         ArticleHolder(View v) {
@@ -415,6 +425,7 @@ public class FeedTab {
             stripe = v.findViewById(R.id.article_stripe);
             category = v.findViewById(R.id.article_category);
             newBadge = v.findViewById(R.id.article_new);
+            interest = v.findViewById(R.id.article_interest);
             time = v.findViewById(R.id.article_time);
             title = v.findViewById(R.id.article_title);
             summary = v.findViewById(R.id.article_summary);
@@ -428,6 +439,8 @@ public class FeedTab {
             stripe.setBackgroundColor(a.category().color);
             Ui.bindCategoryTag(category, a.category());
             newBadge.setVisibility(item.isNew() ? View.VISIBLE : View.GONE);
+            interest.setVisibility(item.interest() != null ? View.VISIBLE : View.GONE);
+            interest.setText(item.interest() != null ? "# " + item.interest() : "");
             time.setText(Ui.timeAgo(a.publishedAt()));
             title.setText(a.title());
             summary.setVisibility(Texts.isBlank(a.summary()) ? View.GONE : View.VISIBLE);

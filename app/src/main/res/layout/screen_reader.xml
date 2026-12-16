@@ -53,7 +53,7 @@
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSecondaryContainer" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/reader_notice_action"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
@@ -112,7 +112,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/reader_show_highlights"
             style="@style/Widget.Material3.Button.TonalButton.Icon"
             android:layout_width="wrap_content"
