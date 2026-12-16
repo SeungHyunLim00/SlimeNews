@@ -68,6 +68,9 @@ public abstract class NewsDao {
     @Query("SELECT * FROM map_labels")
     public abstract LiveData<List<MapLabelEntity>> observeMapLabels();
 
+    @Query("SELECT * FROM map_labels")
+    public abstract List<MapLabelEntity> allMapLabels();
+
     /** 이미 있으면 그대로 둔다 */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public abstract void insertMapLabel(MapLabelEntity label);

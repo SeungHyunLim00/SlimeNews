@@ -180,18 +180,18 @@ public class FeedTab {
         title.setText(mode.digestTitle() + " " + DigestBuilder.articleCount(stories) + "건");
         top.addView(title);
         digestList.addView(top);
-        StringBuilder words = new StringBuilder();
+        // 사건마다 알약 모양 칩 하나 (어디까지가 한 단어인지 보이게). 속보는 빨간 글씨
+        ChipGroup words = new ChipGroup(c);
+        words.setChipSpacingHorizontal(Ui.dp(c, 6));
+        words.setChipSpacingVertical(Ui.dp(c, 6));
+        int surface = Ui.themeColor(c, com.google.android.material.R.attr.colorSurface);
+        int onSurface = Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurface);
         for (Story s : stories) {
-            if (words.length() > 0) words.append("  ");
-            words.append(s.label());
+            TextView chip = Ui.keywordChip(c, s.label(), 0.8f, surface, s.breaking() ? 0xFFE53935 : onSurface);
+            words.addView(chip);
         }
-        TextView sub = new TextView(c);
-        sub.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        sub.setText(words);
-        sub.setMaxLines(2);
-        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sub.setPadding(0, Ui.dp(c, 4), 0, 0);
-        digestList.addView(sub);
+        words.setPadding(0, Ui.dp(c, 8), 0, 0);
+        digestList.addView(words);
         TextView go = new TextView(c);
         go.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
         go.setText("버블 터뜨리러 가기");

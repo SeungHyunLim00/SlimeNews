@@ -57,6 +57,9 @@ public final class DigestDialog {
     private final LinearProgressIndicator progress;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean closingForArticle = false;
+    /** 방금 팝업에서 열어 읽은 기사: 돌아와서 팝업을 다시 띄울 때 그 버블을 터뜨린다 */
+    @androidx.annotation.Nullable
+    private static String justRead;
 
     private DigestDialog(Context context, NewsViewModel vm, ContextStore store, Host host) {
         this.context = context;
@@ -94,11 +97,6 @@ public final class DigestDialog {
         title.setTypeface(title.getTypeface(), Typeface.BOLD);
         title.setText(mode.digestTitle());
         titles.addView(title);
-        TextView sub = new TextView(context);
-        sub.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        sub.setTextColor(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        sub.setText("버블을 눌러서 하나씩 터뜨려 보세요");
-        titles.addView(sub);
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageView close = new ImageView(context);
         close.setImageResource(R.drawable.ic_close);
@@ -128,9 +126,11 @@ public final class DigestDialog {
         for (Story s : stories) {
             int remaining = 0;
             for (String id : s.articleIds()) if (!read.contains(id)) remaining++;
+            // 방금 읽고 돌아온 기사는 아직 버블에 남겨 두었다가, 팝업이 뜬 뒤 터뜨린다
+            if (justRead != null && s.articleIds().contains(justRead)) remaining++;
             bubbles.addBubble(s.label(), remaining, s.breaking());
         }
-        bubbles.setOnBubbleTapListener(this::showStory);
+        bubbles.setOnBubbleTapListener(this::onBubbleTap);
         card.addView(bubbles, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // 고른 버블의 기사들
@@ -167,11 +167,12 @@ public final class DigestDialog {
 
     /** 지금 세션에 띄울 소식이 남아 있으면 팝업을 띄운다. 띄웠으면 true */
     public static boolean showIfNeeded(Context context, NewsViewModel vm, ContextStore store, Host host) {
-        if (!hasUnread(vm, store)) return false;
+        // 마지막 기사를 읽고 돌아온 경우에도 한 번 띄워서 마지막 버블이 터지는 걸 보여 준다
+        boolean lastPop = justRead != null && store.mode().digest && !store.isDigestDismissed();
+        if (!hasUnread(vm, store) && !lastPop) return false;
         DigestDialog d = new DigestDialog(context, vm, store, host);
         d.dialog.show();
-        // 다른 곳(리스트 등)에서 이미 다 읽은 버블은 열자마자 터뜨린다
-        d.handler.postDelayed(d::popAlreadyRead, 350);
+        d.handler.postDelayed(d::popJustRead, 450);
         return true;
     }
 
@@ -216,13 +217,36 @@ public final class DigestDialog {
         progress.setProgressCompat(read, true);
     }
 
-    private void popAlreadyRead() {
-        Set<String> read = readIds();
+    /** 기사를 읽고 돌아왔을 때: 그 버블에서 방울이 튀며 줄어들고, 마지막 기사였으면 '퐁' 터진다 */
+    private void popJustRead() {
+        String id = justRead;
+        justRead = null;
+        if (id == null) return;
         for (int i = 0; i < stories.size(); i++) {
-            boolean all = true;
-            for (String id : stories.get(i).articleIds()) if (!read.contains(id)) all = false;
-            if (all) bubbles.popNow(i);
+            if (stories.get(i).articleIds().contains(id)) {
+                bubbles.readOne(i);
+                break;
+            }
         }
+        if (!hasUnread(vm, store)) {
+            // 다 터뜨렸으면 잠깐 보여 주고 끝 인사
+            handler.postDelayed(() -> {
+                store.dismissDigest();
+                dialog.dismiss();
+                Toast.makeText(context, DONE_NOTE, Toast.LENGTH_LONG).show();
+            }, bubbles.animationMs() + 700);
+        }
+    }
+
+    /** 버블을 누르면: 안 읽은 기사가 하나뿐이면 바로 그 기사로, 여러 개면 아래에 목록 */
+    private void onBubbleTap(int index) {
+        Set<String> read = readIds();
+        List<String> unread = new java.util.ArrayList<>();
+        for (String id : stories.get(index).articleIds()) {
+            if (!read.contains(id) && vm.article(id) != null) unread.add(id);
+        }
+        if (unread.size() == 1) readArticle(unread.get(0));
+        else showStory(index);
     }
 
     /** 버블을 누르면 그 사건의 기사들을 아래에 보여 준다 */
@@ -252,23 +276,19 @@ public final class DigestDialog {
                 row.setPaintFlags(row.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
             } else {
                 row.setBackgroundResource(android.R.drawable.list_selector_background);
-                row.setOnClickListener(v -> readArticle(index, id));
+                row.setOnClickListener(v -> readArticle(id));
             }
             panel.addView(row);
         }
     }
 
-    /** 기사 하나 읽기: 버블이 터지는(줄어드는) 걸 보여 준 뒤 기사를 연다 */
-    private void readArticle(int storyIndex, String articleId) {
+    /** 기사 하나 읽기: 바로 기사로 간다. 읽고 돌아오면 팝업이 다시 뜨면서 그 버블이 터진다 */
+    private void readArticle(String articleId) {
         store.markDigestRead(articleId);
-        bubbles.readOne(storyIndex);
-        updateProgress();
-        panel.removeAllViews();
+        justRead = articleId;
         closingForArticle = true;
-        handler.postDelayed(() -> {
-            dialog.dismiss();
-            host.openFromDigest(articleId);
-        }, bubbles.animationMs() + 80);
+        dialog.dismiss();
+        host.openFromDigest(articleId);
     }
 
     private void closeByUser() {
@@ -280,6 +300,7 @@ public final class DigestDialog {
 
     /** 기사를 보고 돌아왔는데 다 읽었으면: 마지막 버블이 터진 걸 보여 주고 끝 인사 */
     public static void finishIfDone(Context context, NewsViewModel vm, ContextStore store) {
+        if (justRead != null) return; // 팝업을 다시 띄워 마지막 버블을 터뜨린 뒤에 끝낸다
         if (!store.mode().digest || store.isDigestDismissed() || store.digest().isEmpty()) return;
         if (hasUnread(vm, store)) return;
         store.dismissDigest();

@@ -91,7 +91,7 @@ public class GooMapView extends View {
     /** 다른 그룹 버블 사이에 남길 최소 간격 (dp) */
     private static final float GROUP_GAP = 46f;
     /** 한 그룹(덩어리)의 최대 버블 수 */
-    private static final int MAX_GROUP = 6;
+    public static final int MAX_GROUP = 6;
     private static final float MAX_SPEED = 700f;
     private static final float MIN_ZOOM = 0.3f;
     private static final float MAX_ZOOM = 3f;
@@ -332,30 +332,18 @@ public class GooMapView extends View {
      * 그룹 사이를 잇던 약한 연결은 지도에서 뺀다 (그리지도, 당기지도 않음).
      */
     private List<MapEdge> regroup(List<MapEdge> all) {
-        Map<String, String> parent = new HashMap<>();
-        Map<String, Integer> size = new HashMap<>();
-        for (Body b : list) size.put(b.id(), 1);
-        List<MapEdge> sorted = new ArrayList<>(all);
-        sorted.sort((x, y) -> Integer.compare(y.strength(), x.strength()));
-        List<MapEdge> kept = new ArrayList<>();
-        for (MapEdge e : sorted) {
-            if (!bodies.containsKey(e.a()) || !bodies.containsKey(e.b())) continue;
-            String ra = find(parent, e.a());
-            String rb = find(parent, e.b());
-            if (ra.equals(rb)) {
-                kept.add(e);
-                continue;
+        List<String> ids = new ArrayList<>();
+        for (Body b : list) ids.add(b.id());
+        List<com.example.myapplication.ai.Grouping.Link> links = new ArrayList<>();
+        for (MapEdge e : all) {
+            if (bodies.containsKey(e.a()) && bodies.containsKey(e.b())) {
+                links.add(new com.example.myapplication.ai.Grouping.Link(e.a(), e.b(), e.strength()));
             }
-            int sa = size.getOrDefault(ra, 1);
-            int sb = size.getOrDefault(rb, 1);
-            boolean user = e.strength() >= USER_LINK_STRENGTH;
-            boolean canJoin = user
-                    || ((sa == 1 || sb == 1 || e.strength() >= 3) && sa + sb <= MAX_GROUP);
-            if (!canJoin) continue; // 그룹 사이의 약한 연결은 버린다
-            parent.put(ra, rb);
-            size.put(rb, sa + sb);
-            kept.add(e);
         }
+        com.example.myapplication.ai.Grouping.Result result =
+                com.example.myapplication.ai.Grouping.group(ids, links, MAX_GROUP, USER_LINK_STRENGTH);
+        List<MapEdge> kept = new ArrayList<>();
+        for (com.example.myapplication.ai.Grouping.Link l : result.kept()) kept.add(new MapEdge(l.a(), l.b(), l.strength()));
         for (Body b : list) b.links.clear();
         for (MapEdge e : kept) {
             bodies.get(e.a()).links.put(e.b(), e.strength());
@@ -364,8 +352,8 @@ public class GooMapView extends View {
         // 그룹 배경색 = 그룹 안에서 가장 많은 분야 색 (진한 버블 3표, 흐린 버블 1표. 같으면 먼저 나온 것)
         Map<String, Map<Integer, Integer>> votes = new HashMap<>();
         for (Body b : list) {
-            b.group = find(parent, b.id());
-            b.groupSize = size.getOrDefault(b.group, 1);
+            b.group = result.groupOf(b.id());
+            b.groupSize = result.sizeOf(b.id());
             Map<Integer, Integer> v = votes.get(b.group);
             if (v == null) {
                 v = new java.util.LinkedHashMap<>();

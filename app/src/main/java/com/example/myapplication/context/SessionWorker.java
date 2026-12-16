@@ -11,6 +11,8 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
 import com.example.myapplication.ai.KeywordEngine;
+import com.example.myapplication.ai.KoreanNouns;
+import com.example.myapplication.data.local.MapLabelEntity;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.NewsRepository;
 import com.example.myapplication.data.local.ArticleEntity;
@@ -19,7 +21,9 @@ import com.example.myapplication.data.local.NewsDatabase;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -75,7 +79,15 @@ public class SessionWorker extends Worker {
         }
         NewsDao dao = NewsDatabase.get(context).newsDao();
         List<Article> articles = loadArticles(dao);
-        List<Story> stories = DigestBuilder.build(articles, interestWords(dao), from, to);
+        Map<String, String> fixedLabels = new HashMap<>();
+        for (MapLabelEntity e : dao.allMapLabels()) fixedLabels.put(e.articleId, e.label);
+        KoreanNouns nouns = null;
+        try {
+            nouns = new KoreanNouns(); // 버블 지도와 같은 형태소 분석 (사전을 읽느라 1~2초)
+        } catch (Throwable t) {
+            Log.w(TAG, "KOMORAN load failed", t);
+        }
+        List<Story> stories = DigestBuilder.build(articles, interestWords(dao), from, to, nouns, fixedLabels);
         store.saveDigest(stories);
         int count = DigestBuilder.articleCount(stories);
         store.log(mode.digestTitle() + " " + count + "건 준비");

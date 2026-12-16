@@ -47,12 +47,6 @@ public final class RecommendationViews {
         LinearLayout titleRow = new LinearLayout(c);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.ImageView slime = new android.widget.ImageView(c);
-        slime.setImageResource(R.drawable.slime_recommend);
-        slime.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
-        slp.setMarginEnd(Ui.dp(c, 6));
-        titleRow.addView(slime, slp);
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
         title.setTypeface(title.getTypeface(), Typeface.BOLD);
@@ -88,7 +82,62 @@ public final class RecommendationViews {
             prefs.edit().putBoolean(KEY_COLLAPSED, collapsed[0]).apply();
             apply.run();
         });
-        return box;
+
+        // 손가락 든 슬라임이 가끔(3분마다) 오른쪽에서 빼꼼 나왔다 들어간다
+        android.widget.FrameLayout outer = new android.widget.FrameLayout(c);
+        outer.addView(box);
+        android.widget.ImageView slime = new android.widget.ImageView(c);
+        slime.setImageResource(R.drawable.slime_recommend);
+        slime.setContentDescription("추천 슬라임");
+        android.widget.FrameLayout.LayoutParams slp = new android.widget.FrameLayout.LayoutParams(
+                Ui.dp(c, 76), Ui.dp(c, 76), Gravity.END | Gravity.BOTTOM);
+        slp.bottomMargin = Ui.dp(c, 4);
+        outer.addView(slime, slp);
+        slime.setVisibility(View.INVISIBLE);
+        // 누르면 말랑하게 눌렸다가 튕긴다
+        slime.setOnClickListener(v -> v.animate().scaleX(1.15f).scaleY(0.88f).setDuration(120)
+                .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start()).start());
+        Runnable peek = new Runnable() {
+            @Override
+            public void run() {
+                if (!outer.isAttachedToWindow()) return; // 화면에서 사라지면 멈춤
+                if (outer.isShown()) peekOnce(slime);
+                outer.postDelayed(this, PEEK_EVERY_MS);
+            }
+        };
+        outer.postDelayed(peek, FIRST_PEEK_MS);
+        return outer;
+    }
+
+    private static final long FIRST_PEEK_MS = 3_000L;
+    private static final long PEEK_EVERY_MS = 3 * 60_000L;
+
+    /** 오른쪽 밖에서 통통 튀어나와 몸을 흔들고, 잠시 뒤 다시 들어간다 */
+    private static void peekOnce(View slime) {
+        float out = slime.getWidth() > 0 ? slime.getWidth() * 1.1f : 200f;
+        slime.animate().cancel();
+        slime.setTranslationX(out);
+        slime.setRotation(0f);
+        slime.setVisibility(View.VISIBLE);
+        slime.animate().translationX(0f).setStartDelay(0).setDuration(520)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f))
+                .withEndAction(() -> wiggle(slime, out))
+                .start();
+    }
+
+    private static void wiggle(View slime, float out) {
+        slime.animate().rotation(-8f).setDuration(160).setStartDelay(0)
+                .withEndAction(() -> slime.animate().rotation(6f).setDuration(160)
+                        .withEndAction(() -> slime.animate().rotation(0f).setDuration(160)
+                                .withEndAction(() -> slime.animate().translationX(out)
+                                        .setStartDelay(2600).setDuration(420)
+                                        .setInterpolator(new android.view.animation.AnticipateInterpolator(1.2f))
+                                        .withEndAction(() -> slime.setVisibility(View.INVISIBLE))
+                                        .start())
+                                .start())
+                        .start())
+                .start();
     }
 
     private static View card(ViewGroup parent, Recommendation r, Navigator navigator) {

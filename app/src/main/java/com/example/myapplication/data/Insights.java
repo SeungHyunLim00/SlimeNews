@@ -187,7 +187,7 @@ public record Insights(
      * 버블마다 가장 강한 연결 LINKS_PER_BUBBLE 개만 남긴다.
      * 사용자가 직접 묶은 쌍(userLinks)은 그와 상관없이 모두 넣고, 가장 강하게(Relation.USER) 당긴다.
      */
-    static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
+    public static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
                                     Map<String, List<String>> titleWordsOf, Map<String, float[]> vectorOf,
                                     List<Relation> userLinks) {
         // 지도에 있는 버블끼리의 사용자 묶음
