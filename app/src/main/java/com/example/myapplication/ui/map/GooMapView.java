@@ -86,6 +86,12 @@ public class GooMapView extends View {
     private static final float GRAVITY = 0.6f;
     private static final float REPULSION = 1_500_000f;
     private static final float REPULSION_LINKED = 200_000f;
+    /** 다른 그룹끼리는 더 세게 밀어낸다 */
+    private static final float REPULSION_OTHER_GROUP = 2_600_000f;
+    /** 다른 그룹 버블 사이에 남길 최소 간격 (dp) */
+    private static final float GROUP_GAP = 46f;
+    /** 한 그룹(덩어리)의 최대 버블 수 */
+    private static final int MAX_GROUP = 6;
     private static final float MAX_SPEED = 700f;
     private static final float MIN_ZOOM = 0.3f;
     private static final float MAX_ZOOM = 3f;
@@ -103,6 +109,12 @@ public class GooMapView extends View {
         boolean pinned = false;
         final float phase = (float) (Math.random() * 2 * Math.PI);
         final Map<String, Integer> links = new HashMap<>();
+        /** 이 버블이 속한 그룹(덩어리)의 대표 id. 혼자면 자기 id */
+        String group = "";
+        /** 그룹 안 버블 수 (1 = 혼자) */
+        int groupSize = 1;
+        /** 그룹 배경색 */
+        int groupColor = 0;
 
         Body(MapNodeSpec spec) {
             this.spec = spec;
@@ -300,17 +312,79 @@ public class GooMapView extends View {
         }
         list.clear();
         list.addAll(bodies.values());
-        for (Body b : list) b.links.clear();
-        for (MapEdge e : newEdges) {
-            Body a = bodies.get(e.a());
-            Body b = bodies.get(e.b());
-            if (a != null) a.links.put(e.b(), e.strength());
-            if (b != null) b.links.put(e.a(), e.strength());
-        }
-        edges = newEdges;
+        edges = regroup(newEdges);
         // 버블 16개까지는 화면 크기, 그 이상은 면적이 버블 수에 비례하도록 월드를 넓힌다
         worldScale = Math.max(1f, Math.min(3f, (float) Math.sqrt(specs.size() / 16f)));
         updateWorldSize();
+    }
+
+    /**
+     * 그룹(덩어리) 나누기. 데이터가 바뀔 때 한 번만 계산하므로 끌고 다녀도 그룹·색이 바뀌지 않는다.
+     *
+     * 예전에는 화면에서 '가까이 있는' 연결끼리 그룹을 묶어서, 버블을 다른 그룹 옆으로 끌면
+     * 숨어 있던 약한 연결이 보이며 두 그룹이 한 덩어리로 섞이고 배경색도 바뀌었다.
+     * 또 A-B, B-C, C-D 처럼 약한 연결이 사슬로 이어져 주제가 다른 기사까지 한 그룹이 됐다.
+     *
+     * 이제는 강한 연결부터 차례로 묶되,
+     * - 혼자인 버블은 아무 그룹에나 붙을 수 있고
+     * - 이미 2개 이상인 그룹끼리는 강한 연결(세기 3 이상, 직접 묶은 것 포함)이 있을 때만 합치고
+     * - 한 그룹은 최대 {@link #MAX_GROUP} 개 (직접 묶은 것은 예외)
+     * 그룹 사이를 잇던 약한 연결은 지도에서 뺀다 (그리지도, 당기지도 않음).
+     */
+    private List<MapEdge> regroup(List<MapEdge> all) {
+        Map<String, String> parent = new HashMap<>();
+        Map<String, Integer> size = new HashMap<>();
+        for (Body b : list) size.put(b.id(), 1);
+        List<MapEdge> sorted = new ArrayList<>(all);
+        sorted.sort((x, y) -> Integer.compare(y.strength(), x.strength()));
+        List<MapEdge> kept = new ArrayList<>();
+        for (MapEdge e : sorted) {
+            if (!bodies.containsKey(e.a()) || !bodies.containsKey(e.b())) continue;
+            String ra = find(parent, e.a());
+            String rb = find(parent, e.b());
+            if (ra.equals(rb)) {
+                kept.add(e);
+                continue;
+            }
+            int sa = size.getOrDefault(ra, 1);
+            int sb = size.getOrDefault(rb, 1);
+            boolean user = e.strength() >= USER_LINK_STRENGTH;
+            boolean canJoin = user
+                    || ((sa == 1 || sb == 1 || e.strength() >= 3) && sa + sb <= MAX_GROUP);
+            if (!canJoin) continue; // 그룹 사이의 약한 연결은 버린다
+            parent.put(ra, rb);
+            size.put(rb, sa + sb);
+            kept.add(e);
+        }
+        for (Body b : list) b.links.clear();
+        for (MapEdge e : kept) {
+            bodies.get(e.a()).links.put(e.b(), e.strength());
+            bodies.get(e.b()).links.put(e.a(), e.strength());
+        }
+        // 그룹 배경색 = 그룹 안에서 가장 많은 분야 색 (진한 버블 3표, 흐린 버블 1표. 같으면 먼저 나온 것)
+        Map<String, Map<Integer, Integer>> votes = new HashMap<>();
+        for (Body b : list) {
+            b.group = find(parent, b.id());
+            b.groupSize = size.getOrDefault(b.group, 1);
+            Map<Integer, Integer> v = votes.get(b.group);
+            if (v == null) {
+                v = new java.util.LinkedHashMap<>();
+                votes.put(b.group, v);
+            }
+            v.merge(b.spec.color(), b.spec.faded() ? 1 : 3, Integer::sum);
+        }
+        for (Body b : list) {
+            int best = b.spec.color();
+            int bestVotes = -1;
+            for (Map.Entry<Integer, Integer> c : votes.get(b.group).entrySet()) {
+                if (c.getValue() > bestVotes) {
+                    bestVotes = c.getValue();
+                    best = c.getKey();
+                }
+            }
+            b.groupColor = best;
+        }
+        return kept;
     }
 
     @Override
@@ -415,11 +489,13 @@ public class GooMapView extends View {
                 float uy = dy / d;
                 Integer link = a.links.get(b.id());
                 int s = link == null ? 0 : link;
+                boolean sameGroup = a.group.equals(b.group);
 
-                // 관련 없는 기사끼리는 강하게 밀어내 화면 전체로 퍼지게, 관련 기사끼리는 약하게
-                float f = -(s > 0 ? REPULSION_LINKED : REPULSION) / Math.max(d2, 900f);
-                float minD = a.r + b.r + (s > 0 ? 2f : 18f);
-                if (d < minD) f -= (minD - d) * 90f;
+                // 같은 그룹은 약하게, 다른 그룹(혼자인 버블 포함)은 강하게 밀어내 그룹 사이를 넓게 벌린다
+                float repulsion = s > 0 ? REPULSION_LINKED : sameGroup ? REPULSION : REPULSION_OTHER_GROUP;
+                float f = -repulsion / Math.max(d2, 900f);
+                float minD = a.r + b.r + (s > 0 ? 2f : sameGroup ? 14f : GROUP_GAP);
+                if (d < minD) f -= (minD - d) * (sameGroup ? 90f : 140f);
                 if (s > 0) {
                     // 관련 기사끼리는 거의 맞닿게(원 두 개 크기의 1.05~1.15배) 붙여 한 덩어리처럼 보이게 한다
                     float rest = (a.r + b.r) * (1.18f - 0.03f * s);
@@ -518,6 +594,13 @@ public class GooMapView extends View {
                 moving.links.remove(partner.id());
                 partner.links.remove(moving.id());
                 nodeDetachListener.onNodeDetach(moving.id(), partner.id());
+                List<MapEdge> left = new ArrayList<>();
+                for (MapEdge edge : edges) {
+                    boolean thisPair = (edge.a().equals(moving.id()) && edge.b().equals(partner.id()))
+                            || (edge.b().equals(moving.id()) && edge.a().equals(partner.id()));
+                    if (!thisPair) left.add(edge);
+                }
+                edges = regroup(left);
             }
         }
     }
@@ -936,71 +1019,44 @@ public class GooMapView extends View {
     }
 
     /**
-     * 연결이 이어져 있는 버블끼리(연결 요소) 뒤에 반투명한 덩어리 하나를 깐다.
-     * 한 레이어에 불투명하게 그린 뒤 레이어 전체를 한 번에 반투명하게 합치므로, 겹친 곳이 진해지지 않고
-     * 원 여러 개 + 굵은 선 여러 개가 하나의 매끈한 덩어리로 보인다.
-     * 색은 덩어리 안에서 가장 많은 분야 색.
+     * 그룹(2개 이상) 뒤에 반투명한 덩어리 하나를 깐다.
+     * 그룹과 색은 데이터가 바뀔 때 {@link #regroup} 에서 정해 두므로, 끌고 다녀도 다른 그룹과 섞이지 않는다.
+     * 한 레이어에 불투명하게 그린 뒤 레이어 전체를 한 번에 반투명하게 합쳐, 겹친 곳이 진해지지 않는다.
+     * (같은 그룹 안 연결은 다리가 보이는 거리 안에 있을 때만 굵은 선으로 잇는다)
      */
     private void drawGroupHalos(Canvas canvas, float t) {
-        Map<String, String> parent = new HashMap<>();
-        List<Body[]> pairs = new ArrayList<>();
+        boolean any = false;
+        for (Body b : list) {
+            if (b.groupSize >= 2 && b.placed) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return;
+        int save = canvas.saveLayerAlpha(null, GROUP_HALO_ALPHA);
+        haloPaint.setShader(null);
+        haloPaint.setStyle(Paint.Style.FILL);
+        for (Body m : list) {
+            if (m.groupSize < 2 || !m.placed) continue;
+            float r = m.drawRadius(t);
+            if (r < 1f) continue;
+            haloPaint.setColor(m.groupColor);
+            canvas.drawCircle(m.x * k, m.y * k, r * k * 1.3f, haloPaint);
+        }
+        haloPaint.setStyle(Paint.Style.STROKE);
+        haloPaint.setStrokeCap(Paint.Cap.ROUND);
         for (MapEdge e : edges) {
             Body a = bodies.get(e.a());
             Body b = bodies.get(e.b());
-            if (a == null || b == null || !a.placed || !b.placed || !a.links.containsKey(b.id())) continue;
+            if (a == null || b == null || !a.placed || !b.placed || !a.group.equals(b.group)) continue;
             float ra = a.drawRadius(t);
             float rb = b.drawRadius(t);
             if (ra < 1f || rb < 1f) continue;
             float d = (float) Math.hypot(b.x - a.x, b.y - a.y);
             if (d >= (ra + rb) * BRIDGE_REACH) continue;
-            pairs.add(new Body[]{a, b});
-            String rootA = find(parent, a.id());
-            String rootB = find(parent, b.id());
-            if (!rootA.equals(rootB)) parent.put(rootA, rootB);
-        }
-        if (pairs.isEmpty()) return;
-
-        // 덩어리마다 색 투표 (진한 버블은 3표, 흐린 버블은 1표)
-        Set<Body> members = new HashSet<>();
-        for (Body[] p : pairs) {
-            members.add(p[0]);
-            members.add(p[1]);
-        }
-        Map<String, Map<Integer, Integer>> votes = new HashMap<>();
-        for (Body m : members) {
-            Map<Integer, Integer> v = votes.get(find(parent, m.id()));
-            if (v == null) {
-                v = new HashMap<>();
-                votes.put(find(parent, m.id()), v);
-            }
-            v.merge(m.spec.color(), m.spec.faded() ? 1 : 3, Integer::sum);
-        }
-        Map<String, Integer> groupColor = new HashMap<>();
-        for (Map.Entry<String, Map<Integer, Integer>> e : votes.entrySet()) {
-            int best = 0;
-            int bestVotes = -1;
-            for (Map.Entry<Integer, Integer> c : e.getValue().entrySet()) {
-                if (c.getValue() > bestVotes) {
-                    bestVotes = c.getValue();
-                    best = c.getKey();
-                }
-            }
-            groupColor.put(e.getKey(), best);
-        }
-
-        int save = canvas.saveLayerAlpha(null, GROUP_HALO_ALPHA);
-        haloPaint.setShader(null);
-        haloPaint.setStyle(Paint.Style.FILL);
-        for (Body m : members) {
-            haloPaint.setColor(groupColor.get(find(parent, m.id())));
-            canvas.drawCircle(m.x * k, m.y * k, m.drawRadius(t) * k * 1.3f, haloPaint);
-        }
-        haloPaint.setStyle(Paint.Style.STROKE);
-        haloPaint.setStrokeCap(Paint.Cap.ROUND);
-        for (Body[] p : pairs) {
-            haloPaint.setColor(groupColor.get(find(parent, p[0].id())));
-            haloPaint.setStrokeWidth(Math.min(p[0].drawRadius(t), p[1].drawRadius(t)) * k * 1.7f);
-            canvas.drawLine(p[0].x * k, p[0].y * k, p[1].x * k, p[1].y * k, haloPaint);
+            haloPaint.setColor(a.groupColor);
+            haloPaint.setStrokeWidth(Math.min(ra, rb) * k * 1.7f);
+            canvas.drawLine(a.x * k, a.y * k, b.x * k, b.y * k, haloPaint);
         }
         canvas.restoreToCount(save);
     }
