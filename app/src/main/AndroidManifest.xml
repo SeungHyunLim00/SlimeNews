@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 앱을 닫아 둬도 시스템이 현관 비콘을 감지해 알려 주려면 (상주 알림 없이) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- 앱을 닫아도 비콘을 계속 찾는 포그라운드 서비스 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
@@ -80,7 +82,12 @@
             android:label="상황 설정"
             android:theme="@style/Theme.MyApplication" />
 
-        <!-- 비콘 찾기 (포그라운드 서비스) -->
+        <!-- 시스템 비콘 감지 결과 받기 (현관 비콘 보임/안 보임) -->
+        <receiver
+            android:name=".context.BeaconReceiver"
+            android:exported="false" />
+
+        <!-- 비콘 찾기 (시스템 감지를 못 쓰는 휴대폰용 포그라운드 서비스) -->
         <service
             android:name=".context.BeaconService"
             android:exported="false"

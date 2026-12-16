@@ -43,7 +43,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- 지금 상황 (출근길 세션 등). 누르면 상황 설정(비콘·NFC) 화면 -->
+    <!-- 지금 세션 (휴식 중이면 '다시 업무로') -->
     <TextView
         android:id="@+id/feed_context"
         android:layout_width="wrap_content"
@@ -54,12 +54,14 @@
         android:textAppearance="?attr/textAppearanceLabelLarge"
         android:textColor="?attr/colorPrimary" />
 
-    <!-- 업무 중 소식 (점심 세션·퇴근 준비·퇴근길 세션에서만) -->
+    <!-- 모은 소식 (밤새 소식 / 일하는 동안 소식): 누르면 버블 팝업 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/feed_digest"
         style="@style/Widget.Material3.CardView.Filled"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_marginTop="12dp"
         android:visibility="gone"
         app:cardBackgroundColor="?attr/colorSecondaryContainer">

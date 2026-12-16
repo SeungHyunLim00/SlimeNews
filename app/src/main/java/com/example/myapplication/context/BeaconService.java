@@ -38,7 +38,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 등록한 비콘(MAC)을 계속 찾는 포그라운드 서비스 (앱을 닫아도 동작, 알림 영역에 '감지 중' 표시).
+ * 등록한 비콘(MAC)을 계속 찾는 포그라운드 서비스. 시스템 감지({@link BeaconWatcher})를 못 쓰는 휴대폰에서만 쓴다
+ * (안드로이드 규칙상 알림 영역에 작은 표시가 생긴다: 최소 등급·무음).
  *
  * - 들어섬: 신호 세기(RSSI, 최근 값 평균)가 기준(기본 -75dBm)보다 강해지면
  * - 벗어남: 기준보다 5dBm 이상 약해지거나, N초(기본 20초) 동안 한 번도 안 잡히면
@@ -123,13 +124,14 @@ public class BeaconService extends Service {
 
     private void startForegroundNotice() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "비콘 감지", NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "현관 비콘 (상주 방식)", NotificationManager.IMPORTANCE_MIN));
         PendingIntent pi = PendingIntent.getActivity(this, 1, new Intent(this, ContextActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_bubbles)
-                .setContentTitle("SlimeNews 상황 감지 중")
-                .setContentText("등록한 비콘 근처에 가면 뉴스 세션을 열어요")
+                .setContentTitle("현관 비콘 확인 중")
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .setSilent(true)
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .build();

@@ -17,6 +17,9 @@ public interface Navigator {
     /** 홈의 '리스트' 탭으로 */
     void showFeedTab();
 
+    /** 모은 소식(밤새 소식 / 일하는 동안 소식) 버블 팝업 띄우기 */
+    void showDigest();
+
     /** 버블(기사 하나) 삭제 확인 창을 띄우고, 확인하면 지운다 */
     void confirmRemoveBubble(String articleId);
 }

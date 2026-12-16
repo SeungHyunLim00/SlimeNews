@@ -63,6 +63,9 @@ dependencies {
     // 한국어 형태소 분석 (키워드 후보 = 명사)
     implementation(libs.komoran)
 
+    // 백그라운드 작업 (세션이 열릴 때 뉴스 받기, 15분마다 속보 확인)
+    implementation(libs.androidx.work.runtime)
+
     // RSS / HTML 파싱
     implementation(libs.jsoup)
 

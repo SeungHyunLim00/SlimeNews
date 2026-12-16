@@ -23,10 +23,12 @@ import com.example.myapplication.data.Category;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
 import com.example.myapplication.data.remote.NewsFeeds;
-import com.example.myapplication.context.ContextActivity;
+import com.example.myapplication.context.ContextEngine;
+import com.example.myapplication.context.DigestBuilder;
+import com.example.myapplication.context.Story;
+import com.example.myapplication.ui.digest.DigestDialog;
 import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
-import com.example.myapplication.context.WorkDigest;
 import android.widget.LinearLayout;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.RecommendationViews;
@@ -92,7 +94,6 @@ public class FeedTab {
         digestCard = header.findViewById(R.id.feed_digest);
         digestList = header.findViewById(R.id.feed_digest_list);
         contextStore = new ContextStore(context);
-        contextText.setOnClickListener(v -> ContextActivity.open(v.getContext()));
         this.navigator = navigator;
         header.findViewById(R.id.feed_error_retry).setOnClickListener(v -> vm.refresh(true));
 
@@ -141,37 +142,52 @@ public class FeedTab {
         articleAdapter.submitList(items);
     }
 
-    /** 지금 상황 한 줄 + 업무 중 소식 카드 */
+    /**
+     * 지금 세션 한 줄 (휴식 중이면 '다시 업무로' 버튼) + 모은 소식 카드 (팝업을 닫았어도 다시 열 수 있게).
+     */
     private void renderContext() {
         ContextMode mode = contextStore.mode();
-        contextText.setText("지금: " + mode.label + "  ·  상황 설정");
+        if (mode == ContextMode.BREAK) {
+            contextText.setText("휴식 시간  ·  다시 업무로");
+            contextText.setOnClickListener(v -> ContextEngine.backToWork(v.getContext()));
+        } else {
+            contextText.setText("지금: " + mode.label);
+            contextText.setOnClickListener(null);
+            contextText.setClickable(false);
+        }
 
-        List<Article> digest = WorkDigest.forNow(vm, contextStore);
-        StringBuilder key = new StringBuilder(mode.name());
-        for (Article a : digest) key.append('|').append(a.id());
-        if (key.toString().equals(digestKey)) return;
-        digestKey = key.toString();
-
+        List<Story> stories = contextStore.digest();
+        boolean show = mode.digest && !stories.isEmpty() && DigestDialog.hasUnread(vm, contextStore);
+        String key = show ? contextStore.sessionKey() + stories.size() : "";
+        if (key.equals(digestKey)) return;
+        digestKey = key;
         digestList.removeAllViews();
-        digestCard.setVisibility(digest.isEmpty() ? View.GONE : View.VISIBLE);
-        if (digest.isEmpty()) return;
+        digestCard.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
         Context c = digestList.getContext();
         TextView title = new TextView(c);
         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        title.setText(mode == ContextMode.LUNCH ? "오전 업무 중 소식 " + digest.size() + "건"
-                : "업무 중 소식 " + digest.size() + "건");
+        title.setText(mode.digestTitle() + " " + DigestBuilder.articleCount(stories) + "건");
         digestList.addView(title);
-        for (Article a : digest) {
-            TextView row = new TextView(c);
-            row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-            row.setText(a.title());
-            row.setMaxLines(2);
-            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.setPadding(0, Ui.dp(c, 8), 0, 0);
-            row.setOnClickListener(v -> navigator.openArticle(a.id()));
-            digestList.addView(row);
+        StringBuilder words = new StringBuilder();
+        for (Story s : stories) {
+            if (words.length() > 0) words.append("  ");
+            words.append(s.label());
         }
+        TextView sub = new TextView(c);
+        sub.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        sub.setText(words);
+        sub.setMaxLines(2);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, Ui.dp(c, 4), 0, 0);
+        digestList.addView(sub);
+        TextView go = new TextView(c);
+        go.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+        go.setText("버블 터뜨리러 가기");
+        go.setPadding(0, Ui.dp(c, 8), 0, 0);
+        digestList.addView(go);
+        digestCard.setOnClickListener(v -> navigator.showDigest());
     }
 
     /** 맨 위 '나를 위한 추천' 3개. 추천이 바뀔 때만 다시 만든다 (가로 스크롤 위치 유지) */

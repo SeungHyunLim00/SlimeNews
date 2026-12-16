@@ -24,7 +24,12 @@ import com.example.myapplication.context.ContextMode;
 import com.example.myapplication.context.ContextStore;
 import com.example.myapplication.context.NfcTags;
 import com.example.myapplication.context.TagRole;
-import com.example.myapplication.context.WorkDigest;
+import com.example.myapplication.context.BeaconWatcher;
+import com.example.myapplication.context.BreakingWorker;
+import com.example.myapplication.context.SessionWorker;
+import com.example.myapplication.data.remote.NewsFeeds;
+import com.example.myapplication.ui.digest.DigestDialog;
+import com.example.myapplication.ui.home.SettingsTab;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.NewsViewModel;
 import com.example.myapplication.data.RefreshState;
@@ -61,6 +66,17 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     private View lockView;
     @Nullable
     private android.nfc.NfcAdapter nfc;
+    private SettingsTab settingsTab;
+    /** 알림을 눌러 열린 속보 기사 (기사 목록이 준비되면 연다) */
+    @Nullable
+    private String pendingArticleId;
+    /** 모은 소식 팝업에서 기사를 열었으면, 기사를 닫고 돌아왔을 때 팝업을 다시 띄운다 */
+    private boolean reopenDigest = false;
+    /** 팝업을 띄워 달라는 요청 (세션 알림을 눌렀을 때) */
+    private boolean digestRequested = false;
+    private boolean digestShowing = false;
+    /** 이 세션의 모은 소식을 만들어 달라고 이미 요청했는지 */
+    private String digestRequestedFor = "";
 
     private static final String KEY_TAB = "tab";
     private static final String KEY_SCRAP = "scrap";
@@ -144,6 +160,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         homeContent.addView(mapTab.getRoot());
         homeContent.addView(feedTab.getRoot());
         homeContent.addView(archiveTab.getRoot());
+        settingsTab = new SettingsTab(homeContent);
+        homeContent.addView(settingsTab.getRoot());
         homeContent.addView(emptyView);
 
         if (savedInstanceState != null) {
@@ -169,8 +187,9 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         contextStore = new ContextStore(this);
         nfc = android.nfc.NfcAdapter.getDefaultAdapter(this);
         ContextStore.changes().observe(this, version -> render());
-        // 비콘 찾기를 켜 둔 채 휴대폰을 다시 켰거나 앱이 정리됐으면 다시 시작
-        if (contextStore.isMonitoring()) com.example.myapplication.context.BeaconService.start(this);
+        // 비콘 감지를 켜 둔 채 휴대폰을 다시 켰거나 앱이 정리됐으면 다시 등록
+        BeaconWatcher.resumeIfNeeded(this);
+        BreakingWorker.schedule(this);
 
         if (savedInstanceState == null) {
             handleShareIntent(getIntent());
@@ -195,9 +214,15 @@ public class MainActivity extends AppCompatActivity implements Navigator {
             ContextEngine.onTag(this, role);
             Toast.makeText(this, role.label + " → " + contextStore.mode().label, Toast.LENGTH_SHORT).show();
         }
-        if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_FEED, false)) {
-            intent.removeExtra(ContextEngine.EXTRA_OPEN_FEED);
+        if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_DIGEST, false)) {
+            intent.removeExtra(ContextEngine.EXTRA_OPEN_DIGEST);
             bottomNav.setSelectedItemId(R.id.tab_feed);
+            digestRequested = true;
+        }
+        String article = intent.getStringExtra(ContextEngine.EXTRA_ARTICLE);
+        if (article != null) {
+            intent.removeExtra(ContextEngine.EXTRA_ARTICLE);
+            pendingArticleId = article;
         }
     }
 
@@ -224,32 +249,84 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     }
 
     /**
-     * 근무 모드: 뉴스 화면 위에 잠금 화면을 덮는다 ('그래도 열기'를 누르면 이번 근무 동안은 열어 둔다).
-     * 퇴근 태그를 찍은 순간(퇴근 준비)에는 업무 중 소식을 골라 저장해 둔다 (퇴근길 브리핑).
+     * 세션에 맞춰 화면 바꾸기.
+     * - 업무중: 뉴스 위에 잠금 화면 ("지금까지 N건 모였어요" + '휴식 시간' 버튼)
+     * - 출근길·휴식·퇴근길: 모은 소식 버블 팝업을 한 번 띄운다 (✕ 로 닫으면 이번 세션엔 다시 안 띄움)
      */
     private void renderContext() {
         if (contextStore == null) return;
         ContextMode mode = contextStore.mode();
-        if (mode == ContextMode.LEAVING && contextStore.digestIds().isEmpty() && vm.isDatabaseLoaded()) {
-            List<String> ids = new ArrayList<>();
-            for (Article a : WorkDigest.build(vm, contextStore.workStart(), contextStore.workEnd())) ids.add(a.id());
-            if (!ids.isEmpty()) {
-                contextStore.saveDigest(ids);
-                contextStore.log("퇴근길 브리핑 저장: 업무 중 소식 " + ids.size() + "건");
-            }
-        }
 
-        boolean locked = !mode.newsOpen && !contextStore.isUnlockedOnce();
+        boolean locked = !mode.newsOpen;
         ViewGroup root = findViewById(R.id.root);
         if (locked && lockView == null) {
             lockView = LayoutInflater.from(this).inflate(R.layout.view_work_lock, root, false);
-            lockView.findViewById(R.id.lock_open).setOnClickListener(v -> contextStore.unlockOnce());
-            lockView.findViewById(R.id.lock_settings).setOnClickListener(v -> ContextActivity.open(this));
+            lockView.findViewById(R.id.lock_break).setOnClickListener(v -> ContextEngine.takeBreak(this));
             root.addView(lockView);
         } else if (!locked && lockView != null) {
             root.removeView(lockView);
             lockView = null;
         }
+        if (lockView != null) {
+            int gathered = 0;
+            for (Article a : vm.getArticles()) {
+                if (a.publishedAt() >= contextStore.workStart() && NewsFeeds.isFeedSource(a.source())) gathered++;
+            }
+            ((TextView) lockView.findViewById(R.id.lock_count)).setText(gathered > 0
+                    ? "지금까지 " + gathered + "건 모였어요" : "지금은 조용하네요");
+        }
+
+        // 속보 알림을 눌러 열린 기사
+        if (pendingArticleId != null && vm.article(pendingArticleId) != null && !locked) {
+            String id = pendingArticleId;
+            pendingArticleId = null;
+            openArticle(id);
+            return;
+        }
+
+        if (!mode.digest || !vm.isDatabaseLoaded()) return;
+        // 세션이 열렸는데 모은 소식이 아직 없으면 (예: 예전 버전에서 넘어옴) 만들어 달라고 한 번 요청
+        if (!contextStore.hasDigestForSession() && !digestRequestedFor.equals(contextStore.sessionKey())) {
+            digestRequestedFor = contextStore.sessionKey();
+            SessionWorker.enqueueNow(this);
+            return;
+        }
+        if (digestShowing || readerScreen != null || scrapScreen != null) return;
+        DigestDialog.finishIfDone(this, vm, contextStore);
+        boolean auto = !contextStore.wasDigestAutoShown();
+        if (reopenDigest || digestRequested || auto) {
+            reopenDigest = false;
+            digestRequested = false;
+            if (DigestDialog.showIfNeeded(this, vm, contextStore, articleId -> {
+                digestShowing = false;
+                reopenDigest = true;
+                openArticle(articleId);
+            })) {
+                contextStore.markDigestAutoShown();
+                digestShowing = true;
+                // 팝업이 닫히면(✕·뒤로) 다시 그릴 수 있게
+                root.postDelayed(this::watchDigestClosed, 500);
+            }
+        }
+    }
+
+    /** 팝업이 사용자에 의해 닫혔는지 가볍게 확인 (닫히면 모은 소식 카드 갱신) */
+    private void watchDigestClosed() {
+        if (!digestShowing) return;
+        if (contextStore.isDigestDismissed() || !DigestDialog.hasUnread(vm, contextStore)) {
+            digestShowing = false;
+            render();
+            return;
+        }
+        findViewById(R.id.root).postDelayed(this::watchDigestClosed, 500);
+    }
+
+    /** 리스트 탭의 '모은 소식' 카드를 눌렀을 때 */
+    @Override
+    public void showDigest() {
+        if (digestShowing) return;
+        digestRequested = true;
+        render();
     }
 
     /**
@@ -326,11 +403,12 @@ public class MainActivity extends AppCompatActivity implements Navigator {
 
     private void renderHome() {
         boolean noArticles = vm.getArticles().isEmpty();
-        boolean showEmpty = tab != R.id.tab_archive && noArticles;
+        boolean showEmpty = tab != R.id.tab_archive && tab != R.id.tab_settings && noArticles;
         emptyView.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
         mapTab.getRoot().setVisibility(!showEmpty && tab == R.id.tab_map ? View.VISIBLE : View.GONE);
         feedTab.getRoot().setVisibility(!showEmpty && tab == R.id.tab_feed ? View.VISIBLE : View.GONE);
         archiveTab.getRoot().setVisibility(tab == R.id.tab_archive ? View.VISIBLE : View.GONE);
+        settingsTab.getRoot().setVisibility(tab == R.id.tab_settings ? View.VISIBLE : View.GONE);
 
         // 리스트 탭을 보면 '새 기사' 표시를 지운다
         if (tab == R.id.tab_feed && vm.getUnseenNewCount() > 0) vm.clearUnseen();
@@ -347,6 +425,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         else if (tab == R.id.tab_map) mapTab.render();
         else if (tab == R.id.tab_feed) feedTab.render();
         if (tab == R.id.tab_archive) archiveTab.render();
+        if (tab == R.id.tab_settings) settingsTab.render();
     }
 
     /** 첫 실행(기사 0개): 불러오는 중 / 실패 시 다시 시도 + 오프라인 데모 */

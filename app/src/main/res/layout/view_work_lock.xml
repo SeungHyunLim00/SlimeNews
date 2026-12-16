@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 근무 모드 잠금 화면: 책상 태그를 찍으면 뉴스를 잠그고 알림도 보내지 않는다 -->
+<!-- 업무중 잠금 화면: 책상 태그를 찍으면 뉴스를 잠그고 알림도 보내지 않는다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -12,41 +12,35 @@
     android:padding="32dp">
 
     <ImageView
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_bubbles"
-        app:tint="?attr/colorOutline" />
+        app:tint="?attr/colorPrimary" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="근무 모드"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall"
+        android:layout_marginTop="20dp"
+        android:gravity="center"
+        android:text="열심히 일하시는 동안\n저희도 열심히 뉴스를 모아 둘게요"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/lock_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:gravity="center"
-        android:text="일하는 동안 뉴스는 잠가 둘게요.\n퇴근 태그를 찍으면 그동안의 소식을 모아 둘게요."
-        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
     <Button
-        android:id="@+id/lock_open"
+        android:id="@+id/lock_break"
         style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="그래도 열기" />
-
-    <Button
-        android:id="@+id/lock_settings"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="상황 설정" />
+        android:layout_marginTop="28dp"
+        android:text="휴식 시간" />
 </LinearLayout>

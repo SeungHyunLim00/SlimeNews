@@ -1,0 +1,280 @@
+package com.example.myapplication.ui.digest;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.example.myapplication.R;
+import com.example.myapplication.context.ContextMode;
+import com.example.myapplication.context.ContextStore;
+import com.example.myapplication.context.Story;
+import com.example.myapplication.data.Article;
+import com.example.myapplication.data.NewsViewModel;
+import com.example.myapplication.ui.common.Ui;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * '모은 소식' 팝업 (밤새 소식 / 일하는 동안 소식): 게임처럼 크게 띄우는 슬라임 버블.
+ * 버블을 누르면 그 사건의 기사 1~3개가 아래에 나오고, 기사를 읽을 때마다 버블이 터진다.
+ * ✕ 로 언제든 닫을 수 있다 (닫아도 기사는 최신 뉴스에 그대로 있다).
+ */
+public final class DigestDialog {
+
+    public interface Host {
+        /** 기사 열기 (팝업은 잠깐 닫고, 기사를 다 보면 다시 띄운다) */
+        void openFromDigest(String articleId);
+    }
+
+    /** 닫을 때 한마디 (AI 같지 않게) */
+    public static final String CLOSE_NOTE = "괜찮아요, 못 본 소식은 최신 뉴스에 그대로 있어요.";
+    private static final String DONE_NOTE = "오늘 모아 둔 소식은 여기까지예요. 새 소식은 최신 뉴스에서 이어서 볼 수 있어요.";
+
+    private final Context context;
+    private final NewsViewModel vm;
+    private final ContextStore store;
+    private final Host host;
+    private final Dialog dialog;
+    private final List<Story> stories;
+    private final DigestBubbleView bubbles;
+    private final LinearLayout panel;
+    private final TextView progressText;
+    private final LinearProgressIndicator progress;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean closingForArticle = false;
+
+    private DigestDialog(Context context, NewsViewModel vm, ContextStore store, Host host) {
+        this.context = context;
+        this.vm = vm;
+        this.store = store;
+        this.host = host;
+        this.stories = store.digest();
+        ContextMode mode = store.mode();
+
+        dialog = new Dialog(context);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(context, 20);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(Ui.rounded(Ui.themeColor(context, com.google.android.material.R.attr.colorSurface),
+                Ui.dp(context, 28)));
+
+        // 머리말: 제목 + ✕
+        LinearLayout header = new LinearLayout(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles = new LinearLayout(context);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(context);
+        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        title.setText(mode.digestTitle());
+        titles.addView(title);
+        TextView sub = new TextView(context);
+        sub.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        sub.setTextColor(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        sub.setText("버블을 눌러서 하나씩 터뜨려 보세요");
+        titles.addView(sub);
+        header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView close = new ImageView(context);
+        close.setImageResource(R.drawable.ic_close);
+        close.setColorFilter(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface));
+        close.setContentDescription("닫기");
+        int cp = Ui.dp(context, 8);
+        close.setPadding(cp, cp, cp, cp);
+        close.setOnClickListener(v -> closeByUser());
+        header.addView(close, new LinearLayout.LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)));
+        card.addView(header);
+
+        // 진행: 3 / 8
+        progressText = new TextView(context);
+        progressText.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = Ui.dp(context, 12);
+        card.addView(progressText, plp);
+        progress = new LinearProgressIndicator(context);
+        progress.setMax(Math.max(1, totalCount()));
+        card.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // 버블
+        bubbles = new DigestBubbleView(context);
+        Set<String> read = readIds();
+        for (Story s : stories) {
+            int remaining = 0;
+            for (String id : s.articleIds()) if (!read.contains(id)) remaining++;
+            bubbles.addBubble(s.label(), remaining, s.breaking());
+        }
+        bubbles.setOnBubbleTapListener(this::showStory);
+        card.addView(bubbles, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 고른 버블의 기사들
+        panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        card.addView(panel);
+
+        TextView note = new TextView(context);
+        note.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        note.setTextColor(Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        note.setGravity(Gravity.CENTER);
+        note.setText("닫아도 돼요. 기사는 최신 뉴스에 그대로 있어요.");
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = Ui.dp(context, 10);
+        card.addView(note, nlp);
+
+        FrameLayout frame = new FrameLayout(context);
+        int margin = Ui.dp(context, 14);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT);
+        clp.setMargins(margin, Ui.dp(context, 48), margin, Ui.dp(context, 32));
+        frame.addView(card, clp);
+        dialog.setContentView(frame);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnCancelListener(d -> closeByUser()); // 뒤로 가기 = ✕
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            window.setBackgroundDrawable(new ColorDrawable(0x99000000));
+        }
+        updateProgress();
+    }
+
+    /** 지금 세션에 띄울 소식이 남아 있으면 팝업을 띄운다. 띄웠으면 true */
+    public static boolean showIfNeeded(Context context, NewsViewModel vm, ContextStore store, Host host) {
+        if (!hasUnread(vm, store)) return false;
+        DigestDialog d = new DigestDialog(context, vm, store, host);
+        d.dialog.show();
+        // 다른 곳(리스트 등)에서 이미 다 읽은 버블은 열자마자 터뜨린다
+        d.handler.postDelayed(d::popAlreadyRead, 350);
+        return true;
+    }
+
+    /** 이번 세션에 아직 안 본 모은 소식이 있는지 (✕ 로 닫았으면 false) */
+    public static boolean hasUnread(NewsViewModel vm, ContextStore store) {
+        if (!store.mode().digest || store.isDigestDismissed()) return false;
+        List<Story> stories = store.digest();
+        if (stories.isEmpty()) return false;
+        Set<String> read = readIds(vm, store);
+        for (Story s : stories) for (String id : s.articleIds()) if (!read.contains(id)) return true;
+        return false;
+    }
+
+    /** 팝업에서 읽은 기사 + 이번 세션에 리스트 등에서 읽은 기사 */
+    static Set<String> readIds(NewsViewModel vm, ContextStore store) {
+        Set<String> read = store.digestRead();
+        long since = store.modeSince();
+        for (Story s : store.digest()) {
+            for (String id : s.articleIds()) {
+                Article a = vm.article(id);
+                if (a == null || (a.isRead() && a.readAt() >= since)) read.add(id); // 지워진 기사도 읽은 것으로
+            }
+        }
+        return read;
+    }
+
+    private Set<String> readIds() {
+        return readIds(vm, store);
+    }
+
+    private int totalCount() {
+        int n = 0;
+        for (Story s : stories) n += s.articleIds().size();
+        return n;
+    }
+
+    private void updateProgress() {
+        int read = 0;
+        Set<String> ids = readIds();
+        for (Story s : stories) for (String id : s.articleIds()) if (ids.contains(id)) read++;
+        progressText.setText(read + " / " + totalCount() + " 읽음");
+        progress.setProgressCompat(read, true);
+    }
+
+    private void popAlreadyRead() {
+        Set<String> read = readIds();
+        for (int i = 0; i < stories.size(); i++) {
+            boolean all = true;
+            for (String id : stories.get(i).articleIds()) if (!read.contains(id)) all = false;
+            if (all) bubbles.popNow(i);
+        }
+    }
+
+    /** 버블을 누르면 그 사건의 기사들을 아래에 보여 준다 */
+    private void showStory(int index) {
+        Story story = stories.get(index);
+        panel.removeAllViews();
+        TextView head = new TextView(context);
+        head.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
+        head.setTypeface(head.getTypeface(), Typeface.BOLD);
+        head.setText(story.label() + (story.sources() > 1 ? "  ·  " + story.sources() + "개 언론사" : "")
+                + (story.breaking() ? "  ·  속보" : ""));
+        panel.addView(head);
+        Set<String> read = readIds();
+        for (String id : story.articleIds()) {
+            Article a = vm.article(id);
+            if (a == null) continue;
+            boolean done = read.contains(id);
+            TextView row = new TextView(context);
+            row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            row.setText(a.title() + "  ·  " + a.source());
+            row.setMaxLines(2);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            int p = Ui.dp(context, 8);
+            row.setPadding(0, p, 0, p);
+            if (done) {
+                row.setAlpha(0.45f);
+                row.setPaintFlags(row.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            } else {
+                row.setBackgroundResource(android.R.drawable.list_selector_background);
+                row.setOnClickListener(v -> readArticle(index, id));
+            }
+            panel.addView(row);
+        }
+    }
+
+    /** 기사 하나 읽기: 버블이 터지는(줄어드는) 걸 보여 준 뒤 기사를 연다 */
+    private void readArticle(int storyIndex, String articleId) {
+        store.markDigestRead(articleId);
+        bubbles.readOne(storyIndex);
+        updateProgress();
+        panel.removeAllViews();
+        closingForArticle = true;
+        handler.postDelayed(() -> {
+            dialog.dismiss();
+            host.openFromDigest(articleId);
+        }, bubbles.animationMs() + 80);
+    }
+
+    private void closeByUser() {
+        if (closingForArticle) return;
+        store.dismissDigest();
+        dialog.dismiss();
+        Toast.makeText(context, CLOSE_NOTE, Toast.LENGTH_LONG).show();
+    }
+
+    /** 기사를 보고 돌아왔는데 다 읽었으면: 마지막 버블이 터진 걸 보여 주고 끝 인사 */
+    public static void finishIfDone(Context context, NewsViewModel vm, ContextStore store) {
+        if (!store.mode().digest || store.isDigestDismissed() || store.digest().isEmpty()) return;
+        if (hasUnread(vm, store)) return;
+        store.dismissDigest();
+        Toast.makeText(context, DONE_NOTE, Toast.LENGTH_LONG).show();
+    }
+}

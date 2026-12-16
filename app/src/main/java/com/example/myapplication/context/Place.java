@@ -1,10 +1,11 @@
 package com.example.myapplication.context;
 
-/** 비콘을 붙여 둘 장소 (비콘 하나를 어느 장소로 쓸지 설정 화면에서 고른다) */
+/**
+ * 비콘을 붙여 둘 장소. 지금은 현관 하나만 쓴다 (연결됨 = 집 안, 끊김 = 집 밖).
+ * 저장된 예전 값(회사 출입구·구내식당)은 읽을 때 현관으로 바뀐다.
+ */
 public enum Place {
-    HOME_DOOR("집 현관"),
-    OFFICE_DOOR("회사 출입구"),
-    CAFETERIA("구내식당");
+    HOME_DOOR("집 현관");
 
     public final String label;
 
@@ -13,9 +14,6 @@ public enum Place {
     }
 
     public static Place fromName(String name) {
-        for (Place p : values()) {
-            if (p.name().equals(name)) return p;
-        }
         return HOME_DOOR;
     }
 }

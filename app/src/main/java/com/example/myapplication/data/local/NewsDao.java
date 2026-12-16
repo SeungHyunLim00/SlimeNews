@@ -97,6 +97,10 @@ public abstract class NewsDao {
     @Query("SELECT * FROM highlights ORDER BY createdAt")
     public abstract LiveData<List<HighlightEntity>> observeHighlights();
 
+    /** 하이라이트가 있는 기사 id (내 관심 키워드용) */
+    @Query("SELECT DISTINCT articleId FROM highlights")
+    public abstract List<String> highlightedArticleIds();
+
     @Query("SELECT * FROM highlights WHERE articleId = :articleId")
     public abstract List<HighlightEntity> highlightsOf(String articleId);
 

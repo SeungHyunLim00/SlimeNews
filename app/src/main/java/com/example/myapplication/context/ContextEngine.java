@@ -1,65 +1,38 @@
 package com.example.myapplication.context;
 
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
-
-import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
-
-import com.example.myapplication.MainActivity;
-import com.example.myapplication.R;
 
 /**
- * 비콘·NFC 이벤트 → 상황 모드 바꾸기 (기획안 '핵심 2. 언제'의 하루 흐름).
+ * 비콘·NFC·버튼 이벤트 → 세션 바꾸기.
  *
  * <pre>
- * 집 현관 (B)     벗어나면  → 출근길 세션 열림      (HOME → COMMUTE_IN)
- *                들어서면  → 집 (세션 닫힘)       (근무 중이 아니면 → HOME)
- *                (시연은 이 비콘 하나로: 연결됨 = 집 안, 끊김 = 집 밖)
- * 회사 출입구 (B)  들어서면  → 세션 닫힘            (COMMUTE_IN/HOME → OFFICE)
- *                벗어나면  → 퇴근길 세션 열림      (LEAVING → COMMUTE_OUT)
- * 내 책상 (N)     근무 태그 → 근무 모드·뉴스 잠김·알림 0 (→ WORK)
- * 구내식당 (B)    들어서면  → 점심 세션 열림        (WORK/OFFICE → LUNCH), 나오면 원래 모드로
- * 내 책상 (N)     퇴근 태그 → 퇴근길 브리핑 미리 저장 (WORK/LUNCH/OFFICE → LEAVING)
+ * 현관 비콘   연결됨  → 집            (출근길·퇴근길·집에서. 업무중·휴식 중에는 무시)
+ *            끊김    → 출근길         (집에서만) + 알림 '밤새 소식'
+ * 책상 NFC   첫 태그 → 업무중         (뉴스 잠김, 알림 0)
+ *            한 번 더 (업무중·휴식 기록이 있을 때) → 퇴근길 + 알림 '일하는 동안 소식'
+ * 잠금 화면  '휴식 시간'  → 휴식      / 휴식 화면 '다시 업무로' → 업무중
  * </pre>
  *
- * 회사 출입구 비콘은 아침에 지나 책상으로 갈 때도 '벗어남'이 생기므로,
- * 퇴근 태그를 찍은 뒤(LEAVING)에만 퇴근길 세션을 연다.
+ * 세션이 바뀌면 {@link SessionWorker} 가 뉴스를 새로 받아 '모은 소식'을 고르고 (필요하면) 알림을 보낸다.
  */
 public final class ContextEngine {
     private ContextEngine() {
     }
 
-    private static final String CHANNEL = "session";
-    private static final int NOTIFICATION_ID = 2001;
-    public static final String EXTRA_OPEN_FEED = "open_feed";
+    public static final String EXTRA_OPEN_DIGEST = "open_digest";
+    public static final String EXTRA_ARTICLE = "open_article";
 
-    /** 비콘 이벤트 (entered = true 들어섬, false 벗어남) */
+    /** 비콘 이벤트 (entered = true 연결됨, false 끊김) */
     public static synchronized void onBeacon(Context context, Place place, boolean entered) {
         ContextStore store = new ContextStore(context);
+        store.setBeaconInside(entered);
         ContextMode mode = store.mode();
-        String what = place.label + (entered ? " 들어섬" : " 벗어남");
+        String what = place.label + " 비콘 " + (entered ? "연결됨" : "끊김");
         ContextMode next = null;
-        switch (place) {
-            case HOME_DOOR:
-                // 시연: 현관 비콘과 연결되면 '집 안', 끊기면 '집 밖' → 출근길 세션 (근무 중에는 무시)
-                if (entered && mode != ContextMode.HOME && mode != ContextMode.WORK) next = ContextMode.HOME;
-                else if (!entered && mode == ContextMode.HOME) next = ContextMode.COMMUTE_IN;
-                break;
-            case OFFICE_DOOR:
-                if (entered && (mode == ContextMode.COMMUTE_IN || mode == ContextMode.HOME)) next = ContextMode.OFFICE;
-                else if (!entered && mode == ContextMode.LEAVING) next = ContextMode.COMMUTE_OUT;
-                break;
-            case CAFETERIA:
-                if (entered && (mode == ContextMode.WORK || mode == ContextMode.OFFICE)) next = ContextMode.LUNCH;
-                else if (!entered && mode == ContextMode.LUNCH) next = store.modeBeforeLunch();
-                break;
-        }
+        if (entered && (mode == ContextMode.COMMUTE_IN || mode == ContextMode.COMMUTE_OUT)) next = ContextMode.HOME;
+        else if (!entered && mode == ContextMode.HOME) next = ContextMode.COMMUTE_IN;
         if (next == null) {
-            store.log(what + " (지금 '" + mode.label + "'이라 바뀌지 않음)");
+            store.log(what + " ('" + mode.label + "'이라 그대로)");
             return;
         }
         transition(context, store, next, what);
@@ -69,72 +42,44 @@ public final class ContextEngine {
     public static synchronized void onTag(Context context, TagRole role) {
         ContextStore store = new ContextStore(context);
         ContextMode mode = store.mode();
-        boolean working = mode == ContextMode.WORK || mode == ContextMode.LUNCH;
-        boolean leave = role == TagRole.LEAVE || (role == TagRole.DESK && working);
-        if (leave) {
-            if (mode == ContextMode.LEAVING) {
-                store.log("퇴근 태그 (이미 퇴근 준비 중)");
-                return;
-            }
+        boolean working = mode == ContextMode.WORK || mode == ContextMode.BREAK;
+        if (working && role != TagRole.WORK) {
             store.setWorkEnd(System.currentTimeMillis());
-            transition(context, store, ContextMode.LEAVING, "퇴근 태그");
-        } else {
-            if (mode == ContextMode.WORK) {
-                store.log("근무 시작 태그 (이미 근무 중)");
-                return;
-            }
+            transition(context, store, ContextMode.COMMUTE_OUT, "퇴근 태그");
+        } else if (!working && role != TagRole.LEAVE) {
             store.setWorkStart(System.currentTimeMillis());
-            transition(context, store, ContextMode.WORK, "근무 시작 태그");
+            transition(context, store, ContextMode.WORK, "업무 시작 태그");
+        } else {
+            store.log(role.label + " ('" + mode.label + "'이라 그대로)");
         }
     }
 
-    /** 설정 화면에서 직접 고르기 (시험용) */
+    /** 잠금 화면의 '휴식 시간' */
+    public static synchronized void takeBreak(Context context) {
+        ContextStore store = new ContextStore(context);
+        if (store.mode() == ContextMode.WORK) transition(context, store, ContextMode.BREAK, "휴식 시간 버튼");
+    }
+
+    /** 휴식 화면의 '다시 업무로' */
+    public static synchronized void backToWork(Context context) {
+        ContextStore store = new ContextStore(context);
+        if (store.mode() == ContextMode.BREAK) transition(context, store, ContextMode.WORK, "다시 업무로 버튼");
+    }
+
+    /** 상황 설정 화면에서 직접 고르기 (시험용) */
     public static synchronized void setManually(Context context, ContextMode mode) {
         ContextStore store = new ContextStore(context);
-        if (mode == ContextMode.WORK) store.setWorkStart(System.currentTimeMillis());
-        if (mode == ContextMode.LEAVING) store.setWorkEnd(System.currentTimeMillis());
+        if (mode == ContextMode.WORK && store.mode() != ContextMode.BREAK) store.setWorkStart(System.currentTimeMillis());
+        if (mode == ContextMode.COMMUTE_OUT) {
+            if (store.workStart() == 0L) store.setWorkStart(System.currentTimeMillis() - 8L * 60 * 60 * 1000);
+            store.setWorkEnd(System.currentTimeMillis());
+        }
         transition(context, store, mode, "직접 선택");
     }
 
     private static void transition(Context context, ContextStore store, ContextMode next, String reason) {
         store.setMode(next, reason);
-        NotificationManagerCompat nm = NotificationManagerCompat.from(context);
-        if (next == ContextMode.WORK) {
-            nm.cancel(NOTIFICATION_ID); // 근무 중에는 알림 0
-            return;
-        }
-        if (next.session) notifySession(context, store, next);
-        else nm.cancel(NOTIFICATION_ID);
-    }
-
-    private static void notifySession(Context context, ContextStore store, ContextMode mode) {
-        NotificationManagerCompat nm = NotificationManagerCompat.from(context);
-        if (!nm.areNotificationsEnabled()) return;
-        NotificationManager system = context.getSystemService(NotificationManager.class);
-        system.createNotificationChannel(new NotificationChannel(CHANNEL, "뉴스 세션",
-                NotificationManager.IMPORTANCE_DEFAULT));
-
-        String text;
-        int digest = store.digestIds().size();
-        if (mode == ContextMode.COMMUTE_OUT && digest > 0) text = "업무 중 소식 " + digest + "건이 준비돼 있어요";
-        else if (mode == ContextMode.LUNCH) text = "오전에 나온 소식을 모아 뒀어요";
-        else text = "지금 볼 만한 최신 뉴스를 열어 보세요";
-
-        Intent open = new Intent(context, MainActivity.class)
-                .putExtra(EXTRA_OPEN_FEED, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(context, 0, open,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_bubbles)
-                .setContentTitle(mode.label + "이 열렸어요")
-                .setContentText(text)
-                .setContentIntent(pi)
-                .setAutoCancel(true);
-        try {
-            nm.notify(NOTIFICATION_ID, b.build());
-        } catch (SecurityException e) {
-            // 알림 권한이 없으면 조용히 넘어간다
-        }
+        Notifier.cancelSession(context); // 지난 세션 알림은 치운다 (업무중에는 알림 0)
+        if (next.digest) SessionWorker.enqueue(context);
     }
 }
