@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.AttrRes;
+import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -125,6 +126,21 @@ public final class Ui {
                     bottomPad + (bottom ? bars.bottom : 0));
             return insets;
         });
-        ViewCompat.requestApplyInsets(view);
+        // 아직 화면에 붙지 않은 뷰가 요청하면 그냥 무시된다. 붙을 때까지 기다렸다가 요청한다.
+        if (view.isAttachedToWindow()) {
+            ViewCompat.requestApplyInsets(view);
+        } else {
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    ViewCompat.requestApplyInsets(v);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                }
+            });
+        }
     }
 }
