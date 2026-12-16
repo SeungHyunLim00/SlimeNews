@@ -134,7 +134,7 @@ public class ScrapScreen {
         if (article == null || highlights.isEmpty()) return;
         String text = ScrapExport.shareText(
                 new ScrapExport.Entry(article, highlights, insights.summaryOf(articleId)), ZoneId.systemDefault());
-        ShareSheet.text(root.getContext(), article.title(), text);
+        ShareSheet.text(root.getContext(), text);
     }
 
     private void add(View view, int marginTopDp) {

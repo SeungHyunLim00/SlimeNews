@@ -17,11 +17,15 @@ public final class ShareSheet {
     private ShareSheet() {
     }
 
-    /** 글 공유 (카톡·메일 등) */
-    public static void text(Context context, String subject, String text) {
+    /**
+     * 글 공유 (카톡·메일 등).
+     *
+     * <p>제목(EXTRA_SUBJECT)은 따로 넘기지 않는다. 글의 첫 줄이 이미 제목인데, 받는 앱이 "제목 - 글"로 이어 붙이면
+     * 제목이 두 번 나온다.
+     */
+    public static void text(Context context, String text) {
         Intent send = new Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT, subject)
                 .putExtra(Intent.EXTRA_TEXT, text);
         context.startActivity(chooser(context, send, "밑줄 친 문장 공유"));
     }
