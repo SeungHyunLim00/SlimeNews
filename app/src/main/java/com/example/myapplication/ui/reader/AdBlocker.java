@@ -64,8 +64,10 @@ public final class AdBlocker {
             + "[id^='ad_'],[id^='AD_'],[class^='ad_area'],[class*='ad-container'],[class*='adsense'],"
             // 쿠팡 파트너스: 위젯 틀·상품 링크 묶음
             + "iframe[src*='coupang'],[id*='coupang'],[class*='coupang'],a[href*='link.coupang.com'],"
-            + "a[href*='coupa.ng'],ins[class*='coupang'],div:has(> iframe[src*='coupang'])"
-            + "{display:none !important;height:0 !important;min-height:0 !important;}";
+            + "a[href*='coupa.ng'],ins[class*='coupang']"
+            + "{display:none !important;height:0 !important;min-height:0 !important;}"
+            // :has 를 모르는 옛 WebView 에서 위 규칙 전체가 무시되지 않도록 따로 둔다
+            + "div:has(> iframe[src*='coupang']){display:none !important;}";
 
     /** 페이지에 넣을 스크립트 (광고 자리 숨기기). 나중에 늦게 붙는 광고도 숨기도록 style 태그로 */
     public static final String HIDE_SCRIPT = "(function(){if(document.getElementById('__slime_noads'))return;"
