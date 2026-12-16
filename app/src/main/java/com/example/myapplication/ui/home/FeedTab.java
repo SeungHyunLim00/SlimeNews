@@ -192,11 +192,6 @@ public class FeedTab {
         }
         words.setPadding(0, Ui.dp(c, 8), 0, 0);
         digestList.addView(words);
-        TextView go = new TextView(c);
-        go.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
-        go.setText("버블 터뜨리러 가기");
-        go.setPadding(0, Ui.dp(c, 8), 0, 0);
-        digestList.addView(go);
         digestCard.setOnClickListener(v -> navigator.showDigest());
     }
 
