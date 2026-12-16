@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * EmbeddingGemma 300M (LiteRT, 입력 256토큰) 으로 문장 → 768차원 벡터.
- * - 모델: assets/models/embeddinggemma_seq256.tflite (Gemma 라이선스, Hugging Face litert-community)
+ * - 모델: assets/models/embeddinggemma-300M_seq256_mixed-precision.tflite (Gemma 라이선스, Hugging Face litert-community)
  * - 런타임: Google Play 서비스의 LiteRT (CompiledModel API, CPU)
  * - 입력: [BOS] + 토큰 + [EOS] + PAD (int32 [1,256]), 출력: float32 [1,768]
  *
@@ -28,7 +28,7 @@ import java.util.List;
  */
 public final class GemmaEmbedder implements TextEmbedder, AutoCloseable {
 
-    private static final String MODEL_ASSET = "models/embeddinggemma_seq256.tflite";
+    private static final String MODEL_ASSET = "models/embeddinggemma-300M_seq256_mixed-precision.tflite";
     private static final String TOKENIZER_ASSET = "models/sentencepiece.model";
     /** 모델 파일을 바꾸면 올린다 (예전 복사본을 지우고 새로 복사) */
     private static final String MODEL_VERSION = "v1";
@@ -72,12 +72,12 @@ public final class GemmaEmbedder implements TextEmbedder, AutoCloseable {
     /** assets 의 모델을 앱 저장공간에 복사해 두고 그 파일을 쓴다 (메모리에 통째로 올리지 않도록) */
     private static File stageModel(Context context) throws IOException {
         File dir = context.getNoBackupFilesDir();
-        File file = new File(dir, MODEL_VERSION + "-embeddinggemma_seq256.tflite");
+        File file = new File(dir, MODEL_VERSION + "-embeddinggemma-300M_seq256_mixed-precision.tflite");
         if (file.isFile()) return file;
         File[] old = dir.listFiles();
         if (old != null) {
             for (File f : old) {
-                if (f.getName().endsWith("-embeddinggemma_seq256.tflite")) f.delete();
+                if (f.getName().endsWith("-embeddinggemma-300M_seq256_mixed-precision.tflite") || f.getName().endsWith("-embeddinggemma_seq256.tflite")) f.delete();
             }
         }
         File tmp = new File(file.getPath() + ".tmp");
