@@ -18,6 +18,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.myapplication.backup.Backup;
+import com.example.myapplication.backup.BackupStore;
+import com.example.myapplication.backup.BackupWorker;
 import com.example.myapplication.context.ContextActivity;
 import com.example.myapplication.context.ContextEngine;
 import com.example.myapplication.context.ContextMode;
@@ -160,14 +163,15 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         // 세 탭과 '불러오는 중' 화면은 한 번만 만들고 보이기/숨기기만 바꾼다 (버블 배치 유지)
         mapTab = new MapTab(homeContent, vm, this);
         feedTab = new FeedTab(homeContent, vm, this);
-        archiveTab = new ArchiveTab(homeContent, vm, this);
+        archiveTab = new ArchiveTab(this, homeContent, vm, this);
         emptyView = LayoutInflater.from(this).inflate(R.layout.view_empty_news, homeContent, false);
         emptyView.findViewById(R.id.empty_retry).setOnClickListener(v -> vm.refresh(true));
         emptyView.findViewById(R.id.empty_demo).setOnClickListener(v -> vm.loadDemoArticles());
         homeContent.addView(mapTab.getRoot());
         homeContent.addView(feedTab.getRoot());
         homeContent.addView(archiveTab.getRoot());
-        settingsTab = new SettingsTab(homeContent);
+        settingsTab = new SettingsTab(this, homeContent, vm,
+                () -> backupFilePicker.launch("SlimeNews_보관함.md"));
         homeContent.addView(settingsTab.getRoot());
         homeContent.addView(emptyView);
 
@@ -197,12 +201,43 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         // 비콘 감지를 켜 둔 채 휴대폰을 다시 켰거나 앱이 정리됐으면 다시 등록
         BeaconWatcher.resumeIfNeeded(this);
         BreakingWorker.schedule(this);
+        BackupStore.changes().observe(this, version -> render()); // 백업 설정·결과가 바뀌면 설정 탭을 다시 그린다
+        BackupWorker.schedule(this);
         askNotificationPermission();
 
         if (savedInstanceState == null) {
             handleShareIntent(getIntent());
             handleContextIntent(getIntent());
         }
+    }
+
+    /** 백업할 .md 파일을 정하는 시스템 창 (내 파일·드라이브 등). 고른 파일에 계속 쓸 수 있게 권한을 받아 둔다 */
+    private final androidx.activity.result.ActivityResultLauncher<String> backupFilePicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/markdown"),
+                    this::onBackupFilePicked);
+
+    private void onBackupFilePicked(@Nullable android.net.Uri uri) {
+        if (uri == null) return;
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException e) {
+            Toast.makeText(this, "이 위치에는 계속 저장할 수 없어요. 다른 곳을 골라 주세요.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Backup.forgetFileCopy(this);
+        new BackupStore(this).setFile(uri, fileNameOf(uri));
+        BackupWorker.schedule(this);
+    }
+
+    private String fileNameOf(android.net.Uri uri) {
+        try (android.database.Cursor c = getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (RuntimeException e) {
+            android.util.Log.w("MainActivity", "file name not available", e);
+        }
+        return "SlimeNews_보관함.md";
     }
 
     /** 알림 권한 요청 창 (결과와 상관없이 앱은 동작한다. 거절하면 알림만 안 러) */

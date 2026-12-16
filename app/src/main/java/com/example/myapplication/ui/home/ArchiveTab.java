@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.home;
 
+import android.app.Activity;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -7,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,6 +20,7 @@ import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.myapplication.R;
+import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.NewsViewModel;
@@ -42,6 +45,7 @@ import java.util.Locale;
  */
 public class ArchiveTab {
 
+    private final Activity activity;
     private final View root;
     private final NewsViewModel vm;
     private final TextView sub;
@@ -52,7 +56,8 @@ public class ArchiveTab {
     /** 검색어 (소문자, 비어 있으면 전체) */
     private String query = "";
 
-    public ArchiveTab(ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+    public ArchiveTab(Activity activity, ViewGroup parent, NewsViewModel vm, Navigator navigator) {
+        this.activity = activity;
         this.vm = vm;
         Context context = parent.getContext();
         root = LayoutInflater.from(context).inflate(R.layout.tab_archive, parent, false);
@@ -60,7 +65,7 @@ public class ArchiveTab {
         aiStatus = root.findViewById(R.id.archive_ai);
         searchBox = root.findViewById(R.id.archive_search_box);
         export = root.findViewById(R.id.archive_export);
-        export.setOnClickListener(v -> export());
+        export.setOnClickListener(v -> showExportMenu());
         RecyclerView list = root.findViewById(R.id.archive_list);
         list.setLayoutManager(new LinearLayoutManager(context));
         adapter = new ArchiveAdapter(vm, navigator);
@@ -86,6 +91,29 @@ public class ArchiveTab {
 
     public View getRoot() {
         return root;
+    }
+
+    /** 노션 앱에 파일을 공유하면 첨부파일로 붙으므로, 페이지로 넣으려면 노션 API 로 보낸다 */
+    private void showExportMenu() {
+        PopupMenu menu = new PopupMenu(activity, export);
+        menu.getMenu().add(0, 1, 0, ".md 파일로 공유");
+        menu.getMenu().add(0, 2, 1, "노션에 페이지로 저장");
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) export();
+            else if (new BackupStore(activity).hasNotion()) saveToNotion();
+            else NotionConnectDialog.show(activity, vm, this::saveToNotion);
+            return true;
+        });
+        menu.show();
+    }
+
+    private void saveToNotion() {
+        export.setEnabled(false);
+        Toast.makeText(activity, "노션에 저장하는 중이에요…", Toast.LENGTH_SHORT).show();
+        vm.backupNow(false, true, message -> {
+            export.setEnabled(true);
+            if (root.isAttachedToWindow()) Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+        });
     }
 
     /** 보관함 전체(검색 중이어도)를 .md 파일로 만들어 공유 시트를 띄운다 */

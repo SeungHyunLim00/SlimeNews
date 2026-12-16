@@ -16,6 +16,9 @@ import com.example.myapplication.ai.ArticleSemantics;
 import com.example.myapplication.ai.LightweightScrapSummarizer;
 import com.example.myapplication.ai.SemanticEngine;
 import com.example.myapplication.ai.SemanticStatus;
+import com.example.myapplication.backup.Backup;
+import com.example.myapplication.backup.BackupStore;
+import com.example.myapplication.backup.NotionClient;
 import com.example.myapplication.data.local.NewsDatabase;
 import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.GeminiNanoScrapSummarizer;
@@ -520,6 +523,39 @@ public class NewsViewModel extends AndroidViewModel {
             }
             final File result = file;
             mainHandler.post(() -> onReady.accept(result));
+        });
+    }
+
+    /** 노션 연결: 토큰과 페이지를 확인하고 저장한다. 끝나면 onDone(오류 메시지, 성공이면 null) */
+    public void connectNotion(String token, String pageLink, java.util.function.Consumer<String> onDone) {
+        networkExecutor.execute(() -> {
+            String error = null;
+            try {
+                String pageId = NotionClient.pageIdOf(pageLink);
+                if (pageId == null) {
+                    error = "페이지 링크가 아니에요. 노션 페이지에서 '링크 복사'한 주소를 붙여 넣어 주세요.";
+                } else {
+                    String title = new NotionClient(token, pageId).parentTitle();
+                    new BackupStore(getApplication()).connectNotion(token, pageId, title);
+                }
+            } catch (NotionClient.SetupException e) {
+                error = e.getMessage();
+            } catch (IOException e) {
+                error = "노션에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
+            } catch (java.security.GeneralSecurityException | RuntimeException e) {
+                android.util.Log.w("NewsViewModel", "notion connect failed", e);
+                error = "토큰을 저장하지 못했어요.";
+            }
+            final String message = error;
+            mainHandler.post(() -> onDone.accept(message));
+        });
+    }
+
+    /** 지금 백업. 끝나면 결과 문구를 메인 스레드에서 돌려준다 */
+    public void backupNow(boolean toFile, boolean toNotion, java.util.function.Consumer<String> onDone) {
+        networkExecutor.execute(() -> {
+            String message = Backup.run(getApplication(), toFile, toNotion).message();
+            mainHandler.post(() -> onDone.accept(message));
         });
     }
 
