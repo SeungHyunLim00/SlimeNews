@@ -62,6 +62,8 @@ public class ReaderScreen {
     private static String script; // assets/highlighter.js (한 번만 읽는다)
 
     private final Context context;
+    /** 광고 가리기 (설정 탭에서 켜고 끔). 원문을 여는 순간의 설정을 쓴다 */
+    private final boolean blockAds;
     private final NewsViewModel vm;
     private final Navigator navigator;
     public final String articleId;
@@ -104,6 +106,7 @@ public class ReaderScreen {
     public ReaderScreen(ViewGroup parent, NewsViewModel vm, Navigator navigator, Article article,
                         @Nullable Long focusHighlightId, Runnable onClose) {
         this.context = parent.getContext();
+        this.blockAds = AdBlocker.isEnabled(context);
         this.vm = vm;
         this.navigator = navigator;
         this.articleId = article.id();
@@ -187,6 +190,16 @@ public class ReaderScreen {
                 return false;
             }
 
+            /** 광고 가리기: 광고·추적 서버로 가는 요청은 빈 응답으로 막는다 (백그라운드 스레드) */
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (blockAds && !request.isForMainFrame()) {
+                    android.webkit.WebResourceResponse empty = AdBlocker.intercept(request.getUrl());
+                    if (empty != null) return empty;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 if (url != null) {
@@ -198,6 +211,7 @@ public class ReaderScreen {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url == null) return;
+                if (blockAds) view.evaluateJavascript(AdBlocker.HIDE_SCRIPT, null); // 남은 광고 자리 숨기기
                 if (landedUrl == null) {
                     landedUrl = url;
                 } else if (autoRedirect && !userTouched && !sameDocument(url, landedUrl)) {
