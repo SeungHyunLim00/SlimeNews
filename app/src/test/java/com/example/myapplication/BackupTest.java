@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.example.myapplication.backup.BackupFile;
 import com.example.myapplication.backup.BackupItem;
+import com.example.myapplication.backup.NotionClient;
 import com.example.myapplication.backup.NotionSync;
 
 import org.junit.Test;
@@ -190,5 +191,15 @@ public class BackupTest {
         assertEquals(s, NotionSync.State.decode(s.encode()));
         assertNull(NotionSync.State.decode("broken"));
         assertNull(NotionSync.State.decode(null));
+    }
+
+    @Test
+    public void findsPageIdInNotionLinks() {
+        String id = "1f2e3d4c5b6a79880011223344556677";
+        assertEquals(id, NotionClient.pageIdOf("https://www.notion.so/me/SlimeNews-" + id + "?source=copy_link"));
+        assertEquals(id, NotionClient.pageIdOf(" https://app.notion.com/p/1f2e3d4c-5b6a-7988-0011-223344556677/ "));
+        assertEquals(id, NotionClient.pageIdOf("https://www.notion.so/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?v=b&p=" + id + "&pm=s"));
+        assertNull(NotionClient.pageIdOf("https://example.com/news"));
+        assertNull(NotionClient.pageIdOf(""));
     }
 }

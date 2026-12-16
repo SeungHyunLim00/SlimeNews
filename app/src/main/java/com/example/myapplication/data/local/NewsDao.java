@@ -100,6 +100,13 @@ public abstract class NewsDao {
     @Query("SELECT * FROM highlights ORDER BY createdAt")
     public abstract LiveData<List<HighlightEntity>> observeHighlights();
 
+    /** 백업용 (칠한 순서대로) */
+    @Query("SELECT * FROM highlights ORDER BY createdAt")
+    public abstract List<HighlightEntity> allHighlights();
+
+    @Query("SELECT * FROM summaries")
+    public abstract List<SummaryEntity> allSummaries();
+
     /** 하이라이트가 있는 기사 id (내 관심 키워드용) */
     @Query("SELECT DISTINCT articleId FROM highlights")
     public abstract List<String> highlightedArticleIds();
