@@ -7,8 +7,9 @@ import static org.junit.Assert.assertTrue;
 
 import com.example.myapplication.backup.BackupFile;
 import com.example.myapplication.backup.BackupItem;
-import com.example.myapplication.backup.NotionClient;
+import com.example.myapplication.backup.NotionLogin;
 import com.example.myapplication.backup.NotionSync;
+import com.example.myapplication.backup.NotionText;
 
 import org.junit.Test;
 
@@ -194,12 +195,50 @@ public class BackupTest {
     }
 
     @Test
-    public void findsPageIdInNotionLinks() {
-        String id = "1f2e3d4c5b6a79880011223344556677";
-        assertEquals(id, NotionClient.pageIdOf("https://www.notion.so/me/SlimeNews-" + id + "?source=copy_link"));
-        assertEquals(id, NotionClient.pageIdOf(" https://app.notion.com/p/1f2e3d4c-5b6a-7988-0011-223344556677/ "));
-        assertEquals(id, NotionClient.pageIdOf("https://www.notion.so/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?v=b&p=" + id + "&pm=s"));
-        assertNull(NotionClient.pageIdOf("https://example.com/news"));
-        assertNull(NotionClient.pageIdOf(""));
+    public void readsOnlyPageContent() {
+        assertEquals("> 문장1\n내 메모", NotionText.contentOf(
+                "<page url=\"x\">\n<properties>\n{}\n</properties>\n<content>\n> 문장1\n내 메모\n</content>\n</page>"));
+        assertEquals("표시 없는 글", NotionText.contentOf(" 표시 없는 글\n"));
+    }
+
+    @Test
+    public void findsTailThatAppearsOnce() {
+        assertEquals("> 문장2", NotionText.uniqueTail("> 문장1\n\n> 문장2\n"));
+        // 마지막 줄이 위에도 있으면 하나뿐일 때까지 앞줄을 더한다
+        assertEquals("나\n같은 줄", NotionText.uniqueTail("가\n같은 줄\n나\n같은 줄"));
+        assertEquals("> 문장12\n> 문장1", NotionText.uniqueTail("> 문장12\n> 문장1"));
+        assertEquals("", NotionText.uniqueTail("\n"));
+    }
+
+    @Test
+    public void readsEventStream() {
+        assertEquals(Arrays.asList("{\"a\":1}", "{\"b\":\n2}"), NotionText.eventData(
+                ": ping\n\nevent: message\ndata: {\"a\":1}\n\ndata: {\"b\":\r\ndata: 2}\r\n"));
+    }
+
+    @Test
+    public void loginChallengeMatchesStandardExample() { // RFC 7636 부록 B
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                NotionLogin.challengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
+    }
+
+    @Test
+    public void readsLoginReplyFromRequestLine() {
+        assertEquals(new NotionLogin.Callback("a b", "s", "https://mcp.notion.com", null), NotionLogin.callbackOf(
+                "GET /callback?code=a%20b&state=s&iss=https%3A%2F%2Fmcp.notion.com HTTP/1.1"));
+        assertEquals("access_denied", NotionLogin.callbackOf("GET /callback?error=access_denied HTTP/1.1").error());
+        assertNull(NotionLogin.callbackOf("GET /favicon.ico HTTP/1.1"));
+        assertNull(NotionLogin.callbackOf("GET /callback?code=%zz HTTP/1.1"));
+        assertNull(NotionLogin.callbackOf(""));
+    }
+
+    @Test
+    public void rejectsLoginRepliesFromElsewhere() {
+        NotionLogin.Pending pending = new NotionLogin.Pending("app", "http://127.0.0.1:1/callback", "verifier", "state");
+        String notion = "https://mcp.notion.com";
+        assertTrue(NotionLogin.isReplyTo(pending, new NotionLogin.Callback("code", "state", notion, null)));
+        assertFalse(NotionLogin.isReplyTo(pending, new NotionLogin.Callback("code", "other", notion, null)));
+        assertFalse(NotionLogin.isReplyTo(pending, new NotionLogin.Callback("code", "state", "https://example.com", null)));
+        assertFalse(NotionLogin.isReplyTo(pending, new NotionLogin.Callback("code", null, null, null)));
     }
 }

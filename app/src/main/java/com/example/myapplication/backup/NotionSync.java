@@ -39,6 +39,13 @@ public final class NotionSync {
         }
     }
 
+    /** 로그인이나 권한처럼 사용자가 고쳐야 하는 오류 (메시지를 그대로 보여 준다) */
+    public static final class SetupException extends IOException {
+        public SetupException(String message) {
+            super(message);
+        }
+    }
+
     /** 기사마다 지난번 백업 상태를 기억한다 */
     public interface States {
         State get(String key);

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.example.myapplication.data.NewsReader;
@@ -34,12 +35,13 @@ public final class Backup {
     }
 
     private static final String TAG = "Backup";
-    /** 자동 백업과 '지금 백업'이 겹치면 같은 노션 페이지가 두 번 생긴다. */
+    private static final String NOTION_PARENT_TITLE = "SlimeNews 보관함";
+    /** 자동 백업과 '지금 백업'이 겹치면 같은 노션 페이지가 두 번 생긴다. 노션 토큰도 동시에 두 번 바꾸면 안 된다. */
     private static final Object LOCK = new Object();
 
     /**
      * @param message   사용자에게 보여 줄 결과
-     * @param needsUser 사용자가 설정을 고쳐야 하는 실패 (토큰 만료, 파일 없음)
+     * @param needsUser 사용자가 설정을 고쳐야 하는 실패 (로그인 풀림, 파일 없음)
      * @param retry     인터넷 문제 등 잠시 뒤 다시 하면 될 실패
      */
     public record Result(String message, boolean needsUser, boolean retry) {
@@ -132,17 +134,74 @@ public final class Backup {
     // 노션
 
     private static Result syncNotion(BackupStore store, List<ScrapExport.Entry> entries) {
-        NotionClient client = store.notion();
-        if (client == null) return new Result("노션: 연결이 풀렸어요. 다시 연결해 주세요.", true, false);
+        NotionSession session = store.notionSession();
+        if (session == null) return new Result("노션: 연결이 풀렸어요. 다시 연결해 주세요.", true, false);
+        NotionClient client = new NotionClient(session, store.notionParent());
         try {
             NotionSync.Result r = NotionSync.sync(items(entries), client, store.notionPages());
             return new Result("노션: " + counts(r.added(), r.updated())
                     + (r.failed() > 0 ? ", 실패 " + r.failed() + "개" : ""), false, false);
-        } catch (NotionClient.SetupException e) {
+        } catch (NotionSync.SetupException e) {
             return new Result("노션: " + e.getMessage(), true, false);
         } catch (IOException e) {
             Log.w(TAG, "notion backup failed", e);
             return new Result("노션: 연결이 끊겼어요. 다음에 이어서 저장할게요.", false, true);
+        }
+    }
+
+    /** 로그인을 시작한다. 연결된 적이 없으면 노션에 앱부터 등록한다. */
+    @WorkerThread
+    public static NotionLoginServer startNotionLogin(Context context) throws IOException {
+        BackupStore store = new BackupStore(context);
+        // 연결이 없을 때는 새로 등록한다. 노션이 예전 번호를 잊었으면 로그인 화면에서 막혀 앱이 알 길이 없다.
+        String clientId = store.hasNotion() ? store.notionClientId() : null;
+        if (clientId == null) {
+            clientId = NotionLogin.register();
+            store.setNotionClientId(clientId);
+        }
+        return new NotionLoginServer(clientId);
+    }
+
+    /**
+     * 브라우저에서 허용을 누를 때까지 기다렸다가 로그인을 마치고, 기사를 담을 페이지를 정한다.
+     *
+     * @return 사용자가 로그인하지 않고 그만뒀으면 false
+     */
+    @WorkerThread
+    public static boolean finishNotionLogin(Context context, NotionLoginServer server) throws IOException {
+        NotionLogin.Callback callback = server.await();
+        if (callback == null) return false;
+        synchronized (LOCK) {
+            BackupStore store = new BackupStore(context);
+            if ("access_denied".equals(callback.error())) {
+                throw new NotionSync.SetupException("노션 연결을 취소했어요.");
+            }
+            if (callback.error() != null || callback.code() == null) {
+                throw new NotionSync.SetupException("노션이 로그인을 거절했어요. 잠시 뒤 다시 해 주세요.");
+            }
+            try {
+                store.startNotionGrant(NotionLogin.exchange(server.pending(), callback.code()));
+            } catch (NotionSync.SetupException e) {
+                store.forgetNotionLogin(); // 앱 번호가 거절됐을 수 있다. 다음 로그인 때 다시 등록한다.
+                throw e;
+            }
+
+            NotionClient client = new NotionClient(store.notionSession(), null);
+            if (!canOpen(client, store.notionParent())) {
+                store.setNotionParent(client.createParent(NOTION_PARENT_TITLE), NOTION_PARENT_TITLE);
+            }
+            return true;
+        }
+    }
+
+    /** 전에 쓰던 페이지를 지금 로그인한 계정으로 열 수 있으면 그 아래에 이어서 백업한다. */
+    private static boolean canOpen(NotionClient client, @Nullable String pageId) throws IOException {
+        if (pageId == null) return false;
+        try {
+            client.read(pageId);
+            return true;
+        } catch (FileNotFoundException | NotionSync.ItemException e) {
+            return false;
         }
     }
 

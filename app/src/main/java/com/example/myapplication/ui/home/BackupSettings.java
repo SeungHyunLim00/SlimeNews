@@ -3,7 +3,6 @@ package com.example.myapplication.ui.home;
 import android.app.Activity;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.example.myapplication.R;
 import com.example.myapplication.backup.BackupStore;
@@ -105,7 +104,7 @@ class BackupSettings {
 
     private void onNotionClick() {
         if (!store.hasNotion()) {
-            connectNotion();
+            NotionConnectDialog.show(activity, backup);
             return;
         }
         new MaterialAlertDialogBuilder(activity)
@@ -113,16 +112,11 @@ class BackupSettings {
                 .setMessage("'" + store.notionTitle() + "' 페이지에 백업해요.\n\n연결을 끊어도 노션에 만든 페이지는 그대로 남아요.")
                 .setNeutralButton("취소", null)
                 .setNegativeButton("연결 끊기", (dialog, which) -> {
-                    store.disconnectNotion();
+                    store.forgetNotionLogin();
                     BackupWorker.schedule(activity);
                 })
-                .setPositiveButton("다시 연결", (dialog, which) -> connectNotion())
+                .setPositiveButton("다시 연결", (dialog, which) -> NotionConnectDialog.show(activity, backup))
                 .show();
-    }
-
-    private void connectNotion() {
-        NotionConnectDialog.show(activity, backup, () -> Toast.makeText(activity,
-                "노션을 연결했어요. '지금 백업'이나 자동 백업을 눌러 주세요.", Toast.LENGTH_LONG).show());
     }
 
     private void chooseDays() {

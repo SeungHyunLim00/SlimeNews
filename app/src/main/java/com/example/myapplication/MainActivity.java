@@ -301,6 +301,10 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             importShared(intent);
         }
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            intent.setAction(null);
+            bottomNav.setSelectedItemId(R.id.tab_settings); // 노션에 로그인하고 돌아왔다. 결과는 토스트로 뜬다.
+        }
         if (intent.getBooleanExtra(ContextEngine.EXTRA_OPEN_DIGEST, false)) {
             intent.removeExtra(ContextEngine.EXTRA_OPEN_DIGEST);
             digest.request();

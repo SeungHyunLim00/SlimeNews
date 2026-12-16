@@ -12,6 +12,10 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
@@ -21,7 +25,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** 백업 설정. 저장할 파일, 노션 연결, 주기, 마지막 결과를 기억한다. 노션 토큰은 휴대폰의 보안 키로 암호화해 둔다. */
+/** 백업 설정. 저장할 파일, 노션 연결, 주기, 마지막 결과를 기억한다. 노션 로그인은 휴대폰의 보안 키로 암호화해 둔다. */
 public final class BackupStore {
 
     private static final String TAG = "BackupStore";
@@ -39,7 +43,10 @@ public final class BackupStore {
     private static final String KEY_PARENT_TITLE = "notionTitle";
     private static final String KEY_RESULT = "result";
     private static final String KEY_RESULT_AT = "resultAt";
-    private static final String KEY_TOKEN = "notionToken";
+    private static final String KEY_GRANT = "notionGrant";
+    private static final String KEY_CLIENT = "notionClient";
+    /** 로그인 방식으로 바꾸기 전에 쓰던 토큰. 새로 로그인하거나 연결을 끊을 때 지운다. */
+    private static final String KEY_OLD_TOKEN = "notionToken";
 
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String KEY_ALIAS = "slimenews_backup";
@@ -108,41 +115,76 @@ public final class BackupStore {
     // 노션
 
     public boolean hasNotion() {
-        return secret.contains(KEY_TOKEN) && prefs.contains(KEY_PARENT);
+        return secret.contains(KEY_GRANT) && prefs.contains(KEY_PARENT);
     }
 
     public String notionTitle() {
         return prefs.getString(KEY_PARENT_TITLE, "");
     }
 
-    /** 연결되지 않았거나 토큰을 풀 수 없으면 (다른 휴대폰으로 옮긴 경우) null */
+    /** 로그인하지 않았거나 저장된 로그인을 풀 수 없으면 (다른 휴대폰으로 옮긴 경우) null */
     @Nullable
-    NotionClient notion() {
-        String encrypted = secret.getString(KEY_TOKEN, null);
-        String parent = prefs.getString(KEY_PARENT, null);
-        if (encrypted == null || parent == null) return null;
-        try {
-            return new NotionClient(decrypt(encrypted), parent);
-        } catch (GeneralSecurityException | java.io.IOException | RuntimeException e) {
-            Log.w(TAG, "token cannot be decrypted", e);
-            return null;
-        }
+    NotionSession notionSession() {
+        JSONObject json = readSecret(KEY_GRANT);
+        if (json == null) return null;
+        return new NotionSession(this, new NotionLogin.Grant(json.optString("client"), json.optString("access"),
+                json.optString("refresh"), json.optLong("expiresAt")));
     }
 
-    public void connectNotion(String token, String parentId, String title)
-            throws GeneralSecurityException, java.io.IOException {
-        String encrypted = encrypt(token);
-        // 다른 페이지로 바꿨으면 그 아래에 처음부터 다시 만든다
-        if (!parentId.equals(prefs.getString(KEY_PARENT, parentId))) pages.edit().clear().apply();
-        secret.edit().putString(KEY_TOKEN, encrypted).apply();
+    /** 기사 페이지들을 담는 페이지. 연결을 끊어도 남아 있어서, 다시 로그인하면 이어서 쓴다. */
+    @Nullable
+    String notionParent() {
+        return prefs.getString(KEY_PARENT, null);
+    }
+
+    void setNotionParent(String parentId, String title) {
+        // 다른 페이지로 바뀌었으면 그 아래에 처음부터 다시 만든다
+        if (!parentId.equals(notionParent())) pages.edit().clear().apply();
         prefs.edit().putString(KEY_PARENT, parentId).putString(KEY_PARENT_TITLE, title).apply();
         notifyChanged();
     }
 
-    /** 토큰을 지운다. 만든 페이지 목록은 남겨, 같은 페이지로 다시 연결하면 이어서 쓴다 */
-    public void disconnectNotion() {
-        secret.edit().remove(KEY_TOKEN).apply();
+    /** 새로 로그인했을 때 */
+    void startNotionGrant(NotionLogin.Grant grant) throws IOException {
+        saveGrant(grant);
+        secret.edit().remove(KEY_OLD_TOKEN).apply();
         notifyChanged();
+    }
+
+    /** 토큰을 새로 받았을 때. 백업하는 사이에 사용자가 연결을 끊었으면 되살리지 않는다. */
+    void updateNotionGrant(NotionLogin.Grant grant) throws IOException {
+        if (!secret.contains(KEY_GRANT)) {
+            throw new NotionSync.SetupException("연결을 끊었어요.");
+        }
+        saveGrant(grant);
+    }
+
+    private void saveGrant(NotionLogin.Grant grant) throws IOException {
+        try {
+            writeSecret(KEY_GRANT, new JSONObject()
+                    .put("client", grant.clientId())
+                    .put("access", grant.accessToken())
+                    .put("refresh", grant.refreshToken())
+                    .put("expiresAt", grant.expiresAt()));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** 만든 페이지 목록은 남겨, 다시 로그인하면 이어서 쓴다. */
+    public void forgetNotionLogin() {
+        secret.edit().remove(KEY_GRANT).remove(KEY_CLIENT).remove(KEY_OLD_TOKEN).apply();
+        notifyChanged();
+    }
+
+    /** 노션에 등록한 앱 번호. 아직 등록하지 않았으면 null */
+    @Nullable
+    String notionClientId() {
+        return secret.getString(KEY_CLIENT, null);
+    }
+
+    void setNotionClientId(String clientId) {
+        secret.edit().putString(KEY_CLIENT, clientId).apply();
     }
 
     NotionSync.States notionPages() {
@@ -175,9 +217,32 @@ public final class BackupStore {
         return prefs.getLong(KEY_RESULT_AT, 0);
     }
 
-    // 토큰 암호화 (Android Keystore, AES-GCM)
+    // 로그인 암호화 (Android Keystore, AES-GCM)
 
-    private static SecretKey key() throws GeneralSecurityException, java.io.IOException {
+    @Nullable
+    private JSONObject readSecret(String name) {
+        String encrypted = secret.getString(name, null);
+        if (encrypted == null) return null;
+        try {
+            return new JSONObject(decrypt(encrypted));
+        } catch (GeneralSecurityException | IOException | JSONException | RuntimeException e) {
+            Log.w(TAG, name + " cannot be decrypted", e);
+            return null;
+        }
+    }
+
+    /** 파일에 다 쓸 때까지 기다린다. 새 토큰을 잃어버리면 예전 토큰은 이미 못 쓰게 된 뒤라 다시 로그인해야 한다. */
+    private void writeSecret(String name, JSONObject value) throws IOException {
+        try {
+            if (!secret.edit().putString(name, encrypt(value.toString())).commit()) {
+                throw new IOException("로그인 정보를 저장하지 못했어요");
+            }
+        } catch (GeneralSecurityException | RuntimeException e) {
+            throw new IOException("로그인 정보를 저장하지 못했어요", e);
+        }
+    }
+
+    private static SecretKey key() throws GeneralSecurityException, IOException {
         KeyStore store = KeyStore.getInstance(KEYSTORE);
         store.load(null);
         SecretKey saved = (SecretKey) store.getKey(KEY_ALIAS, null);
@@ -191,7 +256,7 @@ public final class BackupStore {
         return generator.generateKey();
     }
 
-    private static String encrypt(String plain) throws GeneralSecurityException, java.io.IOException {
+    private static String encrypt(String plain) throws GeneralSecurityException, IOException {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
         byte[] iv = cipher.getIV();
@@ -202,7 +267,7 @@ public final class BackupStore {
         return Base64.encodeToString(all, Base64.NO_WRAP);
     }
 
-    private static String decrypt(String encrypted) throws GeneralSecurityException, java.io.IOException {
+    private static String decrypt(String encrypted) throws GeneralSecurityException, IOException {
         byte[] all = Base64.decode(encrypted, Base64.NO_WRAP);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, all, 0, IV_BYTES));

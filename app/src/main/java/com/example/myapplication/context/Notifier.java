@@ -104,7 +104,7 @@ public final class Notifier {
                 ID_BREAKING, "속보 · " + article.source(), article.title(), open, 0);
     }
 
-    /** 자동 백업이 사용자가 고쳐야 하는 이유로 멈췄을 때만 (노션 토큰 만료, 백업 파일 삭제) */
+    /** 자동 백업이 사용자가 고쳐야 하는 이유로 멈췄을 때만 (노션 로그인 풀림, 백업 파일 삭제) */
     public static void backupFailed(Context context, String message) {
         Intent open = new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

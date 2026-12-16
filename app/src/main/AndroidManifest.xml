@@ -63,6 +63,17 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- 노션 로그인을 마친 브라우저에서 앱으로 돌아오는 주소 (NotionLoginServer의 안내 페이지) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="notion"
+                    android:scheme="slimenews" />
+            </intent-filter>
         </activity>
 
         <!-- slimenews://tag/desk (work, leave) 가 적힌 NFC 태그: 화면 없이 세션만 바꾸고 닫힌다 (앱을 강제로 띄우지 않음) -->

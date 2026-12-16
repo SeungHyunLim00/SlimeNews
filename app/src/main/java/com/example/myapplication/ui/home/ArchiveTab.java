@@ -171,7 +171,7 @@ public class ArchiveTab {
             } else if (new BackupStore(activity).hasNotion()) {
                 saveToNotion();
             } else {
-                NotionConnectDialog.show(activity, backup, this::saveToNotion);
+                NotionConnectDialog.show(activity, backup);
             }
             return true;
         });
