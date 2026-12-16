@@ -60,13 +60,6 @@
             android:layout_marginTop="24dp"
             android:text="보관함 백업" />
 
-        <TextView
-            style="@style/Widget.SlimeNews.SettingsCaption"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="밑줄 친 기사는 자동으로 지워지지 않아요. 밑줄이 없는 기사는 3일, 읽었거나 버블에 추가한 기사는 8일이 지나면 정리돼요.\n백업은 새 기사를 추가하고 바뀐 기사만 고쳐요. 파일이나 노션에서 직접 고친 기사는 덮어쓰지 않아요." />
-
         <!-- 아래 버튼들의 글자는 BackupSettings가 지금 설정에 맞게 바꾼다 -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/backup_file"
