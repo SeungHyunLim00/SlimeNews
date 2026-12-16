@@ -97,16 +97,23 @@ public final class ScrapExport {
 
     /** 기사 하나의 마크다운 블록 */
     public static String articleMarkdown(Entry entry, ZoneId zone) {
+        return heading(entry.article()) + body(entry, zone);
+    }
+
+    /** "## 제목" 줄 */
+    public static String heading(Article a) {
+        return "## " + escape(a.title()) + "\n\n";
+    }
+
+    /** 제목을 뺀 나머지 (노션은 제목을 페이지 제목으로 쓴다) */
+    public static String body(Entry entry, ZoneId zone) {
         Article a = entry.article();
         StringBuilder out = new StringBuilder();
-        out.append("## ").append(escape(a.title())).append("\n\n");
         out.append("- ").append(escape(meta(a, zone))).append('\n');
         if (!Texts.isBlank(a.url())) out.append("- 원문: ").append(linkTarget(a.url())).append('\n');
 
         for (Highlight h : entry.highlights()) {
-            out.append("\n> ").append(escapeLine(h.text())).append('\n');
-            String link = TextFragments.link(a.url(), h.text(), h.prefix(), h.suffix());
-            if (!link.isEmpty()) out.append("\n[원문에서 이 문장 보기](").append(linkTarget(link)).append(")\n");
+            out.append('\n').append(quote(a, h));
         }
 
         ScrapSummary s = entry.summary();
@@ -116,6 +123,13 @@ public final class ScrapExport {
             if (!keywords.isEmpty()) out.append("\n**키워드:** ").append(escape(keywords)).append('\n');
         }
         return out.toString();
+    }
+
+    /** 칠한 문장 하나와 그 문장으로 가는 링크 */
+    public static String quote(Article a, Highlight h) {
+        String link = TextFragments.link(a.url(), h.text(), h.prefix(), h.suffix());
+        return "> " + escapeLine(h.text()) + "\n"
+                + (link.isEmpty() ? "" : "\n[원문에서 이 문장 보기](" + linkTarget(link) + ")\n");
     }
 
     // ───────────── 공통 ─────────────
@@ -145,8 +159,8 @@ public final class ScrapExport {
         return url.trim().replace(" ", "%20").replace("(", "%28").replace(")", "%29");
     }
 
-    // '~' 는 "3~5월, 7~9월" 이 취소선이 되는 것을 막는다. ']' 는 링크가 되는 "](" 모양일 때만 (예: [속보] 는 그대로)
-    private static final Pattern INLINE = Pattern.compile("[\\\\`*_<~]|](?=\\()");
+    // '~' 는 "3~5월, 7~9월" 이 취소선이 되는 것을 막고, '$' 는 노션에서 수식이 되는 것을 막는다. ']' 는 링크가 되는 "](" 모양일 때만 (예: [속보] 는 그대로)
+    private static final Pattern INLINE = Pattern.compile("[\\\\`*_<~$]|](?=\\()");
     private static final Pattern LINE_START = Pattern.compile("^(?:(\\d{1,9})([.)])|([#>+=-]))");
 
     /** 기사 문장에 든 기호가 마크다운 서식으로 바뀌지 않게 한다 */
