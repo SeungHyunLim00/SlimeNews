@@ -101,6 +101,17 @@
             android:name=".context.BeaconService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- 보관함 내보내기 파일(cacheDir/export)을 공유받은 앱만 읽을 수 있게 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

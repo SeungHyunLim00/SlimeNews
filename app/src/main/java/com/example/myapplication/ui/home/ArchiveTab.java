@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,19 +21,19 @@ import com.example.myapplication.R;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.NewsViewModel;
+import com.example.myapplication.data.ScrapGroup;
 import com.example.myapplication.data.ScrapSummary;
 import com.example.myapplication.data.WeightedKeyword;
 import com.example.myapplication.ui.Navigator;
 import com.example.myapplication.ui.common.ScrapWidgets;
+import com.example.myapplication.ui.common.ShareSheet;
 import com.example.myapplication.ui.common.Ui;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * '보관함' 탭: 검색, 관심 키워드, 최근 메모와 스크랩.
@@ -46,6 +47,7 @@ public class ArchiveTab {
     private final TextView sub;
     private final TextView aiStatus;
     private final View searchBox;
+    private final MaterialButton export;
     private final ArchiveAdapter adapter;
     /** 검색어 (소문자, 비어 있으면 전체) */
     private String query = "";
@@ -57,6 +59,8 @@ public class ArchiveTab {
         sub = root.findViewById(R.id.archive_sub);
         aiStatus = root.findViewById(R.id.archive_ai);
         searchBox = root.findViewById(R.id.archive_search_box);
+        export = root.findViewById(R.id.archive_export);
+        export.setOnClickListener(v -> export());
         RecyclerView list = root.findViewById(R.id.archive_list);
         list.setLayoutManager(new LinearLayoutManager(context));
         adapter = new ArchiveAdapter(vm, navigator);
@@ -84,8 +88,18 @@ public class ArchiveTab {
         return root;
     }
 
-    /** 기사별로 묶은 하이라이트 (최근에 칠한 기사가 위로) */
-    private record Group(Article article, List<Highlight> highlights, long latest) {
+    /** 보관함 전체(검색 중이어도)를 .md 파일로 만들어 공유 시트를 띄운다 */
+    private void export() {
+        export.setEnabled(false); // 만드는 동안 두 번 누르지 않게
+        vm.exportArchive(file -> {
+            export.setEnabled(true);
+            if (!root.isAttachedToWindow()) return; // 그사이 화면이 다시 만들어졌음
+            if (file == null) {
+                Toast.makeText(root.getContext(), "파일을 만들지 못했어요. 저장 공간을 확인해 주세요.", Toast.LENGTH_LONG).show();
+            } else {
+                ShareSheet.markdownFile(root.getContext(), file);
+            }
+        });
     }
 
     // ── 목록 한 줄의 종류. record 라서 내용이 같으면 equals 가 true → DiffUtil 이 바뀐 줄만 다시 그린다 ──
@@ -116,29 +130,18 @@ public class ArchiveTab {
         }
     }
 
-    private record GroupRow(Group group, @Nullable ScrapSummary summary, boolean summarizing) implements Row {
+    private record GroupRow(ScrapGroup group, @Nullable ScrapSummary summary, boolean summarizing) implements Row {
         public String key() {
             return "group:" + group.article().id();
         }
     }
 
     public void render() {
-        Map<String, List<Highlight>> byArticle = new LinkedHashMap<>();
-        for (Highlight h : vm.getHighlights()) { // 칠한 순서대로 정렬돼 있다
-            byArticle.computeIfAbsent(h.articleId(), k -> new ArrayList<>()).add(h);
-        }
-        List<Group> groups = new ArrayList<>();
-        for (Map.Entry<String, List<Highlight>> e : byArticle.entrySet()) {
-            Article a = vm.article(e.getKey());
-            if (a == null) continue;
-            long latest = 0;
-            for (Highlight h : e.getValue()) latest = Math.max(latest, h.createdAt());
-            groups.add(new Group(a, e.getValue(), latest));
-        }
-        groups.sort(Comparator.comparingLong(Group::latest).reversed());
+        List<ScrapGroup> groups = vm.scrapGroups();
 
         sub.setText("기사 " + groups.size() + "개 · 하이라이트 " + vm.getHighlights().size() + "개");
         searchBox.setVisibility(groups.isEmpty() ? View.GONE : View.VISIBLE);
+        export.setVisibility(groups.isEmpty() ? View.GONE : View.VISIBLE);
         // 어떤 기기 안 AI 가 요약·키워드를 만드는지 (사용자가 칠한 문장만 넣는다)
         com.example.myapplication.ai.AiEngineState ai = vm.getAiEngineState();
         aiStatus.setText("요약: " + ai.label + " — " + ai.description + "\n" + vm.getSemanticStatus().label);
@@ -150,7 +153,7 @@ public class ArchiveTab {
             // 검색 중에는 관심 키워드 카드는 숨기고 결과만
             if (query.isEmpty()) rows.add(new InterestRow(vm.getInsights().interestKeywords()));
             List<GroupRow> shown = new ArrayList<>();
-            for (Group g : groups) {
+            for (ScrapGroup g : groups) {
                 if (matches(g)) {
                     String id = g.article().id();
                     shown.add(new GroupRow(g, vm.summaryOf(id), vm.isSummarizing(id)));
@@ -163,7 +166,7 @@ public class ArchiveTab {
     }
 
     /** 검색: 기사 제목·칠한 문장·요약 키워드 중 하나라도 검색어를 담고 있으면 */
-    private boolean matches(Group g) {
+    private boolean matches(ScrapGroup g) {
         if (query.isEmpty()) return true;
         if (g.article().title().toLowerCase(Locale.ROOT).contains(query)) return true;
         for (Highlight h : g.highlights()) {

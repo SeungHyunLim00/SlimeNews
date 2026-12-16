@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 로 다른 앱에 보여 줄 수 있는 폴더: 보관함 내보내기 파일만 -->
+<paths>
+    <cache-path
+        name="export"
+        path="export/" />
+</paths>

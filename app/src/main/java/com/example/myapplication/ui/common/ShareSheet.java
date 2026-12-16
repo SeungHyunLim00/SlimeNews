@@ -1,10 +1,16 @@
 package com.example.myapplication.ui.common;
 
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+
+import androidx.core.content.FileProvider;
 
 import com.example.myapplication.MainActivity;
+
+import java.io.File;
 
 /** 안드로이드 공유 시트 띄우기 */
 public final class ShareSheet {
@@ -18,6 +24,29 @@ public final class ShareSheet {
                 .putExtra(Intent.EXTRA_SUBJECT, subject)
                 .putExtra(Intent.EXTRA_TEXT, text);
         context.startActivity(chooser(context, send, "밑줄 친 문장 공유"));
+    }
+
+    /**
+     * 마크다운 파일 공유. text/markdown 을 모르는 앱도 많아서 text/plain 으로 받는 앱도 함께 보여 준다.
+     *
+     * @param file cacheDir/export 안의 파일 (res/xml/file_paths.xml 에 등록된 폴더)
+     */
+    public static void markdownFile(Context context, File file) {
+        Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
+        Intent chooser = chooser(context, fileIntent(uri, file.getName(), "text/markdown"), "보관함 내보내기")
+                .putExtra(Intent.EXTRA_ALTERNATE_INTENTS,
+                        new Intent[]{fileIntent(uri, file.getName(), "text/plain")});
+        context.startActivity(chooser);
+    }
+
+    private static Intent fileIntent(Uri uri, String name, String type) {
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType(type)
+                .putExtra(Intent.EXTRA_SUBJECT, name)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(name, uri)); // 읽기 권한은 ClipData 의 주소에 주어진다
+        return send;
     }
 
     /** 이 앱도 '공유 → SlimeNews' 로 글을 받으므로 목록에서 자기 자신은 뺀다 */

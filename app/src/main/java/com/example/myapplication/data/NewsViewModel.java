@@ -20,6 +20,12 @@ import com.example.myapplication.data.local.NewsDatabase;
 import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.GeminiNanoScrapSummarizer;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -489,6 +495,49 @@ public class NewsViewModel extends AndroidViewModel {
 
     public void removeHighlight(long id) {
         dbExecutor.execute(() -> repository.removeHighlight(id));
+    }
+
+    /** 보관함: 기사별로 묶은 하이라이트 (최근에 칠한 기사부터) */
+    public List<ScrapGroup> scrapGroups() {
+        return ScrapGroup.of(highlights, this::article);
+    }
+
+    /**
+     * 보관함 전체를 마크다운 파일로 만든다 (cacheDir/export, 시스템이 필요하면 지울 수 있는 임시 파일).
+     * 끝나면 메인 스레드에서 onReady(파일)를 부른다. 저장하지 못했으면 null.
+     */
+    public void exportArchive(java.util.function.Consumer<File> onReady) {
+        List<ScrapExport.Entry> entries = new ArrayList<>();
+        for (ScrapGroup g : scrapGroups()) {
+            entries.add(new ScrapExport.Entry(g.article(), g.highlights(), summaryOf(g.article().id())));
+        }
+        dbExecutor.execute(() -> {
+            File file = null;
+            try {
+                file = writeExport(entries);
+            } catch (IOException e) {
+                android.util.Log.w("NewsViewModel", "export failed", e);
+            }
+            final File result = file;
+            mainHandler.post(() -> onReady.accept(result));
+        });
+    }
+
+    private File writeExport(List<ScrapExport.Entry> entries) throws IOException {
+        long now = System.currentTimeMillis();
+        ZoneId zone = ZoneId.systemDefault();
+        File dir = new File(getApplication().getCacheDir(), "export");
+        Files.createDirectories(dir.toPath());
+        File file = new File(dir, ScrapExport.fileName(now, zone));
+        File[] old = dir.listFiles();
+        if (old != null) {
+            for (File f : old) if (!f.equals(file)) Files.deleteIfExists(f.toPath()); // 지난 내보내기
+        }
+        // 다른 앱이 아직 읽고 있는 같은 이름의 파일을 덮어쓰지 않도록, 새로 써서 바꿔 놓는다
+        File tmp = new File(dir, file.getName() + ".tmp");
+        Files.write(tmp.toPath(), ScrapExport.archiveMarkdown(entries, now, zone).getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return file;
     }
 
     // ───────────── AI 요약 ─────────────
