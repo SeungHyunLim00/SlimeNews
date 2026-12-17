@@ -1,142 +1,139 @@
-# SlimeNews
+<img src="app/src/main/res/drawable-nodpi/slime_glasses.webp" width="260" alt="SlimeNews">
 
-<img src="app/src/main/res/drawable-nodpi/slime_glasses.webp" width="260" alt="안경을 쓰고 신문을 읽는 슬라임">
+SlimeNews
+==================
 
-뉴스는 점성이 있다.
+**코드 구조와 참고한 오픈소스는 [리팩터링 노트](docs/refactoring-study.md)에 정리되어 있습니다.**
 
-기사에 형광펜을 칠하면 슬라임이 되고, 관련 있는 기사끼리 달라붙는 안드로이드 뉴스 앱이다.
-SCSA 27기 앱 프로젝트로 만들었다. (임승현, 2026년 12월)
+**SlimeNews**는 기사에 칠한 문장을 기준으로 관련 기사를 이어 주는 안드로이드 뉴스 앱입니다. Java와 XML View로
+만들었으며, 키워드 추출과 기사 연결은 서버 없이 기기 안에서 처리합니다.
 
-## 왜 만들었나
+# 기능
 
-원래 구글 뉴스를 자주 썼다. 헤드라인을 훑기에는 좋은데, 알림이 시도 때도 없이 오고 기사가 너무 많아서 정작 하나를 제대로 읽기가 어려웠다. keep 해 둔 기사도 나중에 보면 뭘 읽었는지 기억이 안 났다.
+**SlimeNews**는 언론사 RSS로 기사를 받아 옵니다. 기사 원문에서 문장을 길게 누르면 하이라이트가 저장되고,
+하이라이트한 기사는 뉴스 지도에 슬라임으로 표시됩니다.
 
-뉴스레터도 답은 아니었다. 메일함에 쌓이기만 하고 거의 안 열었다. 남이 고른 기사를 남이 요약해 준 거라 읽어도 남는 게 없었고, 어제 읽은 내용과 오늘 내용이 이어지지도 않았다.
+<img src="docs/images/map.png" width="280" alt="서로 붙어 있는 기사 슬라임 세 개">
 
-정보가 부족한 게 아니라 이어지지 않는 게 문제라고 봤다. 그래서 두 가지만 잡고 만들었다.
+- **뉴스 지도**: 같은 키워드가 있고 뜻이 가까운 기사끼리 붙습니다. 하이라이트가 많을수록 슬라임이 커지며, 연결은 직접 떼거나 붙일 수 있습니다.
+- **추천**: 하이라이트에서 뽑은 키워드로 기사를 추천합니다.
+- **스크랩과 보관함**: 하이라이트와 키워드를 기사별로 모아 보고 검색합니다.
+- **내보내기**: 하이라이트를 Markdown 파일이나 Notion으로 내보냅니다.
+- **공유로 열기**: 다른 앱에서 공유한 웹페이지에도 하이라이트할 수 있습니다.
+- **상황별 전환**: BLE 비콘과 NFC 태그로 출퇴근을 감지합니다.
 
-- **연결**: 내가 칠한 문장으로 기사와 기사를 잇는다
-- **언제**: 뉴스를 읽을 수 있는 시간에만 연다
-
-문장을 모아 선으로 잇는 LiquidText와, 웹페이지에 바로 형광펜을 칠하는 Web Highlights를 보고 아이디어를 얻었다.
-
-## 화면
-
-<img src="docs/images/map.png" width="280" alt="삼성과 클로드 기사 슬라임 세 개가 붙어 있는 모습">
-
-삼성과 클로드 기사에 칠한 문장끼리 이어져서 슬라임 세 개가 붙었다. 흰 동그라미 안의 숫자는 칠한 문장 수다.
-
-| 최신 뉴스 | 스크랩 | 보관함 | 업무 중 |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/feed.png" width="190" alt="과학·테크 분야 최신 뉴스 목록"> | <img src="docs/images/scrap.png" width="190" alt="칠한 문장 두 개와 키워드가 있는 스크랩 화면"> | <img src="docs/images/archive.png" width="190" alt="보관함에서 LG를 검색한 결과"> | <img src="docs/images/lock.png" width="190" alt="노트북을 쓰는 슬라임이 있는 업무 중 잠금 화면"> |
-
-**내 슬라임**은 앱을 켜면 처음 나오는 화면이다. 슬라임 하나가 기사 하나다. 문장을 많이 칠한 기사일수록 커진다(3문장까지). 엉뚱한 기사끼리 붙었으면 직접 떼면 되고, 한 번 뗀 쌍은 다시 붙지 않는다.
-
-**최신 뉴스**에는 언론사 RSS로 받은 기사가 모인다. 기사를 누르면 언론사 페이지가 그대로 열리고, 문장을 길게 눌러 칠한다. 추천 기사는 조회수가 아니라 내가 칠한 문장에서 나온 단어로 고른다.
-
-**스크랩**에는 칠한 문장과 키워드가 남는다. 이미 칠한 기사를 다시 누르면 원문보다 스크랩이 먼저 나온다.
-
-**보관함**에서는 지금까지 칠한 기사를 검색하고, md 파일이나 노션으로 내보낼 수 있다.
-
-브라우저나 블로그 앱에서 공유 버튼으로 SlimeNews를 고르면 뉴스가 아닌 글에도 칠할 수 있다.
-
-## 하루 동안 이렇게 움직인다
-
-현관에 비콘 하나, 사무실 책상에 NFC 태그 하나를 둔다고 가정했다.
-
-| | 바뀌는 때 | 앱이 하는 일 |
+| 상황 | 조건 | 동작 |
 |---|---|---|
-| 집 | 현관 비콘이 잡힘 | 평소처럼 뉴스를 본다 |
-| 출근길 | 현관 비콘이 끊김 | 밤새 모인 소식을 알림으로 보낸다 |
-| 업무 중 | 책상 태그에 폰을 댐 | 뉴스를 잠그고 속보도 보내지 않는다 |
-| 휴식 | '휴식 시간' 버튼 | 그동안 모인 소식을 팝업으로 띄운다 |
-| 퇴근길 | 책상 태그에 한 번 더 댐 | 일하는 동안 모인 소식을 알림으로 보낸다 |
+| 집 | 현관 비콘 감지 | 뉴스 보기 |
+| 출근길 | 현관 비콘 끊김 | 밤새 모인 소식 알림 |
+| 업무 중 | 책상 NFC 태그 | 뉴스 잠금, 알림 중지 |
+| 휴식 | 휴식 시간 버튼 | 모인 소식 팝업 |
+| 퇴근길 | 책상 NFC 태그 | 업무 중 모인 소식 알림 |
 
-모은 소식은 같은 사건끼리 묶어서 최대 7개 토픽으로 보여 준다.
+비콘과 태그가 없으면 **설정 > 상황 설정**에서 직접 전환할 수 있습니다.
 
-비콘이나 태그가 없어도 설정의 '상황 설정'에서 직접 바꿔 볼 수 있다. 태그에는 `slimenews://tag/desk` 주소 하나만 적으면 된다.
+## 스크린샷
 
-## 기사를 잇는 방법
+![최신 뉴스, 스크랩, 보관함, 업무 중 화면](docs/images/screenshots.png "최신 뉴스, 스크랩, 보관함, 업무 중 화면")
 
-처음에는 뜻이 비슷한 기사끼리만 이었더니 별 상관없는 기사까지 붙었다. 지금은 **흔하지 않은 단어가 하나 이상 겹치고, 뜻도 가까워야** 붙는다.
+# 개발 환경
 
-1. Kiwi로 제목과 칠한 문장에서 명사만 뽑는다. 드물게 나오는 단어일수록 점수가 높고, 제목에 나온 명사는 두 번 센다.
-2. EmbeddingGemma로 글을 숫자 768개로 바꿔 뜻을 비교한다. 제목과 칠한 문장을 반반 섞는다.
-3. 단어 점수 70%, 뜻 점수 30%로 기사마다 키워드를 6개까지 고른다.
-4. 겹치는 단어와 뜻의 거리를 보고 슬라임을 붙인다. 얼마나 잘 붙을지는 설정의 '슬라임 연결성 지수'로 조절한다.
+**SlimeNews**는 Gradle 빌드 시스템을 사용하며, Android Studio 최신 안정 버전에서 바로 열 수 있습니다.
 
-70:30은 결과를 보면서 손으로 맞춘 값이다.
-
-형태소 분석기는 KOMORAN을 쓰다가 Kiwi로 바꿨다. KOMORAN은 '쿠팡', '엔비디아' 같은 이름을 조각내는 일이 많았는데 Kiwi는 온전히 뽑아냈다.
-
-## 구조
-
-서버가 없다. 키워드를 뽑고 기사를 잇는 계산은 전부 폰 안에서 한다.
-
-```
-View          내 슬라임 / 최신 뉴스 / 보관함 / 설정 / 원문 / 스크랩
-  ↓
-ViewModel     기사 / 하이라이트 / 슬라임·추천 / 백업
-  ↓
-Repository    저장과 읽기, RSS 새로고침
-  ↓
-Room          테이블 6개
-```
-
-부르는 건 위에서 아래로만 한다. 반대로 DB가 바뀌면 LiveData가 화면에 알려 준다.
-
-기사 본문은 저장하지 않고 AI에도 넣지 않는다. 저장하는 건 칠한 문장, 제목, 언론사, 링크, 그리고 언론사가 RSS에 공개한 짧은 요약이다. 노션을 연결하면 칠한 문장과 요약이 내 노션으로 간다.
-
-| | 쓴 것 |
+| 항목 | 버전 |
 |---|---|
-| 언어, 화면 | Java 17, XML + View (슬라임 지도는 Canvas로 직접 그림) |
-| 저장 | Room |
-| 백그라운드 | WorkManager |
-| 기사 받기 | RSS, Jsoup |
-| 원문 | WebView + JavaScript |
-| 장소 | BLE 비콘, NFC |
-| AI | EmbeddingGemma 300M (LiteRT), Kiwi |
+| 언어 | Java 17 |
+| minSdk | 26 (Android 8.0) |
+| ABI | arm64-v8a |
+
+AI 모델 파일은 용량 때문에 저장소에 포함되어 있지 않습니다. 빌드하기 전에 아래 파일을 넣어야 합니다.
+
+| 파일 | 넣을 위치 |
+|---|---|
+| [EmbeddingGemma](https://huggingface.co/litert-community/embeddinggemma-300m)의 `embeddinggemma-300M_seq256_mixed-precision.tflite` | `app/src/main/assets/models/` |
+| [Kiwi v0.26.0](https://github.com/bab2min/Kiwi/releases/tag/v0.26.0)의 `kiwi_model_v0.26.0_base.tgz`에서 `models/cong/base` 안의 파일 (`multi.dict`, `typo.dict` 제외) | `app/src/main/assets/kiwi/` |
+
+> [!NOTE]
+> x86 에뮬레이터용 Kiwi 라이브러리는 포함되어 있지 않습니다. arm64 기기에서 실행하세요.
+
+# 아키텍처
+
+**SlimeNews**는 [공식 아키텍처 가이드](https://developer.android.com/topic/architecture)를 참고한 MVVM 구조입니다.
 
 ```
-app/src/main/java/com/example/myapplication
-├── ai          키워드 추출, 임베딩, 요약
-├── backup      파일과 노션으로 내보내기
-├── context     비콘, NFC, 출퇴근 세션, 모은 소식
-├── data        Room, Repository, RSS
-├── ui          화면
-├── util
-└── viewmodel
+View  →  ViewModel  →  Repository  →  Room / RSS
+  ↑___________ LiveData ____________|
 ```
 
-## 실행하기
+- 호출은 위에서 아래로만 합니다. 화면은 DB를 직접 열지 않습니다.
+- DB가 바뀌면 LiveData가 알리고 화면을 다시 그립니다.
+- 새로고침과 백업은 WorkManager로 예약합니다.
+- 기사 본문은 저장하지 않으며 AI 모델에도 넣지 않습니다.
 
-안드로이드 8.0(API 26) 이상이고 arm64 폰이어야 한다. 에뮬레이터(x86)에는 Kiwi가 빠져 있어서 키워드 추출이 안 된다.
+## 키워드와 기사 연결
 
-모델 파일은 커서 저장소에 올리지 못했다. 아래 두 가지를 따로 받아 넣어야 한다.
+1. [Kiwi](https://github.com/bab2min/Kiwi)로 제목과 하이라이트에서 명사를 뽑습니다.
+2. EmbeddingGemma로 글을 768차원 벡터로 바꿔 뜻을 비교합니다.
+3. 단어 점수 70%, 뜻 점수 30%를 합쳐 기사마다 키워드를 최대 6개 고릅니다.
+4. 흔하지 않은 키워드가 겹치고 뜻이 기준보다 가까운 기사를 연결합니다. 기준은 **설정 > 슬라임 연결성 지수**로 조절합니다.
 
-1. [Hugging Face litert-community](https://huggingface.co/litert-community/embeddinggemma-300m)에서 `embeddinggemma-300M_seq256_mixed-precision.tflite`를 받아 `app/src/main/assets/models/`에 넣는다.
-2. [Kiwi v0.26.0](https://github.com/bab2min/Kiwi/releases/tag/v0.26.0)의 `kiwi_model_v0.26.0_base.tgz`를 풀고 `models/cong/base` 안의 파일을 `app/src/main/assets/kiwi/`에 넣는다. `multi.dict`와 `typo.dict`는 안 쓴다.
+# 패키지 구조
 
-그다음 Android Studio에서 열고 실행하면 된다. 처음 켤 때는 모델을 복사하느라 조금 걸린다.
+앱은 `app` 모듈 하나이며, 역할별로 패키지를 나눴습니다.
 
-## 아쉬운 점
+| 패키지 | 역할 |
+|---|---|
+| `ui` | 화면, 슬라임 지도 |
+| `viewmodel` | 화면 상태 |
+| `data` | Repository, Room, RSS |
+| `ai` | 명사 추출, 임베딩, 요약 |
+| `context` | 비콘, NFC, 상황 전환, 모인 소식 |
+| `backup` | 파일과 Notion 내보내기 |
+| `util` | 공용 함수 |
 
-- 메모리를 많이 쓴다. 갤럭시 S9+에서 재 보니 모델을 올릴 때 660MB쯤, 2분쯤 지나 형태소 분석기가 내려가면 420MB쯤이었다.
-- 모델이 들어가서 APK가 300MB가 넘는다.
-- 모델 실행기를 Google Play 서비스에서 받는다. Play 서비스가 없는 폰에서는 겹치는 단어로만 기사를 잇는다.
-- 비콘이 끊기면 무조건 출근으로 본다. 저녁에 편의점만 다녀와도 출근길이 된다.
-- Gemini Nano로 요약하는 코드도 넣었는데, 지원하는 폰이 없어서 확인하지 못했다.
+# 빌드
 
-다음에는 PDF를 붙여 보고 싶다. 논문이나 보고서도 같은 방식으로 이을 수 있을 것 같다.
+`debug`와 `release` 빌드 변형이 있습니다. 개발할 때는 `debug`를 사용합니다.
 
-## 참고한 것
+```bash
+./gradlew assembleDebug
+```
 
-코드는 가져오지 않고 파일을 나누는 방식만 참고했다. 무엇을 보고 어디를 고쳤는지는 [리팩터링 노트](docs/refactoring-study.md)에 적어 두었다.
+`release`는 `~/SlimeNews-key/keystore.properties`의 서명 키를 사용합니다. 키가 없으면 서명되지 않은 APK가 만들어집니다.
 
-- [android-room-with-a-view](https://github.com/android/codelab-android-room-with-a-view): ViewModel 나누기
-- [architecture-components-samples](https://github.com/android/architecture-components-samples)의 BasicSample: DAO 나누기
-- [AntennaPod](https://github.com/AntennaPod/AntennaPod): RSS 예약과 실행 나누기
-- [Omni-Notes](https://github.com/federicoiosue/Omni-Notes): 내보내기와 공유
-- [material-components-android](https://github.com/material-components/material-components-android): 직접 그리는 View
+# 테스트
 
-Kiwi와 LiteRT는 Apache 2.0, jsoup은 MIT, EmbeddingGemma는 [Gemma 이용 조건](https://ai.google.dev/gemma/terms)을 따른다. 전문은 앱 설정의 '오픈소스 라이선스'에 있다.
+키워드 추출, 기사 연결, RSS 해석, 하이라이트 위치 찾기, 백업, 슬라임 움직임을 JVM 단위 테스트로 확인합니다.
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+# UI
+
+[Material 3](https://m3.material.io/) 기반의 XML View로 만들었으며 다크 모드를 지원합니다. 목록은 RecyclerView를
+사용하고, 슬라임 지도는 Canvas로 직접 그립니다.
+
+# 성능
+
+Galaxy S9+(Android 10), `debug` 빌드에서 잰 앱 메모리(PSS)입니다.
+
+| 상태 | 메모리 |
+|---|---|
+| AI 모델을 모두 올린 뒤 | 약 660MB |
+| 2분 뒤 Kiwi를 내린 상태 | 약 420MB |
+
+APK 크기는 AI 모델을 포함해 약 300MB입니다.
+
+> [!NOTE]
+> LiteRT는 Google Play 서비스에서 받습니다. Play 서비스가 없는 기기에서는 겹치는 단어로만 기사를 연결합니다.
+
+# 라이선스
+
+| 구성 요소 | 라이선스 |
+|---|---|
+| EmbeddingGemma | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) |
+| Kiwi, LiteRT | Apache License 2.0 |
+| jsoup | MIT License |
+
+전문은 앱의 **설정 > 오픈소스 라이선스**에서 볼 수 있습니다.
