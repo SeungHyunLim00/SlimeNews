@@ -41,9 +41,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
+            // 켜면 WorkManager가 이름으로 찾아 만드는 클래스의 생성자가 지워져 새로고침이 실패한다.
+            // 용량은 대부분 AI 모델이라 꺼도 크게 늘지 않는다.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
