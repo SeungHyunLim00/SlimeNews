@@ -39,6 +39,7 @@ public class SettingsTab {
         setupBreakingAlerts(activity);
         setupAdBlocker(activity);
         root.findViewById(R.id.settings_context).setOnClickListener(v -> ContextActivity.open(activity));
+        root.findViewById(R.id.settings_licenses).setOnClickListener(v -> LicenseDialog.show(activity));
     }
 
     private void setupBreakingAlerts(Activity activity) {

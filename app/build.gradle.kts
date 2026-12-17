@@ -1,5 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
+}
+
+// 배포용 서명 키. 저장소에는 올리지 않고 홈 폴더에 둔다. 파일이 없으면 release APK는 서명 없이 만들어진다.
+val signingFile = File(System.getProperty("user.home"), "SlimeNews-key/keystore.properties")
+val signing = Properties().apply {
+    if (signingFile.exists()) signingFile.inputStream().use { load(it) }
 }
 
 android {
@@ -19,11 +27,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (signingFile.exists()) {
+            create("release") {
+                storeFile = File(signingFile.parentFile, signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            // 켜면 WorkManager가 이름으로 찾아 만드는 클래스의 생성자가 지워져 새로고침이 실패한다.
+            // 용량은 대부분 AI 모델이라 꺼도 크게 늘지 않는다.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }

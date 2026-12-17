@@ -39,7 +39,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
         android:gravity="center"
-        android:text="업무 중\n뉴스 모으는 중"
+        android:text="열심히 업무하시는 동안\n저희는 뉴스 모으는 중"
         android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
     <TextView
@@ -51,6 +51,7 @@
         android:gravity="center"
         android:paddingHorizontal="18dp"
         android:paddingVertical="10dp"
+        android:text="모인 소식 확인 중"
         android:textAppearance="?attr/textAppearanceLabelLarge"
         android:textColor="@color/brand_text" />
 

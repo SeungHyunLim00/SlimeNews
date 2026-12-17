@@ -364,7 +364,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         backCallback.setEnabled(readerScreen != null || scrapScreen != null);
 
-        workLock.render(news.getArticles());
+        workLock.render(news.getArticles(), news.isLoaded());
         if (openBreakingIfReady()) {
             return; // 기사를 열면서 render가 다시 불린다
         }
