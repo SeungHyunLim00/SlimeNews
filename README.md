@@ -3,16 +3,6 @@
 SlimeNews
 ==================
 
-**아래 오픈소스의 구조를 참고했습니다. 코드는 가져오지 않았습니다.**
-
-| 저장소 | 참고한 점 | 적용한 곳 |
-|---|---|---|
-| [android-room-with-a-view](https://github.com/android/codelab-android-room-with-a-view) | ViewModel → Repository → DAO 기본형 | `NewsViewModel`을 기능별로 분리 |
-| [architecture-components-samples](https://github.com/android/architecture-components-samples) (BasicSample) | ViewModel + LiveData + Room 구조 | DAO를 기사, 스크랩, 슬라임, 임베딩으로 분리 |
-| [Omni-Notes](https://github.com/federicoiosue/Omni-Notes) | 내보내기, 공유 | 하이라이트 내보내기 |
-| [AntennaPod](https://github.com/AntennaPod/AntennaPod) | RSS 갱신과 파싱 구조 | 새로고침 예약과 실행 분리, RSS 해석 분리 |
-| [material-components-android](https://github.com/material-components/material-components-android) | 직접 그리는 View 구성 | 슬라임 지도 |
-
 **SlimeNews**는 기사에 칠한 문장을 기준으로 관련 기사를 이어 주는 안드로이드 뉴스 앱입니다. Java와 XML View로
 만들었으며, 키워드 추출과 기사 연결은 서버 없이 기기 안에서 처리합니다.
 
@@ -85,19 +75,17 @@ View  →  ViewModel  →  Repository  →  Room / RSS
 3. 단어 점수 70%, 뜻 점수 30%를 합쳐 기사마다 키워드를 최대 6개 고릅니다.
 4. 흔하지 않은 키워드가 겹치고 뜻이 기준보다 가까운 기사를 연결합니다. 기준은 **설정 > 슬라임 연결성 지수**로 조절합니다.
 
-# 패키지 구조
 
-앱은 `app` 모듈 하나이며, 역할별로 패키지를 나눴습니다.
+**아래 오픈소스의 구조를 참고**
 
-| 패키지 | 역할 |
-|---|---|
-| `ui` | 화면, 슬라임 지도 |
-| `viewmodel` | 화면 상태 |
-| `data` | Repository, Room, RSS |
-| `ai` | 명사 추출, 임베딩, 요약 |
-| `context` | 비콘, NFC, 상황 전환, 모인 소식 |
-| `backup` | 파일과 Notion 내보내기 |
-| `util` | 공용 함수 |
+| 저장소 | 참고한 점 | 적용한 곳 |
+|---|---|---|
+| [android-room-with-a-view](https://github.com/android/codelab-android-room-with-a-view) | ViewModel → Repository → DAO 기본형 | `NewsViewModel`을 기능별로 분리 |
+| [architecture-components-samples](https://github.com/android/architecture-components-samples) (BasicSample) | ViewModel + LiveData + Room 구조 | DAO를 기사, 스크랩, 슬라임, 임베딩으로 분리 |
+| [Omni-Notes](https://github.com/federicoiosue/Omni-Notes) | 내보내기, 공유 | 하이라이트 내보내기 |
+| [AntennaPod](https://github.com/AntennaPod/AntennaPod) | RSS 갱신과 파싱 구조 | 새로고침 예약과 실행 분리, RSS 해석 분리 |
+| [material-components-android](https://github.com/material-components/material-components-android) | 직접 그리는 View 구성 | 슬라임 지도 |
+
 
 # 빌드
 
@@ -108,14 +96,6 @@ View  →  ViewModel  →  Repository  →  Room / RSS
 ```
 
 `release`는 `~/SlimeNews-key/keystore.properties`의 서명 키를 사용합니다. 키가 없으면 서명되지 않은 APK가 만들어집니다.
-
-# 테스트
-
-키워드 추출, 기사 연결, RSS 해석, 하이라이트 위치 찾기, 백업, 슬라임 움직임을 JVM 단위 테스트로 확인합니다.
-
-```bash
-./gradlew testDebugUnitTest
-```
 
 # UI
 
