@@ -6,10 +6,12 @@ import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.Grouping;
 import com.example.myapplication.ai.KeywordEngine;
 import com.example.myapplication.ai.KoreanNouns;
+import com.example.myapplication.ai.Noun;
 import com.example.myapplication.ai.SemanticKeywords;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.Insights;
+import com.example.myapplication.data.LinkRule;
 import com.example.myapplication.data.Relation;
 import com.example.myapplication.data.WeightedKeyword;
 import com.example.myapplication.data.remote.NewsFeeds;
@@ -74,18 +76,19 @@ public final class DigestBuilder {
         if (window.isEmpty()) return new ArrayList<>();
 
         // 제목 명사 (지도와 같은 형태소 분석)
-        CorpusIndex index = CorpusIndex.of(window);
-        Map<String, List<String>> titleWords = new HashMap<>();
+        // 단어가 흔한지는 모든 기사로 센다. 기간 안의 기사만 세면 큰 사건의 이름이 흔한 말이 되어 버린다.
+        CorpusIndex index = CorpusIndex.of(articles);
+        Map<String, List<Noun>> titleNouns = new HashMap<>();
         Map<String, List<WeightedKeyword>> titleKeywords = new HashMap<>();
         for (Article a : window) {
-            Map<String, Integer> candidates = nouns != null ? nouns.candidates(a.title()) : tokenCounts(a.title());
-            titleWords.put(a.id(), new ArrayList<>(candidates.keySet()));
-            titleKeywords.put(a.id(), SemanticKeywords.pick(candidates, index, null, null, 4));
+            List<Noun> found = nouns != null ? nouns.ofTitle(a.title()) : tokenNouns(a.title());
+            titleNouns.put(a.id(), found);
+            titleKeywords.put(a.id(), SemanticKeywords.pick(found, index, null, null, 4));
         }
 
-        // 지도와 같은 관계 계산 + 그룹 나누기
-        List<Relation> relations = Insights.relations(window, titleWords, titleWords,
-                Collections.emptyMap(), Collections.emptyList());
+        // 지도와 같은 관계 계산 + 그룹 나누기. 연결성 지수는 지도만 바꾼다.
+        List<Relation> relations = Insights.relations(window, titleNouns, Collections.emptyMap(),
+                Collections.emptyList(), LinkRule.HEADLINES, index);
         List<String> ids = new ArrayList<>();
         for (Article a : window) ids.add(a.id());
         List<Grouping.Link> links = new ArrayList<>();
@@ -102,7 +105,9 @@ public final class DigestBuilder {
             c.articles.add(a);
             c.sources.add(a.source());
             if (isBreaking(a)) c.breaking = true;
-            for (String w : titleWords.get(a.id())) if (interestWords.contains(w.toLowerCase(Locale.ROOT))) c.interest++;
+            for (Noun n : titleNouns.get(a.id())) {
+                if (interestWords.contains(n.word().toLowerCase(Locale.ROOT))) c.interest++;
+            }
             for (String k : a.keywords()) if (interestWords.contains(k.toLowerCase(Locale.ROOT))) c.interest++;
         }
         List<Cluster> clusters = new ArrayList<>(byGroup.values());
@@ -139,17 +144,19 @@ public final class DigestBuilder {
         if (keywords != null && !keywords.isEmpty()) {
             List<String> words = new ArrayList<>();
             for (WeightedKeyword k : keywords) words.add(k.word());
-            String label = KeywordEngine.shortLabel(words);
+            String label = KeywordEngine.shortLabel(words, a.title());
             if (label != null) return label;
         }
         return KeywordEngine.titleLabel(a.title(), index);
     }
 
     /** 형태소 분석기를 못 쓸 때: 간단한 단어 나누기 */
-    private static Map<String, Integer> tokenCounts(String title) {
+    private static List<Noun> tokenNouns(String title) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String t : KeywordEngine.tokenize(title)) counts.merge(t, 1, Integer::sum);
-        return counts;
+        List<Noun> nouns = new ArrayList<>();
+        counts.forEach((word, count) -> nouns.add(Noun.plain(word, count)));
+        return nouns;
     }
 
     public static boolean isBreaking(Article a) {

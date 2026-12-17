@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * 두 기사 사이의 관계.
  *
- * @param shared   두 기사에 같이 나온 키워드. 임베딩으로만 비슷하다고 본 경우에는 비어 있다
+ * @param shared   두 기사에 같이 나온, 흔하지 않은 단어. 사용자가 묶은 연결에서는 비어 있다
  * @param strength AI가 찾은 연결은 1~3, 사용자가 묶은 연결은 {@link #USER}. 클수록 버블이 가깝고 굵게 붙는다
  */
 public record Relation(String a, String b, List<String> shared, int strength) {

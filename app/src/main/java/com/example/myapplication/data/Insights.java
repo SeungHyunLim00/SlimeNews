@@ -5,6 +5,8 @@ import androidx.annotation.Nullable;
 import com.example.myapplication.ai.ArticleSemantics;
 import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.KeywordEngine;
+import com.example.myapplication.ai.Noun;
+import com.example.myapplication.ai.NounWeights;
 import com.example.myapplication.ai.Vectors;
 
 import java.time.ZoneId;
@@ -41,25 +43,18 @@ public record Insights(
 
     /** 관계 맵 버블 수. 16개 초과 시 지도가 넓어지고 처음엔 축소된 상태로 보인다 (확대해서 탐색) */
     private static final int MAP_SIZE = 40;
-    /**
-     * 기사 벡터가 이만큼 비슷하면 버블을 잇는다. 2026년 12월에 실제로 하이라이트한 기사 13개로 재 보니
-     * 같은 주제는 0.49~0.70, 상관없는 기사는 0.23~0.35였다.
-     */
-    static final float LINK_SIMILARITY = 0.48f;
-    /** 버블마다 가장 비슷한 버블 하나는 이 값 이상이면 잇는다 (혼자 떨어진 버블을 줄임) */
-    static final float NEAREST_SIMILARITY = 0.42f;
-    /** 버블마다 AI 연결은 2개까지 (3개면 선이 많아 거미줄처럼 보인다) */
-    private static final int LINKS_PER_BUBBLE = 2;
+    private static final float OVERLAP_BONUS = 0.2f;
 
     /**
      * @param semantics 기사별 분석 결과 (제목 + 밑줄, 형태소 분석 + 임베딩). 아직 없으면 TF-IDF로 대신한다
      * @param userLinks 사용자가 지도에서 직접 묶은 버블 쌍 (AI 연결보다 우선, 개수 제한 없음)
      * @param fixedLabels 한 번 정해 저장한 버블 제목 (있으면 다시 계산하지 않는다)
+     * @param rule 버블을 얼마나 잘 이을지
      */
     public static Insights compute(List<Article> articles, List<Highlight> highlights,
                                    Map<String, ArticleSemantics> semantics,
                                    List<Relation> userLinks, Map<String, String> fixedLabels,
-                                   CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
+                                   LinkRule rule, CorpusIndex index, MapPeriod period, long now, ZoneId zone) {
         // 내 관심 키워드 + 추천 (전체 하이라이트 기준)
         StringBuilder text = new StringBuilder();
         Set<String> scrapped = new HashSet<>();
@@ -117,10 +112,9 @@ public record Insights(
         if (mapArticles.size() > MAP_SIZE) mapArticles = new ArrayList<>(mapArticles.subList(0, MAP_SIZE));
 
         // 버블 제목 = 기사 제목을 줄인 말 (10자 이내). 밑줄은 추천과 버블 연결에만 쓴다.
-        // 연결에 쓸 키워드·벡터 = 제목 + 밑줄 문장 (밑줄이 없으면 제목만. 기사 본문은 쓰지 않는다)
+        // 연결에 쓸 명사와 벡터 = 제목 + 밑줄 문장 (밑줄이 없으면 제목만. 기사 본문은 쓰지 않는다)
         Map<String, String> labels = new HashMap<>();
-        Map<String, List<String>> keywordsOf = new HashMap<>();
-        Map<String, List<String>> titleWordsOf = new HashMap<>();
+        Map<String, List<Noun>> nounsOf = new HashMap<>();
         Map<String, float[]> vectorOf = new HashMap<>();
         for (Article a : mapArticles) {
             List<Highlight> mine = byArticle.get(a.id());
@@ -128,21 +122,12 @@ public record Insights(
             ArticleSemantics sem = semantics.get(a.id());
             String fixed = fixedLabels.get(a.id());
             labels.put(a.id(), fixed != null ? fixed : labelFor(a, sem, index));
-            if (sem != null && !sem.keywords().isEmpty()) {
-                keywordsOf.put(a.id(), words(sem.keywords()));
-            } else {
-                // 분석 전: 기사 키워드(제목 기반) + 밑줄 키워드
-                List<String> kw = new ArrayList<>(a.keywords());
-                if (!mine.isEmpty()) kw.addAll(highlightKeywords(mine, index));
-                keywordsOf.put(a.id(), kw);
-            }
-            titleWordsOf.put(a.id(), sem != null && !sem.titleKeywords().isEmpty()
-                    ? words(sem.titleKeywords()) : a.keywords());
+            nounsOf.put(a.id(), sem != null && !sem.nouns().isEmpty() ? sem.nouns() : roughNouns(a, mine, index));
             if (sem != null && sem.vector() != null) vectorOf.put(a.id(), sem.vector());
         }
 
         return new Insights(index, interests, recommendations, mapArticles,
-                relations(mapArticles, keywordsOf, titleWordsOf, vectorOf, userLinks), labels);
+                relations(mapArticles, nounsOf, vectorOf, userLinks, rule, index), labels);
     }
 
     /** 기사별 핵심 단어를 모아 '내 관심 키워드' (여러 기사에 나올수록 큼) */
@@ -173,15 +158,19 @@ public record Insights(
     /**
      * 어느 버블끼리 이을지 정한다.
      *
-     * <p>둘 다 벡터가 있으면 {@link #LINK_SIMILARITY} 이상으로 비슷하거나, 제목의 핵심 단어가 같을 때 잇는다. 혼자
-     * 남는 버블을 줄이려고, 가장 비슷한 짝은 {@link #NEAREST_SIMILARITY}만 넘어도 잇는다. 벡터가 없으면 같은
-     * 키워드가 있는지 본다. 이렇게 찾은 연결은 버블마다 {@link #LINKS_PER_BUBBLE}개까지만 남긴다.
+     * <p>흔하지 않은 같은 단어가 있는 쌍만 본다. 그중 벡터가 {@link LinkRule#similarity} 이상으로 비슷하면 잇는다.
+     * 혼자 남는 버블을 줄이려고, 서로가 서로에게 가장 비슷한 짝은 {@link LinkRule#nearest}만 넘어도 잇는다. 벡터가
+     * 없으면 단어가 얼마나 겹치는지로 정한다. 이렇게 찾은 연결은 버블마다 {@link LinkRule#linksPerBubble}개까지만
+     * 남긴다.
      *
      * <p>사용자가 직접 묶은 쌍은 개수와 상관없이 모두 넣고 가장 세게 당긴다.
+     *
+     * @param nounsOf  기사 id별 명사 (제목과 밑줄)
+     * @param vectorOf 기사 id별 벡터. 임베딩 모델을 쓰지 않으면 비어 있다
      */
-    public static List<Relation> relations(List<Article> articles, Map<String, List<String>> keywordsOf,
-                                    Map<String, List<String>> titleWordsOf, Map<String, float[]> vectorOf,
-                                    List<Relation> userLinks) {
+    public static List<Relation> relations(List<Article> articles, Map<String, List<Noun>> nounsOf,
+                                    Map<String, float[]> vectorOf, List<Relation> userLinks, LinkRule rule,
+                                    CorpusIndex index) {
         // 지도에 있는 버블끼리의 사용자 묶음
         Set<String> onMap = new HashSet<>();
         for (Article a : articles) onMap.add(a.id());
@@ -211,28 +200,32 @@ public record Insights(
             }
         }
 
+        Map<String, Map<String, Float>> tableOf = new HashMap<>();
+        for (Article a : articles) {
+            tableOf.put(a.id(), NounWeights.table(nounsOf.getOrDefault(a.id(), Collections.emptyList()), index));
+        }
+
         List<Candidate> all = new ArrayList<>();
         for (int i = 0; i < articles.size(); i++) {
             for (int j = i + 1; j < articles.size(); j++) {
                 String a = articles.get(i).id();
                 String b = articles.get(j).id();
                 if (userPairs.contains(pairKey(a, b))) continue; // 사용자가 묶은 쌍은 아래에서 따로
-                List<String> shared = sharedWords(keywordsOf.get(a), keywordsOf.get(b));
+                List<String> shared = NounWeights.shared(nounsOf.getOrDefault(a, Collections.emptyList()),
+                        nounsOf.getOrDefault(b, Collections.emptyList()), index);
+                if (shared.size() < rule.sharedWords()) continue;
+                float overlap = NounWeights.overlap(tableOf.get(a), tableOf.get(b));
                 float[] va = vectorOf.get(a);
                 float[] vb = vectorOf.get(b);
                 if (va != null && vb != null) {
                     float sim = Vectors.dot(va, vb);
-                    boolean mutualBest = b.equals(nearest.get(a)) || a.equals(nearest.get(b));
-                    boolean sameTitleWord = !sharedWords(titleWordsOf.get(a), titleWordsOf.get(b)).isEmpty();
-                    if (sim < LINK_SIMILARITY && !(mutualBest && sim >= NEAREST_SIMILARITY) && !sameTitleWord) {
-                        continue;
-                    }
-                    if (sameTitleWord) sim = Math.max(sim, LINK_SIMILARITY);
-                    int strength = sim >= 0.62f ? 3 : sim >= 0.54f ? 2 : 1;
-                    all.add(new Candidate(new Relation(a, b, shared, strength), sim));
-                } else if (!shared.isEmpty()) {
-                    int strength = Math.min(shared.size(), 3);
-                    all.add(new Candidate(new Relation(a, b, shared, strength), 0.5f + 0.05f * strength));
+                    boolean mutualBest = b.equals(nearest.get(a)) && a.equals(nearest.get(b));
+                    if (sim < rule.similarity() && !(mutualBest && sim >= rule.nearest())) continue;
+                    // 비슷한 정도가 엇비슷하면 같은 단어가 많은 쪽부터 잇는다.
+                    all.add(new Candidate(new Relation(a, b, shared, rule.strengthOf(sim)),
+                            sim + OVERLAP_BONUS * overlap));
+                } else if (overlap >= rule.overlap()) {
+                    all.add(new Candidate(new Relation(a, b, shared, rule.strengthOfOverlap(overlap)), overlap));
                 }
             }
         }
@@ -244,7 +237,7 @@ public record Insights(
             int da = degree.getOrDefault(r.a(), 0);
             int db = degree.getOrDefault(r.b(), 0);
             // 아직 연결이 적은 버블이 하나라도 있으면 잇는다 (각 버블의 가장 강한 연결이 빠지지 않게)
-            if (da >= LINKS_PER_BUBBLE && db >= LINKS_PER_BUBBLE) continue;
+            if (da >= rule.linksPerBubble() && db >= rule.linksPerBubble()) continue;
             keep.add(r);
             degree.put(r.a(), da + 1);
             degree.put(r.b(), db + 1);
@@ -256,20 +249,6 @@ public record Insights(
 
     private static String pairKey(String a, String b) {
         return a.compareTo(b) < 0 ? a + '\u0000' + b : b + '\u0000' + a;
-    }
-
-    private static List<String> sharedWords(@Nullable List<String> a, @Nullable List<String> b) {
-        List<String> shared = new ArrayList<>();
-        if (a == null || b == null) return shared;
-        for (String k : a) {
-            for (String other : b) {
-                if (other.equalsIgnoreCase(k)) {
-                    shared.add(k);
-                    break;
-                }
-            }
-        }
-        return shared;
     }
 
     private static List<String> words(List<WeightedKeyword> keywords) {
@@ -285,13 +264,24 @@ public record Insights(
      */
     public static String labelFor(Article a, @Nullable ArticleSemantics semantics, CorpusIndex index) {
         if (semantics != null && !semantics.titleKeywords().isEmpty()) {
-            String label = KeywordEngine.shortLabel(words(semantics.titleKeywords()));
+            String label = KeywordEngine.shortLabel(words(semantics.titleKeywords()), a.title());
             if (label != null) return label;
         }
         return KeywordEngine.titleLabel(a.title(), index);
     }
 
-    /** 한 기사에서 밑줄 친 문장들의 핵심 키워드 (분석 결과가 아직 없을 때 쓰는 TF-IDF 방식) */
+    /** 형태소 분석 결과가 아직 없을 때 명사 대신 쓰는 키워드. 기사 키워드와 밑줄 친 문장의 키워드를 합친다. */
+    private static List<Noun> roughNouns(Article a, List<Highlight> highlights, CorpusIndex index) {
+        Set<String> words = new LinkedHashSet<>(a.keywords());
+        if (!highlights.isEmpty()) words.addAll(highlightKeywords(highlights, index));
+        List<Noun> nouns = new ArrayList<>();
+        for (String word : words) {
+            if (!word.isEmpty()) nouns.add(Noun.plain(word, 1));
+        }
+        return nouns;
+    }
+
+    /** 한 기사에서 밑줄 친 문장들의 핵심 키워드 (TF-IDF) */
     static List<String> highlightKeywords(List<Highlight> highlights, CorpusIndex index) {
         StringBuilder text = new StringBuilder();
         for (Highlight h : highlights) text.append(h.text()).append(' ');

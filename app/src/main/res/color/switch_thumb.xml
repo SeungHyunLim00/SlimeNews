@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 스위치 손잡이. 기본값은 켰을 때 글자색이라 메인 색 위에서 어둡게 보인다 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="?attr/colorOnSurface" android:state_enabled="false" />
+    <item android:color="@color/white" android:state_checked="true" />
+    <item android:color="?attr/colorOutline" />
+</selector>

@@ -17,7 +17,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="20dp"
         android:gravity="center"
         android:text="하이라이트 없음\n기사에서 문장을 길게 눌러 하이라이트 추가"
         android:textAppearance="?attr/textAppearanceBodyMedium"

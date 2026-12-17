@@ -50,4 +50,9 @@ public interface ArticleDao {
     @Query("DELETE FROM articles WHERE publishedAt < :cutoff AND readAt < :readCutoff AND pinnedAt < :readCutoff "
             + "AND id NOT IN (SELECT DISTINCT articleId FROM highlights)")
     void prune(long cutoff, long readCutoff);
+
+    /** 예전 버전이 받아 둔 조선일보 일본어판을 지운다. 사용자가 칠하거나 버블에 추가한 글은 남긴다. */
+    @Query("DELETE FROM articles WHERE url LIKE '%chosun.com/jp/%' AND pinnedAt = 0 "
+            + "AND id NOT IN (SELECT DISTINCT articleId FROM highlights)")
+    void deleteJapaneseEdition();
 }

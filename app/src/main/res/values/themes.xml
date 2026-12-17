@@ -1,18 +1,245 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Material 3 테마 (라이트/다크 자동, 안드로이드 12+ 에서는 배경화면 색으로 동적 색상 적용) -->
-    <style name="Theme.MyApplication" parent="Theme.Material3.DayNight.NoActionBar" />
+    <!-- 색은 배경화면을 따라가지 않고 colors.xml의 값으로 고정한다. 어두운 화면은 색 이름이 같은 values-night에서 온다 -->
+    <style name="Theme.MyApplication" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorOnPrimary">@color/on_brand</item>
+        <item name="colorPrimaryContainer">@color/brand_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_brand_container</item>
+        <item name="colorPrimaryInverse">@color/brand_inverse</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorOnSecondary">@color/on_secondary</item>
+        <item name="colorSecondaryContainer">@color/secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+        <item name="colorTertiary">@color/tertiary</item>
+        <item name="colorOnTertiary">@color/on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/on_tertiary_container</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_error</item>
+        <item name="colorErrorContainer">@color/error_container</item>
+        <item name="colorOnErrorContainer">@color/on_error_container</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="colorOnBackground">@color/on_surface</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorSurfaceVariant">@color/surface_highest</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorSurfaceDim">@color/surface_dim</item>
+        <item name="colorSurfaceBright">@color/card</item>
+        <item name="colorSurfaceContainerLowest">@color/surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/surface_low</item>
+        <item name="colorSurfaceContainer">@color/surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_highest</item>
+        <item name="colorSurfaceInverse">@color/surface_inverse</item>
+        <item name="colorOnSurfaceInverse">@color/on_surface_inverse</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/line</item>
 
-    <!-- 원문 화면 위쪽 바: 제목·부제를 작게 -->
-    <style name="TextAppearance.SlimeNews.ToolbarTitle" parent="TextAppearance.Material3.TitleSmall">
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.SlimeNews.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.SlimeNews.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.SlimeNews.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.SlimeNews.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.SlimeNews.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.SlimeNews.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.SlimeNews.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.SlimeNews.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.SlimeNews.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.SlimeNews.LabelSmall</item>
+
+        <item name="materialCardViewFilledStyle">@style/Widget.SlimeNews.Card</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.SlimeNews.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Widget.SlimeNews.Button.Text</item>
+        <item name="materialSwitchStyle">@style/Widget.SlimeNews.Switch</item>
+        <item name="chipStyle">@style/Widget.SlimeNews.Chip</item>
+        <item name="bottomNavigationStyle">@style/Widget.SlimeNews.BottomNavigation</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.SlimeNews.Dialog</item>
     </style>
 
-    <!-- 설정 탭의 작은 제목 -->
-    <style name="Widget.SlimeNews.SettingsHeader" parent="Widget.MaterialComponents.TextView">
-        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+    <!-- 창의 버튼과 고른 항목은 글자로 보이므로 글자용 메인 색을 쓴다 -->
+    <style name="ThemeOverlay.SlimeNews.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/brand_text</item>
+        <item name="colorSurfaceContainerHigh">@color/card</item>
+    </style>
+
+    <!-- 글자. 한글은 자간이 넓으면 흩어져 보여서 큰 글자일수록 조금 좁힌다 -->
+    <style name="TextAppearance.SlimeNews.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textSize">25sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="lineHeight">33sp</item>
+        <item name="android:lineHeight">33sp</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">21sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="lineHeight">28sp</item>
+        <item name="android:lineHeight">28sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">17sp</item>
+        <item name="android:letterSpacing">-0.015</item>
+        <item name="lineHeight">24sp</item>
+        <item name="android:lineHeight">24sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="lineHeight">21sp</item>
+        <item name="android:lineHeight">21sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="lineHeight">25sp</item>
+        <item name="android:lineHeight">25sp</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="lineHeight">21sp</item>
+        <item name="android:lineHeight">21sp</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">-0.005</item>
+        <item name="lineHeight">19sp</item>
+        <item name="android:lineHeight">19sp</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:lineHeight">20sp</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="lineHeight">17sp</item>
+        <item name="android:lineHeight">17sp</item>
+    </style>
+
+    <style name="TextAppearance.SlimeNews.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="lineHeight">15sp</item>
+        <item name="android:lineHeight">15sp</item>
+    </style>
+
+    <!-- "그동안 소식", "나를 위한 추천", "최근 메모와 스크랩" -->
+    <style name="TextAppearance.SlimeNews.SectionTitle" parent="TextAppearance.SlimeNews.TitleMedium">
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <!-- 원문 화면 위쪽 바: 제목·부제를 작게 -->
+    <style name="TextAppearance.SlimeNews.ToolbarTitle" parent="TextAppearance.SlimeNews.TitleSmall" />
+
+    <!-- 부품 -->
+    <style name="Widget.SlimeNews.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/card</item>
+        <item name="cardCornerRadius">20dp</item>
+    </style>
+
+    <style name="Widget.SlimeNews.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">@color/button_text</item>
+        <item name="iconTint">@color/button_text</item>
+    </style>
+
+    <style name="Widget.SlimeNews.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textColor">@color/button_text</item>
+        <item name="iconTint">@color/button_text</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+    </style>
+
+    <!-- 화면의 주된 동작 하나에만 쓰는 큰 버튼 -->
+    <style name="Widget.SlimeNews.Button.Large" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.SlimeNews.TitleSmall</item>
+    </style>
+
+    <!-- 뉴스 지도의 기간 고르기 (오늘 / 이번 주) -->
+    <style name="Widget.SlimeNews.Button.Segment" parent="Widget.SlimeNews.Button.Outlined">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:textColor">@color/toggle_content</item>
+        <item name="backgroundTint">@color/toggle_container</item>
+        <item name="strokeColor">@color/toggle_stroke</item>
+    </style>
+
+    <style name="Widget.SlimeNews.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/switch_thumb</item>
+    </style>
+
+    <!-- 부모가 필터 칩이라 그냥 두면 누를 때마다 켜지고 꺼진다. 필터로 쓰는 곳에서만 setCheckable(true)를 부른다 -->
+    <style name="Widget.SlimeNews.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:checkable">false</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="chipCornerRadius">18dp</item>
+        <item name="chipBackgroundColor">@color/toggle_container</item>
+        <item name="chipStrokeColor">@color/toggle_stroke</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textColor">@color/toggle_content</item>
+    </style>
+
+    <style name="Widget.SlimeNews.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/card</item>
+        <item name="itemTextColor">@color/nav_label</item>
+    </style>
+
+    <!-- 설정 탭: 묶음 제목 -->
+    <style name="Widget.SlimeNews.SettingsHeader" parent="Widget.MaterialComponents.TextView">
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:textColor">@color/brand_text</item>
+    </style>
+
+    <!-- 설정 탭: 묶음 테두리. 뒤의 로고가 비치도록 속을 비운다 -->
+    <style name="Widget.SlimeNews.SettingsCard" parent="Widget.SlimeNews.Card">
+        <item name="cardBackgroundColor">@android:color/transparent</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- 설정 탭: 켜고 끄는 항목 -->
+    <style name="Widget.SlimeNews.SettingsSwitch" parent="Widget.SlimeNews.Switch">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:drawablePadding">16dp</item>
+        <item name="android:drawableTint">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <!-- 설정 탭: 누르면 창이 뜨는 항목 -->
+    <style name="Widget.SlimeNews.SettingsRow" parent="">
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
     </style>
 
     <!-- 설정 탭의 설명 글 -->

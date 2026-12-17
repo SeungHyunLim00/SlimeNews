@@ -26,8 +26,10 @@
         android:id="@+id/reader_notice"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="8dp"
         android:animateLayoutChanges="true"
-        android:background="?attr/colorSecondaryContainer"
+        android:background="@drawable/bg_notice"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
@@ -55,7 +57,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/reader_notice_action"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.SlimeNews.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="기사로"
@@ -85,12 +87,12 @@
         android:id="@+id/reader_bottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainer"
+        android:background="@drawable/bg_bottom_bar"
         android:elevation="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="10dp">
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="12dp">
 
         <ImageView
             android:id="@+id/reader_pen_icon"

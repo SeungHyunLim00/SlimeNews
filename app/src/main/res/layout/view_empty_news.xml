@@ -40,14 +40,15 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/empty_retry"
-        android:layout_width="wrap_content"
+        style="@style/Widget.SlimeNews.Button.Large"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="28dp"
         android:text="다시 시도" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/empty_demo"
-        style="@style/Widget.Material3.Button.OutlinedButton"
+        style="@style/Widget.SlimeNews.Button.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"

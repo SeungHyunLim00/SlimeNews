@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * RSS 2.0 피드에서 기사 목록을 읽는다.
@@ -36,6 +37,8 @@ public final class RssParser {
     /** 이보다 긴 태그는 키워드가 아니라 문장을 넣어 둔 것이다. */
     private static final int MAX_TAG_LENGTH = 20;
 
+    private static final Pattern HANGUL = Pattern.compile("[가-힣]");
+
     private RssParser() {
     }
 
@@ -54,13 +57,17 @@ public final class RssParser {
         return result;
     }
 
-    /** @return 제목이나 주소가 없어서 쓸 수 없는 기사면 null */
+    /** @return 제목이나 주소가 없어서 쓸 수 없거나 한국어가 아닌 기사면 null */
     @Nullable
     private static RawArticle parseItem(Element item, FeedConfig feed) {
         String title = plainTitle(item);
         String guid = textOf(item, GUID);
         String link = firstNonNull(textOf(item, LINK), guid);
         if (title == null || link == null) {
+            return null;
+        }
+        // 조선일보 '전체 기사' 피드에는 일본어판(/jp/...)이 섞여 온다. 주소에 opinion이 있으면 오피니언에까지 들어간다.
+        if (!HANGUL.matcher(title).find()) {
             return null;
         }
         List<String> tags = tagsOf(item);

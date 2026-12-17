@@ -65,6 +65,9 @@ public interface ScrapDao {
     @Upsert
     void saveSummary(SummaryEntity summary);
 
+    @Query("DELETE FROM summaries WHERE engine = :engine")
+    void deleteSummariesBy(String engine);
+
     // 아래는 위의 트랜잭션 메서드가 쓰는 조각들
 
     @Insert

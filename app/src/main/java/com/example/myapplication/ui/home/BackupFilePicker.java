@@ -18,7 +18,7 @@ import com.example.myapplication.backup.BackupStore;
 import com.example.myapplication.backup.BackupWorker;
 
 /**
- * 백업할 .md 파일을 고르는 시스템 창. 내 파일이나 드라이브 어디든 고를 수 있다.
+ * 하이라이트를 내보낼 .md 파일을 고르는 시스템 창. 내 파일이나 드라이브 어디든 고를 수 있다.
  *
  * <p>결과를 받으려면 Activity가 시작되기 전에 등록해야 하므로 Activity의 필드로 만들어 둔다.
  */
@@ -28,10 +28,13 @@ public class BackupFilePicker {
     private static final String DEFAULT_NAME = "SlimeNews_보관함.md";
 
     private final ComponentActivity activity;
+    private final Runnable onFileReady;
     private final ActivityResultLauncher<String> launcher;
 
-    public BackupFilePicker(ComponentActivity activity) {
+    /** @param onFileReady 파일을 고르고 나서 부른다. 고르지 않고 닫으면 부르지 않는다 */
+    public BackupFilePicker(ComponentActivity activity, Runnable onFileReady) {
         this.activity = activity;
+        this.onFileReady = onFileReady;
         launcher = activity.registerForActivityResult(new CreateDocument("text/markdown"), this::onPicked);
     }
 
@@ -54,6 +57,7 @@ public class BackupFilePicker {
         Backup.forgetFileCopy(activity);
         new BackupStore(activity).setFile(uri, nameOf(uri));
         BackupWorker.schedule(activity);
+        onFileReady.run();
     }
 
     private String nameOf(Uri uri) {

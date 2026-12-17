@@ -33,9 +33,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
-        resources {
-            // KOMORAN 은 가벼운(light) 사전만 쓴다 (full 사전 4MB 제외)
-            excludes += "models_full/**"
+        jniLibs {
+            // Kiwi 라이브러리는 폰에서 쓰는 arm64 것만 넣는다 (x86_64 는 18MB)
+            excludes += "lib/x86_64/libKiwiJava.so"
         }
     }
 }
@@ -60,8 +60,8 @@ dependencies {
 
     // 문장 임베딩 (EmbeddingGemma 300M, LiteRT 런타임은 Google Play 서비스에서)
     implementation(libs.play.services.litert)
-    // 한국어 형태소 분석 (키워드 후보 = 명사)
-    implementation(libs.komoran)
+    // 한국어 형태소 분석기 Kiwi. 저장소에 올라와 있지 않아 GitHub 릴리스에서 받은 파일을 쓴다
+    implementation(files("libs/kiwi-android-v0.26.0.aar"))
 
     // 백그라운드 작업 (세션이 열릴 때 뉴스 받기, 15분마다 속보 확인)
     implementation(libs.androidx.work.runtime)

@@ -22,7 +22,6 @@ import com.example.myapplication.viewmodel.InsightsViewModel;
 import com.example.myapplication.viewmodel.NewsViewModel;
 import com.example.myapplication.viewmodel.ScrapViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.card.MaterialCardView;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -57,7 +56,7 @@ public class ScrapScreen {
 
         MaterialToolbar toolbar = root.findViewById(R.id.scrap_toolbar);
         toolbar.setNavigationOnClickListener(v -> onBack.run());
-        // 오른쪽 위: 공유 = 칠한 문장을 글로 보내기, 휴지통 = 버블(이 기사) 삭제
+        // 오른쪽 위: 공유 = 칠한 문장을 글로 보내기, 휴지통 = 슬라임(이 기사) 삭제
         shareItem = toolbar.getMenu().add(0, MENU_SHARE, 0, "공유").setIcon(R.drawable.ic_share);
         shareItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.getMenu().add(0, MENU_DELETE, 1, "슬라임 삭제").setIcon(R.drawable.ic_delete)
@@ -86,42 +85,46 @@ public class ScrapScreen {
         content.removeAllViews();
 
         // 머리말: 분야 · 제목 · 출처
-        content.addView(Ui.categoryTag(c, article.category()));
+        content.addView(Ui.categoryTag(c, article.category()), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView title = new TextView(c);
-        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setTextAppearance(R.style.TextAppearance_SlimeNews_HeadlineSmall);
         title.setText(article.title());
-        add(title, 8);
+        add(title, 12);
         TextView meta = new TextView(c);
-        meta.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
+        meta.setTextAppearance(R.style.TextAppearance_SlimeNews_LabelMedium);
         meta.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
         meta.setText(article.source() + " · " + Ui.timeAgo(article.publishedAt()) + " · 하이라이트 " + highlights.size() + "개");
-        add(meta, 6);
+        add(meta, 8);
 
         if (highlights.isEmpty()) {
             TextView empty = new TextView(c);
-            empty.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            empty.setTextAppearance(R.style.TextAppearance_SlimeNews_BodyMedium);
             empty.setTextColor(Ui.themeColor(c, com.google.android.material.R.attr.colorOnSurfaceVariant));
             empty.setText("칠한 문장 없음");
             add(empty, 12);
             return;
         }
 
-        // 칠한 문장 카드
-        MaterialCardView card = new MaterialCardView(c, null, com.google.android.material.R.attr.materialCardViewFilledStyle);
-        card.setCardBackgroundColor(Ui.themeColor(c, com.google.android.material.R.attr.colorSurfaceContainerLow));
+        heading("칠한 문장");
         LinearLayout quotes = new LinearLayout(c);
         quotes.setOrientation(LinearLayout.VERTICAL);
-        quotes.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
         for (Highlight h : highlights) {
             quotes.addView(ScrapWidgets.highlightRow(quotes, h, false,
                     () -> navigator.openReader(articleId, h.id()),
                     () -> scraps.removeHighlight(h.id())));
         }
-        card.addView(quotes);
-        add(card, 12);
+        add(quotes, 10);
 
-        add(ScrapWidgets.summaryBlock(content, insights.summaryOf(articleId), insights.isSummarizing(articleId)), 16);
+        heading("AI 요약");
+        add(ScrapWidgets.summaryBlock(content, insights.summaryOf(articleId), insights.isSummarizing(articleId)), 10);
+    }
+
+    private void heading(String text) {
+        TextView view = new TextView(content.getContext());
+        view.setTextAppearance(R.style.TextAppearance_SlimeNews_TitleMedium);
+        view.setText(text);
+        add(view, 24);
     }
 
     /** 칠한 문장과 원문 링크, AI 요약을 메신저 등으로 보낸다 (기사 본문은 넣지 않는다) */
@@ -131,7 +134,7 @@ public class ScrapScreen {
         if (article == null || highlights.isEmpty()) return;
         String text = ScrapExport.shareText(
                 new ScrapExport.Entry(article, highlights, insights.summaryOf(articleId)), ZoneId.systemDefault());
-        ShareSheet.text(root.getContext(), article.title(), text);
+        ShareSheet.text(root.getContext(), text);
     }
 
     private void add(View view, int marginTopDp) {

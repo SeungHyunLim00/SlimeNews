@@ -223,6 +223,11 @@ public class NewsRepository {
         });
     }
 
+    /** 이 엔진이 만든 요약을 지운다. 다른 엔진으로 다시 요약하려고 할 때 쓴다. */
+    public void deleteSummariesBy(SummaryEngine engine) {
+        executors.diskIO().execute(() -> scrapDao.deleteSummariesBy(engine.name()));
+    }
+
     // 버블 지도
 
     /** 원문 화면의 '버블에 추가' / '버블에서 빼기' */

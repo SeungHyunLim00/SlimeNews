@@ -48,9 +48,20 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
     @Nullable
     private GenerativeModelFutures futures;
     private volatile boolean downloading = false;
+    /** 설정에서 이 모델을 골랐는지. 아니면 기기가 지원해도 경량 요약만 한다 */
+    private volatile boolean enabled = true;
 
     public GeminiNanoScrapSummarizer(ScrapSummarizer fallback) {
         this.fallback = fallback;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    /** 설정에서 이 모델을 고른 직후에 부른다. 기기에 모델이 없으면 바로 내려받는다. */
+    public void prepare() {
+        if (refreshStatus() == FeatureStatus.DOWNLOADABLE) startDownload();
     }
 
     /** 화면에서 관찰하는 엔진 상태 */
@@ -88,7 +99,7 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
         return status;
     }
 
-    /** 사용자가 처음 AI 요약을 요청했을 때만 모델을 내려받는다 (용량이 크므로) */
+    /** 용량이 커서 앱을 켤 때 받지 않고, 처음 요약하거나 설정에서 이 모델을 골랐을 때만 내려받는다 */
     private void startDownload() {
         if (downloading) return;
         downloading = true;
@@ -123,6 +134,8 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
         // 경량 엔진으로 먼저 만들어 두고, 되는 기기에서만 요약문을 Gemini Nano 것으로 바꾼다.
         ScrapSummary base = fallback.summarize(article, highlights, index);
 
+        if (!enabled) return base;
+
         int status = refreshStatus();
         if (status == FeatureStatus.DOWNLOADABLE) {
             startDownload();
@@ -132,7 +145,7 @@ public class GeminiNanoScrapSummarizer implements ScrapSummarizer, AutoCloseable
 
         try {
             Digest digest = generateDigest(article, highlights);
-            if (digest == null) return base;
+            if (digest == null || !enabled) return base; // 만드는 사이에 설정에서 경량 모델로 바꿨을 수 있다
 
             // 모델 키워드를 앞에, 경량 엔진 키워드를 뒤에 붙이고 중복 제거 후 5개
             List<WeightedKeyword> merged = new ArrayList<>();

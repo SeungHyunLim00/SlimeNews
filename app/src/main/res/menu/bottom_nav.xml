@@ -2,18 +2,18 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/tab_map"
-        android:icon="@drawable/ic_bubbles"
+        android:icon="@drawable/ic_tab_map"
         android:title="내 슬라임" />
     <item
         android:id="@+id/tab_feed"
-        android:icon="@drawable/ic_feed"
+        android:icon="@drawable/ic_tab_feed"
         android:title="최신 뉴스" />
     <item
         android:id="@+id/tab_archive"
-        android:icon="@drawable/ic_bookmark"
+        android:icon="@drawable/ic_tab_archive"
         android:title="보관함" />
     <item
         android:id="@+id/tab_settings"
-        android:icon="@drawable/ic_settings"
+        android:icon="@drawable/ic_tab_settings"
         android:title="설정" />
 </menu>

@@ -63,6 +63,8 @@ import java.util.Set;
 public class ReaderScreen {
 
     private static String script; // assets/highlighter.js (한 번만 읽는다)
+    /** 페이지를 불러오는 동안, 못 찾은 문장을 다시 찾아보는 간격 */
+    private static final long RETRY_MS = 400;
 
     private final Context context;
     /** 광고 가리기 (설정 탭에서 켜고 끔). 원문을 여는 순간의 설정을 쓴다 */
@@ -90,11 +92,16 @@ public class ReaderScreen {
     @Nullable
     private String landedUrl = null;
     private boolean onArticlePage = false;
-    /** 기사 페이지 로드가 끝난 횟수 (0이면 아직 칠할 수 없음) */
-    private int pageLoads = 0;
+    /** 페이지가 글자를 그리기 시작했는지. 이때부터 칠할 수 있다 */
+    private boolean pageVisible = false;
+    /** 사진과 광고까지 다 불러왔는지. 그 전에는 문장을 못 찾아도 실패로 보지 않는다 */
+    private boolean pageLoaded = false;
     private Set<Long> missing = Collections.emptySet();
     @Nullable
     private Long pendingFocus;
+    /** 이미 찾아가 보여 준 하이라이트 */
+    @Nullable
+    private Long focused;
     private List<Highlight> lastSynced = null;
     /** 사용자가 누르지 않았는데 페이지가 스스로 다른 주소로 넘어가는 중인지 */
     private boolean autoRedirect = false;
@@ -209,24 +216,33 @@ public class ReaderScreen {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageVisible = false;
+                pageLoaded = false;
+                missing = Collections.emptySet();
+                handler.removeCallbacks(resync);
                 if (url != null) {
                     currentUrl = url;
                     updateSubtitle(article);
                 }
             }
 
+            /** 글자가 보이기 시작할 때. 사진과 광고를 다 받을 때까지는 몇 초가 더 걸려서 여기서 먼저 칠한다. */
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                if (url == null || pageVisible) return;
+                pageVisible = true;
+                arriveAt(url);
+                if (onArticlePage) sync();
+                render();
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url == null) return;
                 if (blockAds) view.evaluateJavascript(AdBlocker.HIDE_SCRIPT, null); // 남은 광고 자리 숨기기
-                if (landedUrl == null) {
-                    landedUrl = url;
-                } else if (autoRedirect && !userTouched && !sameDocument(url, landedUrl)) {
-                    // 사이트가 스스로 넘긴 페이지(모바일 기사 주소 등)도 같은 기사로 본다
-                    landedUrl = url;
-                }
-                autoRedirect = false;
-                onArticlePage = sameDocument(url, landedUrl);
+                pageVisible = true;
+                pageLoaded = true;
+                arriveAt(url);
                 if (onArticlePage) onArticlePageLoaded();
                 render();
             }
@@ -235,7 +251,7 @@ public class ReaderScreen {
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 if (url != null) {
                     currentUrl = url;
-                    if (landedUrl != null) onArticlePage = sameDocument(url, landedUrl);
+                    if (landedUrl != null) arriveAt(url);
                     updateSubtitle(article);
                     render();
                 }
@@ -285,6 +301,17 @@ public class ReaderScreen {
         return false;
     }
 
+    /** 지금 페이지가 기사 페이지인지 정한다. 처음 도착한 곳과, 거기서 사이트가 스스로 넘긴 곳(모바일 주소 등)이 기사다. */
+    private void arriveAt(String url) {
+        if (landedUrl == null) {
+            landedUrl = url;
+        } else if (!sameDocument(url, landedUrl)) {
+            if (autoRedirect && !userTouched) landedUrl = url;
+            autoRedirect = false;
+        }
+        onArticlePage = sameDocument(url, landedUrl);
+    }
+
     // 하이라이트
 
     /** 선택한 문장을 페이지 스크립트로 읽어 저장 */
@@ -330,14 +357,27 @@ public class ReaderScreen {
             } catch (JSONException | NullPointerException e) {
                 notFound.clear();
             }
-            missing = notFound;
-            if (pendingFocus != null) {
-                if (!missing.contains(pendingFocus)) {
-                    webView.evaluateJavascript("window.__slime.focus(" + pendingFocus + ")", null);
-                }
-                pendingFocus = null;
+            if (pageLoaded) {
+                missing = notFound;
+            } else if (!notFound.isEmpty()) {
+                // 본문이 아직 다 안 왔다. 조금 뒤에 다시 찾는다
+                handler.removeCallbacks(resync);
+                handler.postDelayed(resync, RETRY_MS);
             }
+            focusPending();
             render();
+        });
+    }
+
+    /** 특정 문장을 보려고 열었으면 그 문장으로 간다. 아직 안 칠해졌으면 다음에 칠할 때 다시 해 본다. */
+    private void focusPending() {
+        if (pendingFocus == null) return;
+        long id = pendingFocus;
+        webView.evaluateJavascript("window.__slime.focus(" + id + ")", found -> {
+            if ("true".equals(found)) {
+                pendingFocus = null;
+                focused = id;
+            }
         });
     }
 
@@ -346,7 +386,7 @@ public class ReaderScreen {
 
     /** 탭한 자리가 칠한 문장이면 그 문장 바로 위에 작은 색 고르기·삭제 막대를 띄운다 */
     private void onPageTapped(float x, float y) {
-        if (!onArticlePage || pageLoads == 0) return;
+        if (!onArticlePage || !pageVisible) return;
         float density = webView.getResources().getDisplayMetrics().density;
         String js = "window.__slime && window.__slime.markAt(" + (x / density) + "," + (y / density) + ")";
         webView.evaluateJavascript(js, result -> {
@@ -435,13 +475,16 @@ public class ReaderScreen {
     }
 
     private final Runnable resync = () -> {
-        // 본문을 늦게 그리는 사이트를 위해 한 번 더 시도
-        if (onArticlePage && !missing.isEmpty()) sync();
+        if (!onArticlePage || !pageVisible) return;
+        if (!pageLoaded || !missing.isEmpty()) sync();
     };
 
     private void onArticlePageLoaded() {
-        pageLoads++;
         sync();
+        if (focused != null && !userTouched) {
+            webView.evaluateJavascript("window.__slime.keepInView(" + focused + ")", null);
+        }
+        // 다 불러온 뒤에 본문을 그리는 사이트를 위해 한 번 더 시도
         handler.removeCallbacks(resync);
         handler.postDelayed(resync, 1500);
     }
@@ -453,7 +496,7 @@ public class ReaderScreen {
         List<Highlight> highlights = scraps.highlightsFor(articleId);
 
         // 저장·삭제로 목록이 바뀌면 다시 칠한다
-        if (pageLoads > 0 && onArticlePage && !highlights.equals(lastSynced)) sync();
+        if (pageVisible && onArticlePage && !highlights.equals(lastSynced)) sync();
 
         renderNotice(highlights.isEmpty());
         renderPinAction(highlights.isEmpty());
@@ -545,7 +588,6 @@ public class ReaderScreen {
                         webView.evaluateJavascript("window.__slime && window.__slime.focus(" + h.id() + ")", null);
                     },
                     () -> scraps.removeHighlight(h.id()));
-            row.setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8));
             list.addView(row);
         }
     }

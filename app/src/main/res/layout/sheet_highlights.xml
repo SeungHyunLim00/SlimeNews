@@ -18,12 +18,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textStyle="bold" />
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sheet_show_scrap"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.SlimeNews.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="스크랩·요약 보기" />
@@ -37,6 +36,7 @@
             android:id="@+id/sheet_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical"
+            android:paddingTop="8dp" />
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

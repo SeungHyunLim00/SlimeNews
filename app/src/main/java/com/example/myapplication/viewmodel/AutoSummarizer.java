@@ -74,6 +74,11 @@ class AutoSummarizer {
         summarizeMissing();
     }
 
+    /** 요약 모델을 바꿨을 때. 이미 해 본 기사도 요약이 지워지면 다시 요약하게 한다. */
+    void forgetAttempts() {
+        attempted.clear();
+    }
+
     private void summarizeMissing() {
         for (ScrapGroup scrap : ScrapGroup.of(highlights, this::article)) {
             String id = scrap.article().id();

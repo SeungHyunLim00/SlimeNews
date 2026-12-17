@@ -56,7 +56,7 @@ public final class KeywordEngine {
             "그는", "그녀", "이에", "여기", "것으로", "것이", "것은", "것을",
             // 제목에 흔한데 뜻이 없는 말 (2026-12 실제 로그: '최대', '필요', '어치'가 버블 제목이 됐다)
             "필요", "최대", "최소", "어치", "주요", "사실", "과정", "이유", "결과", "가능성", "입장",
-            "확인", "강조", "언급", "진행"));
+            "확인", "강조", "언급", "진행", "cm", "mm", "km", "kg"));
 
     private static String lower(String s) {
         return s.toLowerCase(Locale.ROOT);
@@ -223,8 +223,20 @@ public final class KeywordEngine {
         return picked.isEmpty() ? null : String.join(" ", picked);
     }
 
-    private static String cleanTitle(String title) {
+    /** 제목에서 [속보]나 (종합)처럼 괄호로 묶인 부분을 뺀다. */
+    static String cleanTitle(String title) {
         return title.replaceAll("\\[[^\\]]*\\]|\\([^)]*\\)|<[^>]*>", " ").trim();
+    }
+
+    /** {@link #shortLabel}로 고른 단어를 제목에 나온 순서대로 놓는다. '현대캐피탈 박우영'보다 제목 순서가 읽기 좋다. */
+    @Nullable
+    public static String shortLabel(List<String> words, String title) {
+        String label = shortLabel(words);
+        if (label == null) return null;
+        String lowerTitle = lower(title);
+        List<String> ordered = new ArrayList<>(Arrays.asList(label.split(" ")));
+        ordered.sort(Comparator.comparingInt((String w) -> lowerTitle.indexOf(lower(w))));
+        return String.join(" ", ordered);
     }
 
     @Nullable

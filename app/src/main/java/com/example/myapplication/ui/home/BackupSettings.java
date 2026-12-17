@@ -3,6 +3,7 @@ package com.example.myapplication.ui.home;
 import android.app.Activity;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.example.myapplication.R;
 import com.example.myapplication.backup.BackupStore;
@@ -28,10 +29,11 @@ class BackupSettings {
     private final Runnable pickFile;
     private final BackupStore store;
 
-    private final MaterialButton fileButton;
-    private final MaterialButton notionButton;
+    private final TextView fileText;
+    private final TextView notionText;
     private final MaterialSwitch autoSwitch;
-    private final MaterialButton daysButton;
+    private final View daysRow;
+    private final TextView daysText;
     private final MaterialButton backupNowButton;
     private final TextView resultText;
 
@@ -41,16 +43,17 @@ class BackupSettings {
         this.pickFile = pickFile;
         store = new BackupStore(activity);
 
-        fileButton = root.findViewById(R.id.backup_file);
-        notionButton = root.findViewById(R.id.backup_notion);
+        fileText = root.findViewById(R.id.backup_file_value);
+        notionText = root.findViewById(R.id.backup_notion_value);
         autoSwitch = root.findViewById(R.id.backup_auto);
-        daysButton = root.findViewById(R.id.backup_days);
+        daysRow = root.findViewById(R.id.backup_days);
+        daysText = root.findViewById(R.id.backup_days_value);
         backupNowButton = root.findViewById(R.id.backup_now);
         resultText = root.findViewById(R.id.backup_result);
 
-        fileButton.setOnClickListener(v -> onFileClick());
-        notionButton.setOnClickListener(v -> onNotionClick());
-        daysButton.setOnClickListener(v -> chooseDays());
+        root.findViewById(R.id.backup_file).setOnClickListener(v -> onFileClick());
+        root.findViewById(R.id.backup_notion).setOnClickListener(v -> onNotionClick());
+        daysRow.setOnClickListener(v -> chooseDays());
         backupNowButton.setOnClickListener(v -> backupNow());
         autoSwitch.setChecked(store.isAuto());
         autoSwitch.setOnCheckedChangeListener((button, checked) -> {
@@ -66,14 +69,14 @@ class BackupSettings {
         boolean hasFile = store.file() != null;
         boolean hasNotion = store.hasNotion();
         boolean hasTarget = hasFile || hasNotion;
-        fileButton.setText(hasFile ? "파일: " + store.fileName() : "백업할 .md 파일 정하기");
-        notionButton.setText(hasNotion ? "노션: " + store.notionTitle() : "노션 연결하기");
+        fileText.setText(hasFile ? store.fileName() : "파일 선택 안 함");
+        notionText.setText(hasNotion ? store.notionTitle() : "연결 안 됨");
 
         boolean auto = hasTarget && store.isAuto();
         autoSwitch.setEnabled(hasTarget);
         autoSwitch.setChecked(auto);
-        daysButton.setVisibility(auto ? View.VISIBLE : View.GONE);
-        daysButton.setText("주기: " + daysLabel(store.days()));
+        daysRow.setVisibility(auto ? View.VISIBLE : View.GONE);
+        daysText.setText(daysLabel(store.days()));
         backupNowButton.setVisibility(hasTarget ? View.VISIBLE : View.GONE);
 
         boolean backedUp = store.resultAt() != 0;
@@ -90,16 +93,28 @@ class BackupSettings {
             pickFile.run();
             return;
         }
+        String[] actions = {"지금 내보내기", "다른 파일로 내보내기", "이 파일 그만 쓰기 (파일은 유지)"};
         new MaterialAlertDialogBuilder(activity)
-                .setTitle("백업 파일")
-                .setMessage(store.fileName() + "\n\n그만 써도 파일은 유지")
-                .setNeutralButton("취소", null)
-                .setNegativeButton("그만 쓰기", (dialog, which) -> {
-                    store.setFile(null, "");
-                    BackupWorker.schedule(activity);
+                .setTitle(store.fileName())
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        exportToFile();
+                    } else if (which == 1) {
+                        pickFile.run();
+                    } else {
+                        store.setFile(null, "");
+                        BackupWorker.schedule(activity);
+                    }
                 })
-                .setPositiveButton("다른 파일로", (dialog, which) -> pickFile.run())
                 .show();
+    }
+
+    /** 정해 둔 파일에 하이라이트를 모두 쓴다. 결과 글은 화면 아래쪽에 있어 안 보일 수 있으므로 토스트로도 알린다. */
+    void exportToFile() {
+        backup.backupNow(true, false, message -> {
+            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+            render();
+        });
     }
 
     private void onNotionClick() {

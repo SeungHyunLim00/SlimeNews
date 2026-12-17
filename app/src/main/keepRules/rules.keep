@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Kiwi 는 C++ 코드가 자바 클래스와 필드를 이름으로 찾는다. 이름이 바뀌거나 지워지면 앱이 죽는다.
+-keep class kr.pe.bab2min.** { *; }

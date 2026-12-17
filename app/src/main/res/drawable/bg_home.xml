@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 바탕. 맨 위에만 메인 색이 옅게 번진다 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface" />
+        </shape>
+    </item>
+    <item
+        android:gravity="top"
+        android:height="260dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/surface"
+                android:startColor="@color/home_glow" />
+        </shape>
+    </item>
+</layer-list>

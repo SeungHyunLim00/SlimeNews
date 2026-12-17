@@ -134,7 +134,7 @@ class ArchiveAdapter extends ListAdapter<ArchiveRow, RecyclerView.ViewHolder> {
 
         void bind(ArchiveRow.Interests row) {
             Context context = itemView.getContext();
-            int container = Ui.themeColor(context, com.google.android.material.R.attr.colorSurface);
+            int container = context.getColor(R.color.card);
             int content = Ui.themeColor(context, com.google.android.material.R.attr.colorOnSurface);
             chips.removeAllViews();
             for (WeightedKeyword k : row.keywords()) {

@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 칠한 문장 한 줄. 누르면 원문의 그 위치로 이동 -->
+<!-- 칠한 문장 한 줄. 누르면 원문의 그 위치로 이동. 바탕은 ScrapWidgets가 형광펜 색으로 옅게 칠한다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
+    android:layout_marginBottom="8dp"
+    android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingVertical="4dp">
+    android:paddingVertical="12dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="6dp">
 
     <!-- 형광펜 색 띠 -->
     <View
@@ -18,7 +21,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -40,11 +43,11 @@
 
     <ImageButton
         android:id="@+id/quote_delete"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="하이라이트 삭제"
-        android:padding="8dp"
+        android:padding="9dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_delete"
         app:tint="?attr/colorOnSurfaceVariant" />

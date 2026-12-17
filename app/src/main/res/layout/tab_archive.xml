@@ -25,8 +25,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="보관함"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                android:textStyle="bold" />
+                android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
             <!-- 보관함 전체를 .md 파일로 공유 (하이라이트가 없으면 숨김) -->
             <com.google.android.material.button.MaterialButton
@@ -37,6 +36,7 @@
                 android:contentDescription="보관함 전체 내보내기"
                 android:text="내보내기"
                 android:visibility="gone"
+                app:backgroundTint="@color/card"
                 app:icon="@drawable/ic_share" />
         </LinearLayout>
 
@@ -47,12 +47,12 @@
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
-        <!-- 기기 안 AI 상태: 요약 엔진(Gemini Nano / 경량 모델) + 키워드·버블 연결 엔진 -->
+        <!-- 기기 안 AI 상태: 요약 엔진(Gemini Nano / 경량 모델) + 키워드·슬라임 연결 엔진 -->
         <TextView
             android:id="@+id/archive_ai"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="2dp"
             android:textAppearance="?attr/textAppearanceLabelSmall"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -62,15 +62,23 @@
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="제목·문장·키워드 검색"
+            android:layout_marginTop="16dp"
             android:visibility="gone"
-            app:endIconMode="clear_text">
+            app:boxBackgroundColor="@color/card"
+            app:boxCornerRadiusBottomEnd="28dp"
+            app:boxCornerRadiusBottomStart="28dp"
+            app:boxCornerRadiusTopEnd="28dp"
+            app:boxCornerRadiusTopStart="28dp"
+            app:boxStrokeWidth="0dp"
+            app:endIconMode="clear_text"
+            app:hintEnabled="false"
+            app:startIconDrawable="@drawable/ic_search">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/archive_search"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:hint="제목·문장·키워드 검색"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
                 android:maxLines="1" />

@@ -11,6 +11,7 @@ import androidx.lifecycle.Observer;
 
 import com.example.myapplication.AppExecutors;
 import com.example.myapplication.ai.AiEngineState;
+import com.example.myapplication.ai.AiSettings;
 import com.example.myapplication.ai.ArticleSemantics;
 import com.example.myapplication.ai.CorpusIndex;
 import com.example.myapplication.ai.GeminiNanoScrapSummarizer;
@@ -23,6 +24,7 @@ import com.example.myapplication.context.Story;
 import com.example.myapplication.data.Article;
 import com.example.myapplication.data.Highlight;
 import com.example.myapplication.data.Insights;
+import com.example.myapplication.data.LinkRule;
 import com.example.myapplication.data.MapPeriod;
 import com.example.myapplication.data.NewsRepository;
 import com.example.myapplication.data.Relation;
@@ -56,6 +58,7 @@ public class InsightsViewModel extends AndroidViewModel {
     private final AppExecutors executors = AppExecutors.get();
     private final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
 
+    private final AiSettings aiSettings;
     // 모델이 메모리를 많이 써서 이 ViewModel이 사라질 때 같이 닫는다.
     private final SemanticEngine semanticEngine;
     private final GeminiNanoScrapSummarizer geminiNano;
@@ -80,6 +83,8 @@ public class InsightsViewModel extends AndroidViewModel {
     private MapPeriod mapPeriod = MapPeriod.TODAY;
     private SemanticStatus semanticStatus = SemanticStatus.LOADING;
     private AiEngineState aiEngineState = AiEngineState.CHECKING;
+    /** 설정에서 Gemini Nano로 바꾼 뒤 모델이 준비되기를 기다리는 중. 준비되면 경량 요약을 다시 만든다 */
+    private boolean resummarizeWhenReady = false;
 
     /** 계산을 시킬 때마다 1씩 는다. 끝났을 때 번호가 다르면 그사이 값이 또 바뀐 것이라 결과를 버린다. */
     private final AtomicInteger generation = new AtomicInteger();
@@ -112,16 +117,25 @@ public class InsightsViewModel extends AndroidViewModel {
     };
     private final Observer<AiEngineState> aiStateObserver = state -> {
         aiEngineState = state;
+        if (state == AiEngineState.READY && resummarizeWhenReady) {
+            resummarizeWhenReady = false;
+            resummarize(SummaryEngine.LIGHTWEIGHT);
+        }
         notifyChanged();
     };
 
     public InsightsViewModel(@NonNull Application application) {
         super(application);
         repository = NewsRepository.get(application);
+        aiSettings = new AiSettings(application);
         semanticEngine = new SemanticEngine(application, NewsDatabase.get(application).embeddingDao(),
-                status -> onMainThread(() -> onSemanticStatus(status)));
+                aiSettings.usesEmbedding(), status -> onMainThread(() -> onSemanticStatus(status)));
         geminiNano = new GeminiNanoScrapSummarizer(new LightweightScrapSummarizer(
-                (text, idx, limit) -> semanticEngine.keywords(text, idx, limit, true)));
+                (title, quotes, idx) -> {
+                    ArticleSemantics analyzed = semanticEngine.analyze("", title, quotes, idx);
+                    return analyzed == null ? null : analyzed.keywords();
+                }));
+        geminiNano.setEnabled(aiSettings.summaryEngine() == SummaryEngine.GEMINI_NANO);
         autoSummarizer = new AutoSummarizer(geminiNano, repository, () -> insights.index(), this::notifyChanged);
 
         repository.getArticles().observeForever(articlesObserver);
@@ -175,9 +189,10 @@ public class InsightsViewModel extends AndroidViewModel {
 
     private void onSemanticStatus(SemanticStatus status) {
         semanticStatus = status;
-        // 모델이 준비되기 전에는 단어만 보고 대충 분석해 둔 것이라 처음부터 다시 한다.
+        // 모델이 바뀌면 그 전에 분석해 둔 것은 기준이 달라서 처음부터 다시 한다.
         semantics.clear();
         analyzeArticles();
+        renewOldKeywords();
         notifyChanged();
     }
 
@@ -213,6 +228,7 @@ public class InsightsViewModel extends AndroidViewModel {
         Map<String, String> labels = bubbleLabels;
         Map<String, ArticleSemantics> s = new HashMap<>(semantics);
         MapPeriod period = mapPeriod;
+        LinkRule rule = LinkRule.of(aiSettings.linkLevel());
 
         computeExecutor.execute(() -> {
             if (requested != generation.get()) {
@@ -223,7 +239,7 @@ public class InsightsViewModel extends AndroidViewModel {
                 index = CorpusIndex.of(a);
                 indexedArticles = a;
             }
-            Insights result = Insights.compute(a, h, s, links, labels, index, period,
+            Insights result = Insights.compute(a, h, s, links, labels, rule, index, period,
                     System.currentTimeMillis(), ZoneId.systemDefault());
             onMainThread(() -> {
                 if (requested == generation.get()) {
@@ -238,6 +254,7 @@ public class InsightsViewModel extends AndroidViewModel {
         insights = result;
         if (firstIndex) {
             analyzeArticles();
+            renewOldKeywords();
         }
         notifyChanged();
     }
@@ -267,9 +284,9 @@ public class InsightsViewModel extends AndroidViewModel {
 
     private void analyze(Article article, List<Highlight> mine) {
         CorpusIndex currentIndex = insights.index();
-        // 무엇으로 분석했는지 적어 두는 표. 제목, 하이라이트, 색인 중 하나라도 달라지면 다시 분석한다.
+        // 무엇으로 분석했는지 적어 두는 표. 제목, 하이라이트, 색인, 모델 중 하나라도 달라지면 다시 분석한다.
         String signature = AutoSummarizer.idsOf(mine) + (currentIndex == CorpusIndex.EMPTY ? "e" : "i")
-                + article.title().hashCode();
+                + article.title().hashCode() + semanticStatus;
         ArticleSemantics current = semantics.get(article.id());
         boolean upToDate = current != null && current.signature().equals(signature);
         if (upToDate || !analyzing.add(article.id() + signature)) {
@@ -332,8 +349,15 @@ public class InsightsViewModel extends AndroidViewModel {
         }
     }
 
+    /** 이 기기에서 Gemini Nano를 쓸 수 있는지. 설정에서 무엇을 골랐는지와는 상관없다. */
     public AiEngineState getAiEngineState() {
         return aiEngineState;
+    }
+
+    /** 지금 요약에 쓰는 모델의 이름 */
+    public String summaryModelLabel() {
+        return aiSettings.summaryEngine() == SummaryEngine.LIGHTWEIGHT
+                ? SummaryEngine.LIGHTWEIGHT.label : aiEngineState.label;
     }
 
     public boolean isSummarizing(String articleId) {
@@ -375,6 +399,72 @@ public class InsightsViewModel extends AndroidViewModel {
             }
         }
         return false;
+    }
+
+    // 설정의 AI 항목
+
+    public SummaryEngine getSummaryEngine() {
+        return aiSettings.summaryEngine();
+    }
+
+    /** 요약 모델을 바꾸고, 다른 모델이 만든 요약은 다시 만든다. */
+    public void setSummaryEngine(SummaryEngine engine) {
+        if (engine == aiSettings.summaryEngine()) {
+            return;
+        }
+        aiSettings.setSummaryEngine(engine);
+        boolean nano = engine == SummaryEngine.GEMINI_NANO;
+        geminiNano.setEnabled(nano);
+        // 지원하지 않는 기기에서 Gemini Nano를 고르면 영영 준비되지 않는다. 그때는 있던 경량 요약을 그대로 둔다.
+        resummarizeWhenReady = nano;
+        if (nano) {
+            executors.networkIO().execute(geminiNano::prepare);
+        } else {
+            resummarize(SummaryEngine.GEMINI_NANO);
+        }
+        notifyChanged();
+    }
+
+    /** 이 엔진이 만든 요약을 지운다. 지워지면 요약이 없는 기사가 되어 {@link AutoSummarizer}가 다시 만든다. */
+    private void resummarize(SummaryEngine madeBy) {
+        autoSummarizer.forgetAttempts();
+        repository.deleteSummariesBy(madeBy);
+    }
+
+    /** 키워드 뽑는 방법이 바뀐 뒤 처음 켰으면, 저장해 둔 경량 요약을 지워 새 방법으로 다시 만든다. */
+    private void renewOldKeywords() {
+        boolean ready = semanticEngine.canAnalyze() && insights.index() != CorpusIndex.EMPTY;
+        if (ready && aiSettings.hasOldKeywords()) {
+            aiSettings.markKeywordsRenewed();
+            resummarize(SummaryEngine.LIGHTWEIGHT);
+        }
+    }
+
+    public boolean usesEmbedding() {
+        return aiSettings.usesEmbedding();
+    }
+
+    public void setUsesEmbedding(boolean use) {
+        if (use == aiSettings.usesEmbedding()) {
+            return;
+        }
+        aiSettings.setUsesEmbedding(use);
+        semanticStatus = SemanticStatus.LOADING;
+        semanticEngine.setUseEmbedding(use);
+        notifyChanged();
+    }
+
+    /** 슬라임 연결성 지수 (0~100) */
+    public int getLinkLevel() {
+        return aiSettings.linkLevel();
+    }
+
+    public void setLinkLevel(int level) {
+        if (level == aiSettings.linkLevel()) {
+            return;
+        }
+        aiSettings.setLinkLevel(level);
+        recompute();
     }
 
     // 업무 중 잠금 화면
