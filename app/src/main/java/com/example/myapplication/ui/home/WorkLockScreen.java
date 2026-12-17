@@ -39,7 +39,8 @@ public class WorkLockScreen {
         this.contextStore = contextStore;
     }
 
-    public void render(List<Article> articles) {
+    /** @param loaded 저장된 기사를 읽었는지. 그 전에 세면 기사가 있어도 '없음'으로 나온다 */
+    public void render(List<Article> articles, boolean loaded) {
         boolean locked = !contextStore.mode().newsOpen;
         if (!locked) {
             hide();
@@ -48,7 +49,8 @@ public class WorkLockScreen {
         if (view == null) {
             show();
         }
-        if (articles != countedArticles || contextStore.workStart() != countedFrom) {
+        boolean changed = articles != countedArticles || contextStore.workStart() != countedFrom;
+        if (loaded && changed) {
             countedArticles = articles;
             countedFrom = contextStore.workStart();
             countTopics(view);
@@ -70,8 +72,9 @@ public class WorkLockScreen {
         }
     }
 
+    /** 앱을 막 켰으면 형태소 분석기와 모델을 올리느라 몇 초 걸린다. 그동안은 레이아웃의 '확인 중'이 보인다. */
     private void countTopics(View target) {
-        insights.countGatheredTopics(countedFrom, topics -> {
+        insights.countGatheredTopics(countedArticles, countedFrom, topics -> {
             TextView count = target.findViewById(R.id.lock_count);
             count.setText(topics > 0 ? "모인 토픽 " + topics + "개" : "모인 소식 없음");
         });

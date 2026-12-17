@@ -472,9 +472,10 @@ public class InsightsViewModel extends AndroidViewModel {
     /**
      * from부터 지금까지 쌓인 토픽 수를 센다. 쉬는 시간에 뜨는 '그동안 소식'의 버블 수와 같아야 해서
      * SessionWorker와 똑같은 방법으로 계산한다.
+     *
+     * @param a 화면이 갖고 있는 기사. 새 기사는 화면에 먼저 닿아서, 여기 있는 articles는 아직 옛 목록일 수 있다
      */
-    public void countGatheredTopics(long from, IntConsumer onResult) {
-        List<Article> a = articles;
+    public void countGatheredTopics(List<Article> a, long from, IntConsumer onResult) {
         List<Highlight> h = highlights;
         Map<String, String> labels = bubbleLabels;
         analysisExecutor.execute(() -> {
