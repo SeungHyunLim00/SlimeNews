@@ -3,7 +3,15 @@
 SlimeNews
 ==================
 
-**코드 구조와 참고한 오픈소스는 [리팩터링 노트](docs/refactoring-study.md)에 정리되어 있습니다.**
+**아래 오픈소스의 구조를 참고했습니다. 코드는 가져오지 않았습니다.**
+
+| 저장소 | 참고한 점 | 적용한 곳 |
+|---|---|---|
+| [android-room-with-a-view](https://github.com/android/codelab-android-room-with-a-view) | ViewModel → Repository → DAO 기본형 | `NewsViewModel`을 기능별로 분리 |
+| [architecture-components-samples](https://github.com/android/architecture-components-samples) (BasicSample) | ViewModel + LiveData + Room 구조 | DAO를 기사, 스크랩, 슬라임, 임베딩으로 분리 |
+| [Omni-Notes](https://github.com/federicoiosue/Omni-Notes) | 내보내기, 공유 | 하이라이트 내보내기 |
+| [AntennaPod](https://github.com/AntennaPod/AntennaPod) | RSS 갱신과 파싱 구조 | 새로고침 예약과 실행 분리, RSS 해석 분리 |
+| [material-components-android](https://github.com/material-components/material-components-android) | 직접 그리는 View 구성 | 슬라임 지도 |
 
 **SlimeNews**는 기사에 칠한 문장을 기준으로 관련 기사를 이어 주는 안드로이드 뉴스 앱입니다. Java와 XML View로
 만들었으며, 키워드 추출과 기사 연결은 서버 없이 기기 안에서 처리합니다.
