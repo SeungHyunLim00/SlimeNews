@@ -21,3 +21,9 @@ app/src/main/assets/models/*.tflite
 # https://github.com/bab2min/Kiwi/releases/tag/v0.26.0 의 kiwi_model_v0.26.0_base.tgz 에서
 # models/cong/base 안의 파일을 넣는다. multi.dict 와 typo.dict 는 쓰지 않으니 뺀다.
 app/src/main/assets/kiwi/
+
+# 배포용 APK와 서명 키
+/app/release/
+*.jks
+*.keystore
+keystore.properties
