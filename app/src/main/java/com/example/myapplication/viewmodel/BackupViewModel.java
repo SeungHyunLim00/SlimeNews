@@ -1,6 +1,7 @@
 package com.example.myapplication.viewmodel;
 
 import android.app.Application;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -22,11 +23,16 @@ import java.util.function.Consumer;
 public class BackupViewModel extends AndroidViewModel {
 
     private static final String TAG = "BackupViewModel";
+    /** 브라우저에서 이만큼 돌아오지 않으면 로그인을 그만둔다. */
+    private static final long SCREEN_WAIT_MS = 10 * 60_000L;
 
     private final AppExecutors executors = AppExecutors.get();
     /** 브라우저의 답을 기다리는 로그인. 메인 스레드에서만 바꾼다. */
     @Nullable
     private NotionLoginServer notionLogin;
+    /** 앱 화면이 보이는지. 노션 로그인 스레드가 기다리므로 screenLock으로 묶는다. */
+    private final Object screenLock = new Object();
+    private boolean screenShown;
 
     public BackupViewModel(@NonNull Application application) {
         super(application);
@@ -87,7 +93,7 @@ public class BackupViewModel extends AndroidViewModel {
         new Thread(() -> {
             String message;
             try (server) {
-                if (!Backup.finishNotionLogin(getApplication(), server)) {
+                if (!Backup.finishNotionLogin(getApplication(), server, this::waitForScreen)) {
                     return;
                 }
                 BackupWorker.schedule(getApplication());
@@ -101,5 +107,33 @@ public class BackupViewModel extends AndroidViewModel {
             String result = message;
             executors.mainThread().execute(() -> onDone.accept(result));
         }, "notion-login").start();
+    }
+
+    /** MainActivity가 보이거나(onStart) 가려질 때(onStop) 알려 준다. */
+    public void setScreenShown(boolean shown) {
+        synchronized (screenLock) {
+            screenShown = shown;
+            screenLock.notifyAll();
+        }
+    }
+
+    /** 앱 화면이 보일 때까지 기다린다. 시간 안에 돌아오지 않으면 false */
+    private boolean waitForScreen() {
+        long deadline = SystemClock.elapsedRealtime() + SCREEN_WAIT_MS;
+        synchronized (screenLock) {
+            while (!screenShown) {
+                long left = deadline - SystemClock.elapsedRealtime();
+                if (left <= 0) {
+                    return false;
+                }
+                try {
+                    screenLock.wait(left);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 }

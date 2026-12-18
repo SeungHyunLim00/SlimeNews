@@ -47,6 +47,7 @@ import com.example.myapplication.ui.home.WorkLockScreen;
 import com.example.myapplication.ui.reader.ReaderScreen;
 import com.example.myapplication.ui.scrap.ScrapScreen;
 import com.example.myapplication.util.Texts;
+import com.example.myapplication.viewmodel.BackupViewModel;
 import com.example.myapplication.viewmodel.InsightsViewModel;
 import com.example.myapplication.viewmodel.NewsViewModel;
 import com.example.myapplication.viewmodel.ScrapViewModel;
@@ -225,6 +226,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     protected void onStart() {
         super.onStart();
         news.startAutoRefresh();
+        // 노션 로그인은 앱이 보일 때만 인터넷을 쓸 수 있어서 기다린다
+        models.get(BackupViewModel.class).setScreenShown(true);
     }
 
     @Override
@@ -249,6 +252,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     @Override
     protected void onStop() {
         news.stopAutoRefresh();
+        models.get(BackupViewModel.class).setScreenShown(false);
         super.onStop();
     }
 
