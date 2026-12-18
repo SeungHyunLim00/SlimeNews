@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * 보관함 백업. 정해 둔 .md 파일과 노션에 바뀐 기사만 반영한다.
@@ -165,12 +166,16 @@ public final class Backup {
     /**
      * 브라우저에서 허용을 누를 때까지 기다렸다가 로그인을 마치고, 기사를 담을 페이지를 정한다.
      *
+     * @param waitForScreen 앱이 다시 화면에 보일 때까지 기다린다. 끝내 돌아오지 않으면 false
      * @return 사용자가 로그인하지 않고 그만뒀으면 false
      */
     @WorkerThread
-    public static boolean finishNotionLogin(Context context, NotionLoginServer server) throws IOException {
+    public static boolean finishNotionLogin(Context context, NotionLoginServer server, BooleanSupplier waitForScreen)
+            throws IOException {
         NotionLogin.Callback callback = server.await();
-        if (callback == null) return false;
+        // 답이 올 때 앱은 아직 브라우저 뒤에 있다. 안드로이드 15부터는 화면에 안 보이는 앱이 인터넷을 쓰면
+        // IOException이 나므로, 앱이 다시 보인 뒤에 노션에 접속한다.
+        if (callback == null || !waitForScreen.getAsBoolean()) return false;
         synchronized (LOCK) {
             BackupStore store = new BackupStore(context);
             if ("access_denied".equals(callback.error())) {
